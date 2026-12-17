@@ -81,7 +81,7 @@ export class ClassRankingsComponent implements OnInit {
     this.api.getFinalClassRankings(this.selectedClassId, this.selectedAcademicYearId, section).subscribe({
       next: (res) => {
         const rows = (res?.data as any[]) || [];
-        this.rankings = rows.map((r: any, idx: number) => ({
+        const mapped: any[] = rows.map((r: any) => ({
           studentId: r.studentId,
           studentName: r.studentName,
           rollNumber: r.rollNumber || '',
@@ -89,10 +89,21 @@ export class ClassRankingsComponent implements OnInit {
           totalMarks: r.totalMarks,
           maxMarks: r.maxMarks,
           percentage: r.percentage,
-          rank: idx + 1,
+          rank: 0,
           classId: this.selectedClassId,
           sectionId: this.selectedSectionId || null,
-        } as any));
+        }));
+        // Competition ranking ("1224"): tied percentages share the rank,
+        // next slot skips the tie. Matches the per-exam view's rule.
+        if (mapped.length > 0) {
+          mapped[0].rank = 1;
+          for (let i = 1; i < mapped.length; i++) {
+            mapped[i].rank = Math.abs(mapped[i].percentage - mapped[i - 1].percentage) < 0.0001
+              ? mapped[i - 1].rank
+              : i + 1;
+          }
+        }
+        this.rankings = mapped;
         this.isLoading = false;
       },
       error: () => {
@@ -443,29 +454,38 @@ export class ClassRankingsComponent implements OnInit {
           totalMarks: number;
         }>();
 
+        // Floating-point additions drift (0.1 + 0.2 = 0.30000000000000004),
+        // so sum in cent-units and divide back to 2dp when writing out.
+        const asCents = (n: number) => Math.round((n || 0) * 100);
+        const fromCents = (c: number) => c / 100;
+
         results.forEach(res => {
           const rankings = res.data || [];
           rankings.forEach((r: ClassRanking) => {
             const existing = studentMap.get(r.studentId);
             if (existing) {
-              existing.obtainedMarks += r.obtainedMarks;
-              existing.totalMarks += r.totalMarks;
+              existing.obtainedMarks = fromCents(asCents(existing.obtainedMarks) + asCents(r.obtainedMarks));
+              existing.totalMarks = fromCents(asCents(existing.totalMarks) + asCents(r.totalMarks));
             } else {
               studentMap.set(r.studentId, {
                 studentId: r.studentId,
                 studentName: r.studentName,
                 rollNumber: r.rollNumber || '',
-                obtainedMarks: r.obtainedMarks,
-                totalMarks: r.totalMarks,
+                obtainedMarks: fromCents(asCents(r.obtainedMarks)),
+                totalMarks: fromCents(asCents(r.totalMarks)),
               });
             }
           });
         });
 
-        // Compute percentage and sort descending
+        // Compute percentage and sort descending. Marks are rounded to
+        // whole numbers for display (2.5 → 3, 2.4 → 2); percentages
+        // keep their 2dp precision.
         const aggregated: ClassRanking[] = Array.from(studentMap.values()).map(s => ({
           ...s,
-          maxMarks: s.totalMarks,
+          obtainedMarks: Math.round(s.obtainedMarks),
+          totalMarks: Math.round(s.totalMarks),
+          maxMarks: Math.round(s.totalMarks),
           percentage: s.totalMarks > 0 ? Math.round((s.obtainedMarks / s.totalMarks) * 10000) / 100 : 0,
           rank: 0,
         }));

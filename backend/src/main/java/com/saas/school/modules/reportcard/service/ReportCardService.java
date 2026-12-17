@@ -239,6 +239,13 @@ public class ReportCardService {
             exams = exams.stream().filter(Exam::isPublished).collect(Collectors.toList());
         }
 
+        // Keep the ALL-section exam list before name-prefix filtering — the
+        // pull-forward pass needs earlier slots' exams (FA1 + FA2) to
+        // compute the scaled share that gets added to the selected slot's
+        // own-paper marks. Without this the pull helper would only see
+        // SA1 exams and compute zero pull.
+        final List<Exam> allSectionExams = new ArrayList<>(exams);
+
         if (examType != null && !examType.isEmpty()) {
             // The {@code examType} parameter now carries the exam NAME prefix
             // ("FA1", "SA1" …) rather than the broad examType ("FA", "SA"),
@@ -251,6 +258,12 @@ public class ReportCardService {
                     .collect(Collectors.toList());
         }
         List<String> examIds = exams.stream().map(Exam::getExamId).collect(Collectors.toList());
+        // For the single-student (non-bulk) path, widen the assessments
+        // fetch to every section exam so pull-forward can see earlier
+        // slots' marks. The bulk path already prefetches assessments for
+        // every class exam, so no extra work there.
+        List<String> allSectionExamIds = allSectionExams.stream()
+                .map(Exam::getExamId).collect(Collectors.toList());
 
         // Build a map of examId -> Exam for lookup
         Map<String, Exam> examMap = new HashMap<>();
@@ -272,7 +285,7 @@ public class ReportCardService {
         // student's exams since they share that scope.
         List<StudentAssessments> batchList = (prefetch != null)
                 ? prefetch.assessmentsByExamIds
-                : assessmentsRepository.findByExamIdIn(examIds);
+                : assessmentsRepository.findByExamIdIn(allSectionExamIds);
         // Track which exams this student was explicitly marked ABSENT in.
         // An absent entry still carries marksObtained=0 so without this
         // flag the subject renders as "0 / 50  F" instead of the correct
@@ -461,8 +474,9 @@ public class ReportCardService {
             sg.setSubjectId(subjectId);
             // Use proper name from allSubjects map, fallback to exam name
             sg.setSubjectName(allSubjects.getOrDefault(subjectId, subjectNames.get(subjectId)));
-            sg.setMarksObtained(obtained);
-            sg.setMaxMarks(max);
+            // Round marks to integers for display (e.g. 2.5 → 3, 2.4 → 2).
+            sg.setMarksObtained(Math.round(obtained));
+            sg.setMaxMarks(Math.round(max));
             sg.setGrade(grade);
             sg.setAbsent(isAbsent);
             sg.setPassed(subjectPassed);
@@ -512,6 +526,20 @@ public class ReportCardService {
                 sg.setNotScheduled(true);
                 subjectGrades.add(sg);
             }
+        }
+
+        // Pull-forward: if the picked exam is a scheme slot that pulls
+        // from earlier slots (SSLC: SA1 = own paper + scaled FA1+FA2),
+        // compute each subject's pulled contribution and fold it into
+        // the subject grades. Per-component subjects keep their component
+        // breakdown unchanged — pull is applied at the subject-total
+        // level so the Grand Total reflects the SSLC-style blend.
+        if (specificExamType) {
+            double[] pulledTotals = applyPullForwardToSubjectGrades(
+                    subjectGrades, classId, academicYearId, examType, studentSectionId,
+                    allSectionExams, examMarksMap);
+            totalMarks += pulledTotals[0];
+            totalMaxMarks += pulledTotals[1];
         }
 
         double overallPercentage = totalMaxMarks > 0 ? (totalMarks / totalMaxMarks) * 100 : 0;
@@ -573,8 +601,8 @@ public class ReportCardService {
         }
         reportCard.setExamType(specificExamType ? examType : null);
         reportCard.setSubjects(subjectGrades);
-        reportCard.setTotalMarks(totalMarks);
-        reportCard.setTotalMaxMarks(totalMaxMarks);
+        reportCard.setTotalMarks(Math.round(totalMarks));
+        reportCard.setTotalMaxMarks(Math.round(totalMaxMarks));
         reportCard.setPercentage(Math.round(overallPercentage * 100.0) / 100.0);
         reportCard.setGrade(overallGrade);
         reportCard.setRank(rank);
@@ -1066,7 +1094,25 @@ public class ReportCardService {
                     .collect(Collectors.toList());
         }
 
-        int classRankCursor = 0;
+        // COMPETITION RANKING (1, 2, 2, 4, …): tied percentages share the
+        // same rank; the next rank skips past the tie. Keeps the outer
+        // Report Cards list agreeing with the inner view (which computes
+        // rank as "count of peers who beat me + 1"). Section rank is
+        // per-section; class rank is across all sections.
+        //
+        // Students the teacher hasn't entered ANY marks for don't get a
+        // rank — otherwise a class whose teacher hasn't started grading
+        // would show "#1 … #50 all at 0.0%". "Entered 0" is a valid
+        // real score (ranks normally), so the signal we use is "at
+        // least one subject with an actual entry" via the overall
+        // grade — a fresh "no entries" card has grade "—". Rank 0
+        // is interpreted by the UI as "no rank" and renders as "—".
+        java.util.Map<String, Integer> sectionPos = new java.util.HashMap<>();
+        java.util.Map<String, Integer> sectionNextRank = new java.util.HashMap<>();
+        java.util.Map<String, Double> sectionPrevPct = new java.util.HashMap<>();
+        int classPos = 0;
+        int classNextRank = 0;
+        double classPrevPct = Double.NaN;
         for (ReportCard rc : reportCards) {
             boolean hasEntry = rc.getGrade() != null && !"—".equals(rc.getGrade());
             if (!hasEntry) {
@@ -1074,21 +1120,39 @@ public class ReportCardService {
                 rc.setClassRank(0);
                 continue;
             }
-            // Section rank — bump the per-section counter.
-            String sid = sectionByStudent.get(rc.getStudentId());
-            int next = perSectionCounter.getOrDefault(sid, 0) + 1;
-            perSectionCounter.put(sid, next);
-            rc.setRank(next);
+            double pct = rc.getPercentage();
 
-            // Class rank — straight sort position, plus any other-section
-            // cards that beat this percentage (only non-empty when the
-            // batch was one section).
-            classRankCursor++;
-            int beatenByOthers = 0;
-            for (Double pct : otherSectionPcts) {
-                if (pct > rc.getPercentage()) beatenByOthers++;
+            // Section rank.
+            String sid = sectionByStudent.get(rc.getStudentId());
+            int pos = sectionPos.getOrDefault(sid, 0) + 1;
+            sectionPos.put(sid, pos);
+            Double prev = sectionPrevPct.get(sid);
+            int rank;
+            if (prev != null && prev == pct) {
+                rank = sectionNextRank.get(sid);  // tie — keep prior rank
+            } else {
+                rank = pos;                       // new tier — jump to current position
+                sectionNextRank.put(sid, rank);
+                sectionPrevPct.put(sid, pct);
             }
-            rc.setClassRank(classRankCursor + beatenByOthers);
+            rc.setRank(rank);
+
+            // Class rank — count of other-section cards beating this pct
+            // added to the in-batch sort position with tie-aware grouping.
+            classPos++;
+            int beatenByOthers = 0;
+            for (Double op : otherSectionPcts) {
+                if (op > pct) beatenByOthers++;
+            }
+            int classRankCandidate;
+            if (!Double.isNaN(classPrevPct) && classPrevPct == pct) {
+                classRankCandidate = classNextRank;   // tie with previous batch row
+            } else {
+                classRankCandidate = classPos + beatenByOthers;
+                classNextRank = classRankCandidate;
+                classPrevPct = pct;
+            }
+            rc.setClassRank(classRankCandidate);
         }
 
         if (!reportCards.isEmpty()) {
@@ -1265,9 +1329,24 @@ public class ReportCardService {
         double completedWeightObtained = 0, completedWeightMax = 0;
         int completedSlotCount = 0;
 
+        // Pre-compute own-paper weighted per (slot, subject) so later slots
+        // with pullForward can scale a share of earlier slots' marks into
+        // their own. Karnataka SSLC pattern: SA1 paper 80 + pulled share
+        // of FA1/FA2 up to 20 = subject Grand Total 100.
+        Map<String, Map<String, double[]>> ownBySlot = new java.util.LinkedHashMap<>();
+        for (com.saas.school.modules.examscheme.model.Scheme.Slot slot : slots) {
+            ownBySlot.put(slot.getKey(), computeOwnPaperWeights(slot, allExams, studentMarksByExam, absentByExam));
+        }
+        // Pull contribution per (receiving slot, subject): [pulled, pullCap].
+        Map<String, Map<String, double[]>> pulledBySlot = new java.util.LinkedHashMap<>();
+        for (com.saas.school.modules.examscheme.model.Scheme.Slot slot : slots) {
+            pulledBySlot.put(slot.getKey(), computePullContribution(slot, ownBySlot));
+        }
+
         for (com.saas.school.modules.examscheme.model.Scheme.Slot slot : slots) {
             com.saas.school.modules.reportcard.dto.FinalReportCardDto.SlotRow slotRow = buildSlotRow(
-                    slot, allExams, studentMarksByExam, absentByExam, subjectName, rollupBySubject);
+                    slot, allExams, studentMarksByExam, absentByExam, subjectName, rollupBySubject,
+                    pulledBySlot.get(slot.getKey()));
             slotRows.add(slotRow);
 
             if (slotRow.isIncludedInGrandTotal()) {
@@ -1302,10 +1381,10 @@ public class ReportCardService {
         // "100%" from the pieces that are already done).
         com.saas.school.modules.reportcard.dto.FinalReportCardDto.GrandTotal gt =
                 new com.saas.school.modules.reportcard.dto.FinalReportCardDto.GrandTotal();
-        gt.setRawObtained(round2(gtRawObtained));
-        gt.setRawMax(round2(gtRawMax));
-        gt.setWeightObtained(round2(gtWeightObtained));
-        gt.setWeightMax(round2(gtWeightMax));
+        gt.setRawObtained(roundMarks(gtRawObtained));
+        gt.setRawMax(roundMarks(gtRawMax));
+        gt.setWeightObtained(roundMarks(gtWeightObtained));
+        gt.setWeightMax(roundMarks(gtWeightMax));
         double gtPct = gtWeightMax > 0 ? (gtWeightObtained / gtWeightMax) * 100.0 : 0.0;
         gt.setPercentage(Math.round(gtPct * 100.0) / 100.0);
         gt.setGrade(gtWeightMax > 0 && gtWeightObtained > 0 ? calculateGrade(gtPct) : "—");
@@ -1379,14 +1458,332 @@ public class ReportCardService {
                         .findFirst().orElse(null));
     }
 
-    /** Build one SlotRow + fold its subject cells into {@code rollup}. */
+    /**
+     * Apply the scheme's pull-forward to a per-exam Class Rankings list.
+     * For each row (one student's score on the given exam), add the
+     * scaled share of the student's earlier-slot marks for the SAME
+     * subject onto {@code obtainedMarks}, and add the per-subject
+     * {@code pulledContributionMax} onto {@code totalMarks} /
+     * {@code maxMarks}. Percentage is recomputed off the new totals.
+     *
+     * <p>Called by {@code PerformanceAnalyticsService.getClassRankings}
+     * after it has built the raw per-student rankings for one exam.
+     * Keeps the Class Rankings page agreeing with the per-exam Report
+     * Card list and with the Final view, since all three run the same
+     * pull math.
+     */
+    public void applyPullForwardToRankings(Exam exam, List<com.saas.school.modules.analytics.dto.ClassRankingDto> rankings) {
+        if (exam == null || rankings == null || rankings.isEmpty()) return;
+        String classId = exam.getClassId();
+        String academicYearId = exam.getAcademicYearId();
+        String subjectId = exam.getSubjectId();
+        if (classId == null || academicYearId == null || subjectId == null) return;
+
+        com.saas.school.modules.examscheme.model.Scheme scheme = findActiveSchemeFor(classId, academicYearId);
+        if (scheme == null || scheme.getSlots() == null) return;
+
+        // Find the slot this exam belongs to — by slotKey when present,
+        // otherwise by name prefix (FA1, SA1, …).
+        com.saas.school.modules.examscheme.model.Scheme.Slot target = null;
+        String examSlotKey = exam.getSlotKey();
+        String examNamePrefix = examNamePrefix(exam);
+        for (com.saas.school.modules.examscheme.model.Scheme.Slot s : scheme.getSlots()) {
+            if (s.getKey() != null && s.getKey().equalsIgnoreCase(examSlotKey)) { target = s; break; }
+            if (s.getLabel() != null && s.getLabel().equalsIgnoreCase(examNamePrefix)) { target = s; break; }
+        }
+        if (target == null) return;
+        com.saas.school.modules.examscheme.model.Scheme.PullForward pf = target.getPullForward();
+        if (pf == null || pf.getFromSlotKeys() == null || pf.getFromSlotKeys().isEmpty()) return;
+
+        // Per-subject pull cap for this subject on this slot.
+        Double pullCap = null;
+        if (target.getSubjectConfigs() != null) {
+            for (com.saas.school.modules.examscheme.model.Scheme.SubjectConfig c : target.getSubjectConfigs()) {
+                if (subjectId.equals(c.getSubjectId())) {
+                    pullCap = c.getPulledContributionMax();
+                    break;
+                }
+            }
+        }
+        if (pullCap == null || pullCap <= 0) return;
+
+        // Load earlier-slot exams for this subject + section, then pull
+        // every student's marks across those exams in one batch.
+        String sectionId = exam.getSectionId();
+        List<Exam> sourceExams = new ArrayList<>();
+        for (String fromKey : pf.getFromSlotKeys()) {
+            com.saas.school.modules.examscheme.model.Scheme.Slot src = scheme.getSlots().stream()
+                    .filter(x -> fromKey.equalsIgnoreCase(x.getKey()))
+                    .findFirst().orElse(null);
+            if (src == null) continue;
+            // Per-subject weightMax from the src slot's subjectConfigs
+            // — becomes the "denominator" for this student's scaled share.
+            double srcWeightMax = 0;
+            if (src.getSubjectConfigs() != null) {
+                for (com.saas.school.modules.examscheme.model.Scheme.SubjectConfig c : src.getSubjectConfigs()) {
+                    if (subjectId.equals(c.getSubjectId())) {
+                        srcWeightMax = c.getWeightMax() > 0 ? c.getWeightMax() : c.getRawMax();
+                        break;
+                    }
+                }
+            }
+            // Find the source-slot exams for this subject (section-scoped).
+            List<Exam> candidates = (sectionId != null && !sectionId.isBlank())
+                    ? examRepository.findByClassIdAndSectionIdAndAcademicYearId(classId, sectionId, academicYearId)
+                    : examRepository.findByClassIdAndAcademicYearId(classId, academicYearId);
+            for (Exam e : candidates) {
+                if (!subjectId.equals(e.getSubjectId())) continue;
+                if (!matchesSlot(e, src)) continue;
+                // Carry the srcWeightMax on the exam object via a lookup
+                // map below rather than mutating the Exam.
+                sourceExams.add(e);
+            }
+        }
+        if (sourceExams.isEmpty()) return;
+
+        // Build srcMaxByExamId + batch-fetch student marks.
+        Map<String, Double> srcMaxByExam = new HashMap<>();
+        for (Exam e : sourceExams) {
+            com.saas.school.modules.examscheme.model.Scheme.Slot s = scheme.getSlots().stream()
+                    .filter(x -> x.getKey() != null && x.getKey().equals(e.getSlotKey()))
+                    .findFirst().orElse(null);
+            double w = 0;
+            if (s != null && s.getSubjectConfigs() != null) {
+                for (com.saas.school.modules.examscheme.model.Scheme.SubjectConfig c : s.getSubjectConfigs()) {
+                    if (subjectId.equals(c.getSubjectId())) {
+                        w = c.getWeightMax() > 0 ? c.getWeightMax() : c.getRawMax();
+                        break;
+                    }
+                }
+            }
+            if (w <= 0) w = e.getEffectiveMaxMarks();
+            srcMaxByExam.put(e.getExamId(), w);
+        }
+        List<String> srcExamIds = new ArrayList<>(srcMaxByExam.keySet());
+
+        // studentId -> {earnedWeighted, maxWeighted} across source slots
+        Map<String, double[]> perStudent = new HashMap<>();
+        for (StudentAssessments batch : assessmentsRepository.findByExamIdIn(srcExamIds)) {
+            if (batch.getEntries() == null) continue;
+            Exam srcExam = sourceExams.stream()
+                    .filter(e -> e.getExamId().equals(batch.getExamId()))
+                    .findFirst().orElse(null);
+            if (srcExam == null) continue;
+            double srcRawMax = srcExam.getEffectiveMaxMarks();
+            double srcWeightMax = srcMaxByExam.getOrDefault(batch.getExamId(), 0.0);
+            for (StudentAssessments.MarkEntry entry : batch.getEntries()) {
+                if (entry.getStudentId() == null) continue;
+                double raw = entry.getMarksObtained() != null ? entry.getMarksObtained() : 0;
+                double weighted = srcRawMax > 0 ? (raw / srcRawMax) * srcWeightMax : 0;
+                double[] cur = perStudent.computeIfAbsent(entry.getStudentId(), k -> new double[]{0, 0});
+                cur[0] += weighted;
+                cur[1] += srcWeightMax;
+            }
+        }
+
+        // Apply pull per ranking row. Round every cell cleanly to keep the
+        // frontend from rendering "212.17000000000002"-style float noise.
+        final double cap = pullCap;
+        for (com.saas.school.modules.analytics.dto.ClassRankingDto row : rankings) {
+            double[] stats = perStudent.get(row.getStudentId());
+            double pulled = 0;
+            if (stats != null && stats[1] > 0) {
+                pulled = (stats[0] / stats[1]) * cap;
+            }
+            double newObtained = roundMarks(row.getObtainedMarks() + pulled);
+            double newMax = roundMarks(row.getTotalMarks() + cap);
+            row.setObtainedMarks(newObtained);
+            row.setTotalMarks(newMax);
+            row.setMaxMarks(newMax);
+            double pct = newMax > 0 ? (newObtained / newMax) * 100.0 : 0;
+            row.setPercentage(Math.round(pct * 100.0) / 100.0);
+        }
+    }
+
+    /** True when the exam is tagged with this slot's key, or (for legacy
+     *  exams with no slotKey) matches the slot's label by name prefix. */
+    private boolean matchesSlot(Exam e, com.saas.school.modules.examscheme.model.Scheme.Slot slot) {
+        if (slot.getKey() != null && slot.getKey().equals(e.getSlotKey())) return true;
+        return slot.getLabel() != null && slot.getLabel().equalsIgnoreCase(examNamePrefix(e));
+    }
+
+    /**
+     * Apply the scheme's pull-forward to the per-exam report card's
+     * subject grades. When the picked exam type matches a slot whose
+     * {@code pullForward} config points at earlier slots, each subject
+     * gets a scaled share of the student's earlier-slot marks added to
+     * its {@code marksObtained}, and the per-subject {@code
+     * pulledContributionMax} added to its {@code maxMarks}. Returns the
+     * delta {@code [extraMarks, extraMax]} the caller folds into the
+     * overall totals.
+     *
+     * <p>Honours the subject-level status: ABSENT and NOT_SCHEDULED
+     * rows are left alone (no partial credit for a subject the student
+     * didn't sit for). PENDING is not a concept in the per-exam
+     * report-card model, so every rendered row gets pull applied.
+     */
+    private double[] applyPullForwardToSubjectGrades(
+            List<ReportCard.SubjectGrade> subjectGrades,
+            String classId, String academicYearId, String examType, String studentSectionId,
+            List<Exam> allSectionExams,
+            Map<String, Double> studentMarksByExam) {
+        double extraMarks = 0, extraMax = 0;
+        com.saas.school.modules.examscheme.model.Scheme scheme = findActiveSchemeFor(classId, academicYearId);
+        if (scheme == null || scheme.getSlots() == null) return new double[]{0, 0};
+
+        com.saas.school.modules.examscheme.model.Scheme.Slot target = null;
+        for (com.saas.school.modules.examscheme.model.Scheme.Slot s : scheme.getSlots()) {
+            String lbl = s.getLabel();
+            String key = s.getKey();
+            if ((lbl != null && lbl.equalsIgnoreCase(examType))
+                    || (key != null && key.equalsIgnoreCase(examType))) {
+                target = s;
+                break;
+            }
+        }
+        if (target == null) return new double[]{0, 0};
+        com.saas.school.modules.examscheme.model.Scheme.PullForward pf = target.getPullForward();
+        if (pf == null || pf.getFromSlotKeys() == null || pf.getFromSlotKeys().isEmpty()) return new double[]{0, 0};
+
+        // Pre-compute each earlier slot's per-subject [weighted, max] for
+        // THIS student. We reuse the Final view's helper so the per-exam
+        // and Final numbers match to the decimal.
+        Map<String, Boolean> absentByExam = java.util.Collections.emptyMap();
+        Map<String, Map<String, double[]>> ownBySlot = new HashMap<>();
+        for (String fromKey : pf.getFromSlotKeys()) {
+            com.saas.school.modules.examscheme.model.Scheme.Slot src = scheme.getSlots().stream()
+                    .filter(x -> fromKey.equalsIgnoreCase(x.getKey()))
+                    .findFirst().orElse(null);
+            if (src == null) continue;
+            ownBySlot.put(src.getKey(), computeOwnPaperWeights(src, allSectionExams, studentMarksByExam, absentByExam));
+        }
+
+        Map<String, double[]> pulled = computePullContribution(target, ownBySlot);
+        if (pulled.isEmpty()) return new double[]{0, 0};
+
+        // Fold each subject's pulled amount into the matching
+        // SubjectGrade row. Skip rows with no own-paper (ABSENT,
+        // NOT_SCHEDULED) — the student didn't sit for that subject's
+        // paper, so showing a half-filled pulled row would mislead.
+        for (ReportCard.SubjectGrade sg : subjectGrades) {
+            double[] pc = pulled.get(sg.getSubjectId());
+            if (pc == null) continue;
+            if (sg.isAbsent() || sg.isNotScheduled()) continue;
+            double before = sg.getMarksObtained();
+            double beforeMax = sg.getMaxMarks();
+            sg.setMarksObtained(roundMarks(before + pc[0]));
+            sg.setMaxMarks(roundMarks(beforeMax + pc[1]));
+            // Recompute grade off the new combined total.
+            double subjectPct = sg.getMaxMarks() > 0 ? (sg.getMarksObtained() / sg.getMaxMarks()) * 100 : 0;
+            sg.setGrade(calculateGrade(subjectPct));
+            extraMarks += pc[0];
+            extraMax += pc[1];
+        }
+        return new double[]{ roundMarks(extraMarks), roundMarks(extraMax) };
+    }
+
+    /**
+     * One-pass walk of this slot's exams that returns the student's
+     * own-paper weighted contribution per subject (pull NOT applied).
+     * Keyed by subjectId → {@code [weightedObtained, weightMax]}. Only
+     * subjects with a scheduled exam appear in the map; a PENDING student
+     * still shows up with {@code weightedObtained=0}.
+     */
+    private Map<String, double[]> computeOwnPaperWeights(
+            com.saas.school.modules.examscheme.model.Scheme.Slot slot,
+            List<Exam> allExams,
+            Map<String, Double> studentMarksByExam,
+            Map<String, Boolean> absentByExam) {
+        Map<String, double[]> out = new java.util.LinkedHashMap<>();
+        List<Exam> slotExams = allExams.stream()
+                .filter(e -> slot.getKey() != null && slot.getKey().equals(e.getSlotKey())
+                        || (slot.getLabel() != null && slot.getLabel().equalsIgnoreCase(examNamePrefix(e))))
+                .collect(Collectors.toList());
+        Map<String, com.saas.school.modules.examscheme.model.Scheme.SubjectConfig> cfgBySubject = new HashMap<>();
+        if (slot.getSubjectConfigs() != null) {
+            for (com.saas.school.modules.examscheme.model.Scheme.SubjectConfig c : slot.getSubjectConfigs()) {
+                if (c.getSubjectId() != null) cfgBySubject.put(c.getSubjectId(), c);
+            }
+        }
+        Map<String, Exam> examBySubject = new java.util.LinkedHashMap<>();
+        for (Exam e : slotExams) {
+            if (e.getSubjectId() == null) continue;
+            examBySubject.putIfAbsent(e.getSubjectId(), e);
+        }
+        for (Map.Entry<String, Exam> en : examBySubject.entrySet()) {
+            String subjectId = en.getKey();
+            Exam exam = en.getValue();
+            com.saas.school.modules.examscheme.model.Scheme.SubjectConfig cfg = cfgBySubject.get(subjectId);
+            // Denominator for the student's raw percentage is the ACTUAL
+            // exam max (what the paper they wrote was worth), not the
+            // scheme's declared rawMax — the two can drift apart when
+            // admins configure a scheme at e.g. 50 marks but roll out the
+            // exam with only a 20-mark Theory component. Scheme weight
+            // (what the slot contributes to the Final total) still comes
+            // from cfg so the Final view and the per-exam rankings use
+            // the same math.
+            double examMax = exam.getEffectiveMaxMarks();
+            double subjectWeightMax = cfg != null && cfg.getWeightMax() > 0 ? cfg.getWeightMax() : examMax;
+            Double rawObtained = studentMarksByExam.get(exam.getExamId());
+            Boolean absent = absentByExam.get(exam.getExamId());
+            double weighted = 0;
+            if (Boolean.TRUE.equals(absent)) {
+                weighted = 0;
+            } else if (rawObtained != null && examMax > 0) {
+                weighted = (rawObtained / examMax) * subjectWeightMax;
+            }
+            out.put(subjectId, new double[]{ weighted, subjectWeightMax });
+        }
+        return out;
+    }
+
+    /**
+     * Compute the pull-forward contribution per subject for a receiving
+     * slot. Formula per Scheme docs: scale the student's accumulated
+     * weighted marks across the slot's {@code fromSlotKeys} into the
+     * per-subject {@code pulledContributionMax} cap. Returns
+     * {@code [pulled, pullCap]} per subject; empty map when the slot has
+     * no pull config.
+     */
+    private Map<String, double[]> computePullContribution(
+            com.saas.school.modules.examscheme.model.Scheme.Slot slot,
+            Map<String, Map<String, double[]>> ownBySlot) {
+        Map<String, double[]> out = new java.util.LinkedHashMap<>();
+        com.saas.school.modules.examscheme.model.Scheme.PullForward pf = slot.getPullForward();
+        if (pf == null || pf.getFromSlotKeys() == null || pf.getFromSlotKeys().isEmpty()) return out;
+        if (slot.getSubjectConfigs() == null) return out;
+
+        for (com.saas.school.modules.examscheme.model.Scheme.SubjectConfig cfg : slot.getSubjectConfigs()) {
+            if (cfg.getSubjectId() == null) continue;
+            Double pullCap = cfg.getPulledContributionMax();
+            if (pullCap == null || pullCap <= 0) continue;
+
+            double earned = 0, denom = 0;
+            for (String fromKey : pf.getFromSlotKeys()) {
+                Map<String, double[]> src = ownBySlot.get(fromKey);
+                if (src == null) continue;
+                double[] cell = src.get(cfg.getSubjectId());
+                if (cell == null) continue;
+                earned += cell[0];
+                denom += cell[1];
+            }
+            double pulled = denom > 0 ? (earned / denom) * pullCap : 0;
+            out.put(cfg.getSubjectId(), new double[]{ pulled, pullCap });
+        }
+        return out;
+    }
+
+    /** Build one SlotRow + fold its subject cells into {@code rollup}.
+     *  {@code pulledBySubject} carries [pulled, pullCap] per subject for
+     *  pull-forward slots — null when the slot has no pull config. */
     private com.saas.school.modules.reportcard.dto.FinalReportCardDto.SlotRow buildSlotRow(
             com.saas.school.modules.examscheme.model.Scheme.Slot slot,
             List<Exam> allExams,
             Map<String, Double> studentMarksByExam,
             Map<String, Boolean> absentByExam,
             Map<String, String> subjectName,
-            java.util.LinkedHashMap<String, com.saas.school.modules.reportcard.dto.FinalReportCardDto.SubjectRollup> rollup) {
+            java.util.LinkedHashMap<String, com.saas.school.modules.reportcard.dto.FinalReportCardDto.SubjectRollup> rollup,
+            Map<String, double[]> pulledBySubject) {
         com.saas.school.modules.reportcard.dto.FinalReportCardDto.SlotRow row =
                 new com.saas.school.modules.reportcard.dto.FinalReportCardDto.SlotRow();
         row.setSlotKey(slot.getKey());
@@ -1429,7 +1826,12 @@ public class ReportCardService {
             String subjectId = entry.getKey();
             Exam exam = entry.getValue();
             com.saas.school.modules.examscheme.model.Scheme.SubjectConfig cfg = cfgBySubject.get(subjectId);
-            double subjectRawMax = cfg != null && cfg.getRawMax() > 0 ? cfg.getRawMax() : exam.getEffectiveMaxMarks();
+            // Use the exam's actual max as the raw denominator so the
+            // displayed "x / y" matches reality and the weighted
+            // computation agrees with the per-exam rankings path.
+            // Scheme weight (what the slot contributes to the Final
+            // total) still comes from cfg.weightMax when configured.
+            double subjectRawMax = exam.getEffectiveMaxMarks();
             double subjectWeightMax = cfg != null && cfg.getWeightMax() > 0 ? cfg.getWeightMax() : subjectRawMax;
             Double passingMarks = cfg != null ? cfg.getPassingMarks() : null;
 
@@ -1443,6 +1845,7 @@ public class ReportCardService {
 
             Double rawObtained = studentMarksByExam.get(exam.getExamId());
             Boolean absent = absentByExam.get(exam.getExamId());
+            double ownWeighted = 0.0;
             if (Boolean.TRUE.equals(absent)) {
                 sr.setStatus("ABSENT");
                 sr.setRawObtained(0.0);
@@ -1451,14 +1854,34 @@ public class ReportCardService {
                 absentSeen++;
                 entriesSeen++;
             } else if (rawObtained != null) {
-                sr.setRawObtained(round2(rawObtained));
-                double weighted = subjectRawMax > 0 ? (rawObtained / subjectRawMax) * subjectWeightMax : 0.0;
-                sr.setWeightObtained(round2(weighted));
+                sr.setRawObtained(roundMarks(rawObtained));
+                ownWeighted = subjectRawMax > 0 ? (rawObtained / subjectRawMax) * subjectWeightMax : 0.0;
+                sr.setWeightObtained(roundMarks(ownWeighted));
                 sr.setPassed(passingMarks == null || rawObtained >= passingMarks);
                 sr.setStatus("COMPLETED");
                 entriesSeen++;
             } else {
                 sr.setStatus("PENDING");
+            }
+
+            // Pull-forward: a slot with a {@code pullForward} config scales
+            // a share of earlier slots' marks INTO this subject. We add the
+            // pulled amount to this row's weighted obtained + cap so
+            // downstream totals (slot, rollup, Grand Total) naturally
+            // include it. The pullCap is added even when the own-paper is
+            // pending — the student is still "aiming at" that bigger
+            // denominator — but the pulled OBTAINED is added anyway since
+            // it comes from already-earned earlier-slot marks.
+            double pulled = 0.0, pullCap = 0.0;
+            if (pulledBySubject != null) {
+                double[] pc = pulledBySubject.get(subjectId);
+                if (pc != null) { pulled = pc[0]; pullCap = pc[1]; }
+            }
+            if (pullCap > 0) {
+                subjectWeightMax += pullCap;
+                sr.setWeightMax(roundMarks(subjectWeightMax));
+                double updatedWeight = (sr.getWeightObtained() == null ? 0 : sr.getWeightObtained()) + pulled;
+                sr.setWeightObtained(roundMarks(updatedWeight));
             }
 
             subjectRows.add(sr);
@@ -1489,23 +1912,23 @@ public class ReportCardService {
             // Only completed slots contribute to totals so pending-exam
             // subjects don't drag the rolling average down to 0.
             if (slot.countsInGrandTotal() && sr.getRawObtained() != null) {
-                rr.setTotalRawObtained(round2(rr.getTotalRawObtained() + sr.getRawObtained()));
-                rr.setTotalWeightObtained(round2(rr.getTotalWeightObtained() + sr.getWeightObtained()));
+                rr.setTotalRawObtained(roundMarks(rr.getTotalRawObtained() + sr.getRawObtained()));
+                rr.setTotalWeightObtained(roundMarks(rr.getTotalWeightObtained() + sr.getWeightObtained()));
             }
             if (slot.countsInGrandTotal()) {
-                rr.setTotalRawMax(round2(rr.getTotalRawMax() + subjectRawMax));
-                rr.setTotalWeightMax(round2(rr.getTotalWeightMax() + subjectWeightMax));
+                rr.setTotalRawMax(roundMarks(rr.getTotalRawMax() + subjectRawMax));
+                rr.setTotalWeightMax(roundMarks(rr.getTotalWeightMax() + subjectWeightMax));
             }
         }
 
         row.setSubjects(subjectRows);
         // Override slot totals with the per-subject sum when subjectConfigs
         // supplied them; keep the scheme-declared max otherwise.
-        if (slotRawMax > 0) row.setRawMax(round2(slotRawMax));
-        if (slotWeightMax > 0) row.setWeightMax(round2(slotWeightMax));
+        if (slotRawMax > 0) row.setRawMax(roundMarks(slotRawMax));
+        if (slotWeightMax > 0) row.setWeightMax(roundMarks(slotWeightMax));
         if (entriesSeen > 0) {
-            row.setRawObtained(round2(slotRawObtained));
-            row.setWeightObtained(round2(slotWeightObtained));
+            row.setRawObtained(roundMarks(slotRawObtained));
+            row.setWeightObtained(roundMarks(slotWeightObtained));
             row.setPercentage(row.getRawMax() > 0
                     ? Math.round((slotRawObtained / row.getRawMax()) * 10000.0) / 100.0
                     : 0.0);
@@ -1531,11 +1954,42 @@ public class ReportCardService {
                                      com.saas.school.modules.examscheme.model.Scheme scheme,
                                      double studentPercentage) {
         try {
+            // Fast path: when exactly one slot of the scheme counts in
+            // the Grand Total, Final rank IS the per-exam rank for that
+            // slot — and the per-exam path writes its authoritative
+            // percentage to report_cards. Read from there so the Final
+            // rank matches the "By Exam" rank for that slot to the decimal.
+            List<com.saas.school.modules.examscheme.model.Scheme.Slot> countedSlots = scheme.getSlots() == null
+                    ? java.util.Collections.emptyList()
+                    : scheme.getSlots().stream()
+                            .filter(com.saas.school.modules.examscheme.model.Scheme.Slot::countsInGrandTotal)
+                            .collect(Collectors.toList());
+            if (countedSlots.size() == 1) {
+                String only = countedSlots.get(0).getLabel();
+                if (only == null || only.isBlank()) only = countedSlots.get(0).getKey();
+                Map<String, Double> stored = peerPercentagesFromStoredCards(
+                        classId, sectionId, academicYearId, only);
+                if (!stored.isEmpty()) {
+                    double myPct = round2(studentPercentage);
+                    int rank = 1;
+                    for (Map.Entry<String, Double> e : stored.entrySet()) {
+                        if (e.getKey().equals(studentId)) continue;
+                        if (round2(e.getValue()) > myPct) rank++;
+                    }
+                    return rank;
+                }
+            }
+
+            // Fallback: live-compute scheme percentages for every peer.
             Map<String, Double> peerPcts = computeFinalPercentages(classId, sectionId, academicYearId, scheme);
+            // Round to 2dp before compare so ties at the displayed
+            // precision don't split from float noise (e.g. 88.8901 vs
+            // 88.8888 both display as 88.89 and must tie at the same rank).
+            double myPct = round2(studentPercentage);
             int rank = 1;
             for (Map.Entry<String, Double> e : peerPcts.entrySet()) {
                 if (e.getKey().equals(studentId)) continue;
-                if (e.getValue() > studentPercentage) rank++;
+                if (round2(e.getValue()) > myPct) rank++;
             }
             return rank;
         } catch (Exception ex) {
@@ -1589,21 +2043,19 @@ public class ReportCardService {
                     .stream().map(Student::getStudentId).collect(Collectors.toSet());
         }
 
-        // For every slot that counts, for every scheduled subject in the
-        // slot, compute each student's weighted contribution. Totals are
-        // summed per student; a student with no entries in any slot is
-        // excluded from the ranking (not "0%" — they're ungraded).
-        Map<String, Double> studentWeightObtained = new HashMap<>();
-        Map<String, Double> studentWeightMax = new HashMap<>();
-        Map<String, Integer> studentEntries = new HashMap<>();
-
+        // Pre-build the batch lookup once (saves N queries later).
         List<String> allExamIds = allExams.stream().map(Exam::getExamId).collect(Collectors.toList());
         List<StudentAssessments> allBatches = assessmentsRepository.findByExamIdIn(allExamIds);
         Map<String, StudentAssessments> batchByExam = new HashMap<>();
         for (StudentAssessments b : allBatches) batchByExam.put(b.getExamId(), b);
 
+        // Step 1: per slot, per subject, per student — own-paper weighted
+        // contribution. Keyed: slotKey → subjectId → studentId → [weighted,
+        // max]. Pull-forward slots use this as their earlier-slot source.
+        Map<String, Map<String, Map<String, double[]>>> ownBySlot = new java.util.LinkedHashMap<>();
+        Set<String> studentsWithAnyEntry = new HashSet<>();
         for (com.saas.school.modules.examscheme.model.Scheme.Slot slot : scheme.getSlots()) {
-            if (!slot.countsInGrandTotal()) continue;
+            Map<String, Map<String, double[]>> perSubject = new java.util.LinkedHashMap<>();
 
             Map<String, com.saas.school.modules.examscheme.model.Scheme.SubjectConfig> cfgBySubject = new HashMap<>();
             if (slot.getSubjectConfigs() != null) {
@@ -1611,62 +2063,118 @@ public class ReportCardService {
                     if (c.getSubjectId() != null) cfgBySubject.put(c.getSubjectId(), c);
                 }
             }
-
             List<Exam> slotExams = allExams.stream()
                     .filter(e -> slot.getKey() != null && slot.getKey().equals(e.getSlotKey())
                             || (slot.getLabel() != null && slot.getLabel().equalsIgnoreCase(examNamePrefix(e))))
                     .collect(Collectors.toList());
-
-            // One exam per subject in a well-formed slot — the first wins
-            // if the data accidentally has duplicates.
-            Map<String, Exam> examBySubject = new HashMap<>();
-            for (Exam e : slotExams) {
-                if (e.getSubjectId() == null) continue;
-                examBySubject.putIfAbsent(e.getSubjectId(), e);
-            }
-
-            for (Map.Entry<String, Exam> en : examBySubject.entrySet()) {
-                String subjectId = en.getKey();
-                Exam exam = en.getValue();
+            // Iterate EVERY exam (don't dedupe to one per subject) —
+            // cross-section rank aggregation needs every section's exam
+            // read so each student's single entry lands in the pool.
+            // Each student only appears in one section's exam for a
+            // given (slot, subject), so per-student put() is fine.
+            for (Exam exam : slotExams) {
+                String subjectId = exam.getSubjectId();
+                if (subjectId == null) continue;
                 com.saas.school.modules.examscheme.model.Scheme.SubjectConfig cfg = cfgBySubject.get(subjectId);
-                double subjectRawMax = cfg != null && cfg.getRawMax() > 0 ? cfg.getRawMax() : exam.getEffectiveMaxMarks();
-                double subjectWeightMax = cfg != null && cfg.getWeightMax() > 0 ? cfg.getWeightMax() : subjectRawMax;
+                double examMax = exam.getEffectiveMaxMarks();
+                double subjectWeightMax = cfg != null && cfg.getWeightMax() > 0 ? cfg.getWeightMax() : examMax;
+                Map<String, double[]> perStudent = perSubject.computeIfAbsent(subjectId, k -> new HashMap<>());
 
                 StudentAssessments batch = batchByExam.get(exam.getExamId());
-                if (batch == null || batch.getEntries() == null) {
-                    // Still add weight-max for everyone later — handled
-                    // in the finalize loop by using the max from the
-                    // scheme regardless of whether entries exist.
-                    continue;
-                }
+                if (batch == null || batch.getEntries() == null) continue;
                 for (StudentAssessments.MarkEntry mark : batch.getEntries()) {
                     String sid = mark.getStudentId();
                     if (sid == null) continue;
                     if (allowedStudentIds != null && !allowedStudentIds.contains(sid)) continue;
                     double raw = mark.getMarksObtained() != null ? mark.getMarksObtained() : 0.0;
-                    double weighted = subjectRawMax > 0 ? (raw / subjectRawMax) * subjectWeightMax : 0.0;
-                    studentWeightObtained.merge(sid, weighted, Double::sum);
-                    studentWeightMax.merge(sid, subjectWeightMax, Double::sum);
-                    studentEntries.merge(sid, 1, Integer::sum);
+                    double weighted = examMax > 0 ? (raw / examMax) * subjectWeightMax : 0.0;
+                    perStudent.put(sid, new double[]{ weighted, subjectWeightMax });
+                    studentsWithAnyEntry.add(sid);
+                }
+            }
+            ownBySlot.put(slot.getKey(), perSubject);
+        }
+
+        // Step 2: per-student final totals. Walk each counted slot:
+        //  - add own-paper weighted (if student has entry) + weightMax
+        //  - add pull-forward contribution per subject when the slot has a
+        //    pullForward config — scaled share of earlier slots' marks.
+        Map<String, Double> studentWeightObtained = new HashMap<>();
+        Map<String, Double> studentWeightMax = new HashMap<>();
+        for (com.saas.school.modules.examscheme.model.Scheme.Slot slot : scheme.getSlots()) {
+            if (!slot.countsInGrandTotal()) continue;
+
+            Map<String, Map<String, double[]>> perSubject = ownBySlot.get(slot.getKey());
+            if (perSubject == null) continue;
+
+            // Slot subject-config lookup for pullContributionMax.
+            Map<String, com.saas.school.modules.examscheme.model.Scheme.SubjectConfig> cfgBySubject = new HashMap<>();
+            if (slot.getSubjectConfigs() != null) {
+                for (com.saas.school.modules.examscheme.model.Scheme.SubjectConfig c : slot.getSubjectConfigs()) {
+                    if (c.getSubjectId() != null) cfgBySubject.put(c.getSubjectId(), c);
+                }
+            }
+            com.saas.school.modules.examscheme.model.Scheme.PullForward pf = slot.getPullForward();
+            boolean hasPull = pf != null && pf.getFromSlotKeys() != null && !pf.getFromSlotKeys().isEmpty();
+
+            for (Map.Entry<String, Map<String, double[]>> se : perSubject.entrySet()) {
+                String subjectId = se.getKey();
+                Map<String, double[]> studentCells = se.getValue();
+                com.saas.school.modules.examscheme.model.Scheme.SubjectConfig cfg = cfgBySubject.get(subjectId);
+                double pullCap = 0;
+                if (hasPull && cfg != null && cfg.getPulledContributionMax() != null) {
+                    pullCap = cfg.getPulledContributionMax();
+                }
+
+                // Own-paper contribution per student present in this slot.
+                for (Map.Entry<String, double[]> en : studentCells.entrySet()) {
+                    String sid = en.getKey();
+                    double[] cell = en.getValue();
+                    studentWeightObtained.merge(sid, cell[0], Double::sum);
+                    studentWeightMax.merge(sid, cell[1], Double::sum);
+                }
+
+                // Pull-forward contribution. Compute per-student using the
+                // earlier slots' own-paper weights for this subject.
+                if (pullCap > 0) {
+                    for (String sid : studentsWithAnyEntry) {
+                        if (allowedStudentIds != null && !allowedStudentIds.contains(sid)) continue;
+                        double earned = 0, denom = 0;
+                        for (String fromKey : pf.getFromSlotKeys()) {
+                            Map<String, Map<String, double[]>> srcSlot = ownBySlot.get(fromKey);
+                            if (srcSlot == null) continue;
+                            Map<String, double[]> srcSubj = srcSlot.get(subjectId);
+                            if (srcSubj == null) continue;
+                            double[] srcCell = srcSubj.get(sid);
+                            if (srcCell == null) continue;
+                            earned += srcCell[0];
+                            denom += srcCell[1];
+                        }
+                        double pulled = denom > 0 ? (earned / denom) * pullCap : 0;
+                        studentWeightObtained.merge(sid, pulled, Double::sum);
+                        studentWeightMax.merge(sid, pullCap, Double::sum);
+                    }
                 }
             }
         }
 
-        // Compute percentage per student using THEIR scheme-max (the sum
-        // of weights for exams they were actually marked on). Students
-        // with no entries at all are excluded.
-        for (Map.Entry<String, Integer> e : studentEntries.entrySet()) {
-            String sid = e.getKey();
+        // Finalize. Students with no entries anywhere are excluded.
+        for (String sid : studentsWithAnyEntry) {
             double max = studentWeightMax.getOrDefault(sid, 0.0);
             if (max <= 0) continue;
             double obtained = studentWeightObtained.getOrDefault(sid, 0.0);
             double pct = (obtained / max) * 100.0;
-            result.put(sid, new FinalStats(round2(obtained), round2(max), round2(pct)));
+            result.put(sid, new FinalStats(roundMarks(obtained), roundMarks(max), round2(pct)));
         }
         return result;
     }
 
     private double round2(double v) { return Math.round(v * 100.0) / 100.0; }
+
+    /** Round marks to whole numbers for display. Half-up: 2.5 → 3,
+     *  2.4 → 2. Used for all obtained / max / weighted / pulled values
+     *  the UI renders — percentages keep their 2dp via {@link #round2}. */
+    private double roundMarks(double v) { return Math.round(v); }
 
     /**
      * Final-scope class rankings — one row per student in the scope with
@@ -1930,6 +2438,22 @@ public class ReportCardService {
         double sumPassMarks = 0;
         boolean everyComponentPassed = true;
 
+        // Identify the FIRST EXAM-mode component — a plain exam with no
+        // componentKey (i.e. not a per-component exam and not a combined
+        // multi-component exam) is attributed to this component so its
+        // marks aren't silently dropped. Matches the real-world case
+        // where an admin creates SA1 Science as a single 80-mark exam
+        // intending it to cover the Theory component of a Theory+IA
+        // subject.
+        String fallbackComponentKey = null;
+        for (Subject.Component comp : subject.getComponents()) {
+            if (comp.getAssessmentMode() == null
+                    || comp.getAssessmentMode() == Subject.AssessmentMode.EXAM) {
+                fallbackComponentKey = comp.getKey();
+                break;
+            }
+        }
+
         for (Subject.Component comp : subject.getComponents()) {
             ReportCard.ComponentGrade cg = new ReportCard.ComponentGrade();
             cg.setKey(comp.getKey());
@@ -1975,12 +2499,22 @@ public class ReportCardService {
                     break;
                 }
 
-                // Per-component exam: match by componentKey. Single-component
-                // subjects may carry a null componentKey on legacy exams; treat
-                // null as a match in that case.
+                // Per-component exam: match by componentKey. Three fallbacks
+                // for exams with a null/blank componentKey:
+                //   1. Single-component subjects — the plain exam IS the subject
+                //      (no other component to assign to).
+                //   2. Multi-component subjects — attribute the exam to the
+                //      first EXAM-mode component (fallbackComponentKey).
+                //      Internal / non-EXAM components get their marks from
+                //      ComponentInternalMark, not from a plain exam.
+                // Without these fallbacks, admins who create a plain SA1 exam
+                // for a Theory+IA subject see Science render as 0/0 "Not
+                // Scheduled" even though marks were entered.
                 String examCk = exam.getComponentKey();
+                boolean examCkBlank = (examCk == null || examCk.isBlank());
                 boolean componentMatches = comp.getKey().equals(examCk)
-                        || (isSingleComponent && (examCk == null || examCk.isBlank()));
+                        || (isSingleComponent && examCkBlank)
+                        || (examCkBlank && comp.getKey().equals(fallbackComponentKey));
                 if (!componentMatches) continue;
                 matchedAnyExam = true;
                 // Combined-exam fix: when the subject component matches
@@ -2193,6 +2727,91 @@ public class ReportCardService {
             }
         }
 
+        // Pull-forward: if the picked exam prefix matches a scheme slot
+        // with a pullForward config, add per-subject pulled contribution
+        // per student so the rank uses the SAME totals the outer bulk
+        // path stores. Otherwise the inner rank disagrees with the outer
+        // (e.g. student shows rank 4 in the Report Cards list but rank
+        // 13 when you open her card).
+        com.saas.school.modules.examscheme.model.Scheme scheme = findActiveSchemeFor(classId, academicYearId);
+        com.saas.school.modules.examscheme.model.Scheme.Slot target = null;
+        if (scheme != null && scheme.getSlots() != null) {
+            for (com.saas.school.modules.examscheme.model.Scheme.Slot s : scheme.getSlots()) {
+                if (s.getLabel() != null && s.getLabel().equalsIgnoreCase(examNamePrefix)) { target = s; break; }
+                if (s.getKey() != null && s.getKey().equalsIgnoreCase(examNamePrefix)) { target = s; break; }
+            }
+        }
+        com.saas.school.modules.examscheme.model.Scheme.PullForward pf = target == null ? null : target.getPullForward();
+        boolean hasPull = pf != null && pf.getFromSlotKeys() != null && !pf.getFromSlotKeys().isEmpty()
+                && target.getSubjectConfigs() != null;
+        if (hasPull) {
+            // For each subject in the target slot that has a pull cap,
+            // compute each student's scaled share and add it.
+            for (com.saas.school.modules.examscheme.model.Scheme.SubjectConfig cfg : target.getSubjectConfigs()) {
+                if (cfg.getSubjectId() == null) continue;
+                Double pullCap = cfg.getPulledContributionMax();
+                if (pullCap == null || pullCap <= 0) continue;
+                totalMaxAllExams += pullCap;  // denominator grows for everyone
+
+                // Pre-fetch per-source-slot exam ids for this subject.
+                List<Exam> sourceAll = (sectionId != null && !sectionId.isBlank())
+                        ? examRepository.findByClassIdAndSectionIdAndAcademicYearId(classId, sectionId, academicYearId)
+                        : examRepository.findByClassIdAndAcademicYearId(classId, academicYearId);
+                Map<String, Double> srcWeightByExam = new HashMap<>();
+                Map<String, Double> srcRawMaxByExam = new HashMap<>();
+                for (String fromKey : pf.getFromSlotKeys()) {
+                    com.saas.school.modules.examscheme.model.Scheme.Slot src = scheme.getSlots().stream()
+                            .filter(x -> x.getKey() != null && x.getKey().equalsIgnoreCase(fromKey))
+                            .findFirst().orElse(null);
+                    if (src == null) continue;
+                    double srcWeightMax = 0;
+                    if (src.getSubjectConfigs() != null) {
+                        for (com.saas.school.modules.examscheme.model.Scheme.SubjectConfig sc : src.getSubjectConfigs()) {
+                            if (cfg.getSubjectId().equals(sc.getSubjectId())) {
+                                srcWeightMax = sc.getWeightMax() > 0 ? sc.getWeightMax() : sc.getRawMax();
+                                break;
+                            }
+                        }
+                    }
+                    for (Exam e : sourceAll) {
+                        if (!cfg.getSubjectId().equals(e.getSubjectId())) continue;
+                        if (!matchesSlot(e, src)) continue;
+                        double w = srcWeightMax > 0 ? srcWeightMax : e.getEffectiveMaxMarks();
+                        srcWeightByExam.put(e.getExamId(), w);
+                        srcRawMaxByExam.put(e.getExamId(), (double) e.getEffectiveMaxMarks());
+                    }
+                }
+                if (srcWeightByExam.isEmpty()) continue;
+
+                // Accumulate per student.
+                Map<String, double[]> perStudent = new HashMap<>();
+                for (StudentAssessments batch : assessmentsRepository
+                        .findByExamIdIn(new ArrayList<>(srcWeightByExam.keySet()))) {
+                    if (batch.getEntries() == null) continue;
+                    double srcRawMax = srcRawMaxByExam.getOrDefault(batch.getExamId(), 0.0);
+                    double srcWeightMax = srcWeightByExam.getOrDefault(batch.getExamId(), 0.0);
+                    for (StudentAssessments.MarkEntry mark : batch.getEntries()) {
+                        String sid = mark.getStudentId();
+                        if (sid == null) continue;
+                        if (!allowedStudentIds.contains(sid)) continue;
+                        double raw = mark.getMarksObtained() != null ? mark.getMarksObtained() : 0;
+                        double weighted = srcRawMax > 0 ? (raw / srcRawMax) * srcWeightMax : 0;
+                        double[] cur = perStudent.computeIfAbsent(sid, k -> new double[]{0, 0});
+                        cur[0] += weighted;
+                        cur[1] += srcWeightMax;
+                    }
+                }
+
+                // Add scaled share to each student's obtained total.
+                for (Map.Entry<String, double[]> e : perStudent.entrySet()) {
+                    double[] st = e.getValue();
+                    if (st[1] <= 0) continue;
+                    double pulled = (st[0] / st[1]) * pullCap;
+                    obtained.merge(e.getKey(), pulled, Double::sum);
+                }
+            }
+        }
+
         // Only include students who have at least one entry — the bulk
         // sort omits students with grade "—" from the rank list, so we
         // mirror that here to keep the two views in agreement.
@@ -2231,17 +2850,77 @@ public class ReportCardService {
     private int calculateRank(String studentId, String classId, String sectionId,
                                String academicYearId, String examNamePrefix, double studentPercentage) {
         try {
-            Map<String, Double> pcts = computeStudentPercentages(classId, sectionId, academicYearId, examNamePrefix);
+            // Read peers' percentages from the stored report_cards
+            // collection — generateReportCard writes the authoritative
+            // percentage there, so using it guarantees the inner and
+            // outer views agree to the decimal. Falls back to the
+            // live-compute path only when the stored pool is empty
+            // (first visit before any bulk-generate has run).
+            Map<String, Double> pcts = peerPercentagesFromStoredCards(
+                    classId, sectionId, academicYearId, examNamePrefix);
+            if (pcts.isEmpty()) {
+                pcts = computeStudentPercentages(classId, sectionId, academicYearId, examNamePrefix);
+            }
+            double myPct = round2(studentPercentage);
             int rank = 1;
             for (Map.Entry<String, Double> e : pcts.entrySet()) {
                 if (e.getKey().equals(studentId)) continue;
-                if (e.getValue() > studentPercentage) rank++;
+                if (round2(e.getValue()) > myPct) rank++;
             }
             return rank;
         } catch (Exception e) {
             logger.warn("Could not calculate rank for studentId={}: {}", studentId, e.getMessage());
             return 0;
         }
+    }
+
+    /**
+     * Pull peer percentages for the ranking pool straight from the
+     * stored {@code report_cards} docs, scoped to class + optional
+     * section + exam type. These are the values {@link #generateReportCard}
+     * wrote on each student's last render, so reading them back gives
+     * the SAME numbers the outer Report Cards list sorts on — the inner
+     * calculateRank's rank will then match the outer bulk rank exactly.
+     *
+     * <p>Dedupes by studentId (keeps the row with the highest percentage)
+     * in case a legacy duplicate survived the UPSERT path. Returns an
+     * empty map when no cards exist yet — the caller falls back to the
+     * live-compute path.
+     */
+    private Map<String, Double> peerPercentagesFromStoredCards(String classId, String sectionId,
+                                                                String academicYearId, String examNamePrefix) {
+        Map<String, Double> result = new HashMap<>();
+        List<ReportCard> cards = reportCardRepository.findByClassIdAndAcademicYearId(classId, academicYearId);
+        if (cards.isEmpty()) return result;
+
+        // Filter by exam type (name prefix).
+        final String target = examNamePrefix == null ? "" : examNamePrefix;
+        cards = cards.stream()
+                .filter(rc -> target.equalsIgnoreCase(rc.getExamType()))
+                .collect(Collectors.toList());
+        if (cards.isEmpty()) return result;
+
+        // Section scope: drop cards whose owner is in a different
+        // section. We don't want to compare 10-B students against 10-C.
+        if (sectionId != null && !sectionId.isBlank()) {
+            java.util.Set<String> ownerIds = cards.stream()
+                    .map(ReportCard::getStudentId).filter(java.util.Objects::nonNull)
+                    .collect(Collectors.toSet());
+            java.util.Map<String, String> sectionByStudent = new HashMap<>();
+            studentRepository.findAllById(ownerIds).forEach(s ->
+                    sectionByStudent.put(s.getStudentId(), s.getSectionId()));
+            cards = cards.stream()
+                    .filter(rc -> sectionId.equals(sectionByStudent.get(rc.getStudentId())))
+                    .collect(Collectors.toList());
+        }
+
+        for (ReportCard rc : cards) {
+            if (rc.getStudentId() == null) continue;
+            // Skip ungraded cards — they aren't ranked in the outer list.
+            if (rc.getGrade() == null || "—".equals(rc.getGrade())) continue;
+            result.merge(rc.getStudentId(), rc.getPercentage(), Math::max);
+        }
+        return result;
     }
 
     private void addHeaderCell(Table table, String text) {

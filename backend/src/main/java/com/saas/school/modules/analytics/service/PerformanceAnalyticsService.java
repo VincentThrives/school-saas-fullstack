@@ -154,6 +154,14 @@ public class PerformanceAnalyticsService {
                 }
             }
 
+            // Pull-forward: if this exam's slot pulls from earlier slots
+            // (SSLC SA1 = own paper + scaled share of FA1+FA2), fold the
+            // per-student pulled amount into each ranking row so the
+            // Class Rankings page agrees with the per-exam Report Card.
+            if (exam != null && !rankings.isEmpty()) {
+                reportCardService.applyPullForwardToRankings(exam, rankings);
+            }
+
             // Fallback to legacy ExamMark if no batch marks found
             if (rankings.isEmpty()) {
                 List<ExamMark> marks = examMarkRepository.findByExamId(examId);
