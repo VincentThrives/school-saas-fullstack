@@ -1,0 +1,19 @@
+<div class="nv-dialog">
+  <div class="body">
+    <mat-icon [class.danger]="options.danger">{{ options.danger ? 'warning_amber' : 'help_outline' }}</mat-icon>
+    <div>
+      <h2 mat-dialog-title>{{ options.title }}</h2>
+      <p>{{ options.message }}</p>
+      <div class="nv-field" *ngIf="options.reasonLabel">
+        <label for="confirm-reason">{{ options.reasonLabel }}</label>
+        <input id="confirm-reason" class="nv-input" [(ngModel)]="reason" (keydown.enter)="confirm()">
+      </div>
+    </div>
+  </div>
+  <div class="nv-dialog__foot">
+    <button type="button" class="nv-btn" (click)="cancel()">Cancel</button>
+    <button type="button" class="nv-btn" [ngClass]="options.danger ? 'nv-btn--danger' : 'nv-btn--primary'" (click)="confirm()">
+      {{ options.confirmLabel }}
+    </button>
+  </div>
+</div>

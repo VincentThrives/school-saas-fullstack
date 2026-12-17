@@ -1,7 +1,10 @@
 package com.saas.school.modules.fee.controller;
 
 import com.saas.school.common.response.ApiResponse;
+import com.saas.school.modules.fee.dto.BulkFeeStructureRequest;
+import com.saas.school.modules.fee.dto.FeeTrendPoint;
 import com.saas.school.modules.fee.model.*;
+import com.saas.school.modules.fee.service.FeeOverviewService;
 import com.saas.school.modules.fee.service.FeeService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +21,7 @@ import java.util.Map;
 @RequestMapping("/api/v1/fees")
 public class FeeController {
     @Autowired private FeeService feeService;
+    @Autowired private FeeOverviewService overviewService;
 
     // ── Fee Structures ────────────────────────────────────────────
 
@@ -31,15 +35,33 @@ public class FeeController {
 
     @PostMapping("/structures")
     @PreAuthorize("hasRole('SCHOOL_ADMIN')")
-    public ResponseEntity<ApiResponse<FeeStructure>> createStructure(@RequestBody FeeStructure req) {
-        return ResponseEntity.ok(ApiResponse.success(feeService.createStructure(req), "Created"));
+    public ResponseEntity<ApiResponse<FeeStructure>> createStructure(
+            @RequestBody FeeStructure req, @AuthenticationPrincipal String userId) {
+        return ResponseEntity.ok(ApiResponse.success(feeService.createStructure(req, userId), "Created"));
+    }
+
+    /** Set the same fee heads and amounts on one or more classes. */
+    @PostMapping("/structures/bulk")
+    @PreAuthorize("hasRole('SCHOOL_ADMIN')")
+    public ResponseEntity<ApiResponse<List<FeeStructure>>> applyToClasses(
+            @RequestBody BulkFeeStructureRequest req, @AuthenticationPrincipal String userId) {
+        return ResponseEntity.ok(ApiResponse.success(feeService.applyToClasses(req, userId), "Fees saved"));
+    }
+
+    /** A class's yearly fee over the last six academic years. */
+    @GetMapping("/structures/trend")
+    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN','PRINCIPAL')")
+    public ResponseEntity<ApiResponse<List<FeeTrendPoint>>> trend(
+            @RequestParam String academicYearId, @RequestParam String classId) {
+        return ResponseEntity.ok(ApiResponse.success(overviewService.trend(academicYearId, classId)));
     }
 
     @PutMapping("/structures/{id}")
     @PreAuthorize("hasRole('SCHOOL_ADMIN')")
     public ResponseEntity<ApiResponse<FeeStructure>> updateStructure(
-            @PathVariable String id, @RequestBody FeeStructure req) {
-        return ResponseEntity.ok(ApiResponse.success(feeService.updateStructure(id, req), "Updated"));
+            @PathVariable String id, @RequestBody FeeStructure req,
+            @AuthenticationPrincipal String userId) {
+        return ResponseEntity.ok(ApiResponse.success(feeService.updateStructure(id, req, userId), "Updated"));
     }
 
     @DeleteMapping("/structures/{id}")

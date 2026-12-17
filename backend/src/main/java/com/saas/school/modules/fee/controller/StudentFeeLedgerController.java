@@ -3,10 +3,14 @@ package com.saas.school.modules.fee.controller;
 import com.saas.school.common.response.ApiResponse;
 import com.saas.school.modules.fee.dto.AdjustFeeRequest;
 import com.saas.school.modules.fee.dto.AppendPaymentRequest;
+import com.saas.school.modules.fee.dto.FeeOverview;
+import com.saas.school.modules.fee.dto.FeeRosterRow;
 import com.saas.school.modules.fee.dto.UpdatePaymentRequest;
 import com.saas.school.modules.fee.dto.VoidPaymentRequest;
+import com.saas.school.modules.fee.dto.YearlyCollection;
 import jakarta.validation.Valid;
 import com.saas.school.modules.fee.model.StudentFeeLedger;
+import com.saas.school.modules.fee.service.FeeOverviewService;
 import com.saas.school.modules.fee.service.FeePaymentMigrationService;
 import com.saas.school.modules.fee.service.StudentFeeLedgerService;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,6 +32,33 @@ public class StudentFeeLedgerController {
 
     @Autowired
     private FeePaymentMigrationService migrationService;
+
+    @Autowired
+    private FeeOverviewService overviewService;
+
+    /** Collection summary for the Fees Payment page, one row per class. */
+    @GetMapping("/overview")
+    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN','PRINCIPAL')")
+    public ResponseEntity<ApiResponse<FeeOverview>> overview(@RequestParam String academicYearId) {
+        return ResponseEntity.ok(ApiResponse.success(overviewService.overview(academicYearId)));
+    }
+
+    /** Collected vs pending for the last six academic years, optionally for one class. */
+    @GetMapping("/yearly")
+    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN','PRINCIPAL')")
+    public ResponseEntity<ApiResponse<List<YearlyCollection>>> yearly(
+            @RequestParam String academicYearId,
+            @RequestParam(required = false) String classId) {
+        return ResponseEntity.ok(ApiResponse.success(overviewService.yearly(academicYearId, classId)));
+    }
+
+    /** Every student of a class with their fee position, including those with no ledger yet. */
+    @GetMapping("/roster")
+    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN','PRINCIPAL')")
+    public ResponseEntity<ApiResponse<List<FeeRosterRow>>> roster(
+            @RequestParam String academicYearId, @RequestParam String classId) {
+        return ResponseEntity.ok(ApiResponse.success(overviewService.roster(academicYearId, classId)));
+    }
 
     /** Roster listing — one row per student with their running totals. */
     @GetMapping

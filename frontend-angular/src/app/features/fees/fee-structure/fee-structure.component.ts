@@ -1,249 +1,230 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MatCardModule } from '@angular/material/card';
-import { MatTableModule } from '@angular/material/table';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
-import { MatInputModule } from '@angular/material/input';
-import { MatButtonModule } from '@angular/material/button';
+import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatNativeDateModule } from '@angular/material/core';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { forkJoin, of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 import { ApiService } from '../../../core/services/api.service';
-import { SchoolClass, AcademicYear } from '../../../core/models';
+import {
+  AcademicYear, FeeOverview, FeeStructure, FeeTemplate, FeeTrendPoint, SchoolClass,
+} from '../../../core/models';
+import { DonutChartComponent } from '../../../shared/components/charts/donut-chart/donut-chart.component';
+import { TrendChartComponent, TrendPoint } from '../../../shared/components/charts/trend-chart/trend-chart.component';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { InrPipe } from '../../../shared/pipes/inr.pipe';
+import { sortClassesByName } from '../../../shared/utils/class-sort';
+import { inr, inrShort } from '../../../shared/utils/inr';
+import { TemplateListComponent } from '../fee-templates/template-list/template-list.component';
+import { FeeLine, feeLines, hostelText } from '../shared/fee-heads';
+import { shortYear } from '../shared/fee-status';
+import { ClassFeeEditorComponent } from './class-fee-editor/class-fee-editor.component';
+
+/** Fee of one class. Old data can hold several rows per class, which add up. */
+interface ClassFee {
+  rows: FeeStructure[];
+  main: FeeStructure;
+  amount: number;
+  lines: FeeLine[];
+  hasHeads: boolean;
+}
 
 @Component({
   selector: 'app-fee-structure',
   standalone: true,
   imports: [
-    CommonModule, FormsModule, MatCardModule, MatTableModule, MatFormFieldModule,
-    MatSelectModule, MatInputModule, MatButtonModule, MatIconModule,
-    MatProgressSpinnerModule, MatSlideToggleModule, MatTooltipModule,
-    MatSnackBarModule, MatDatepickerModule, MatNativeDateModule,
-    PageHeaderComponent,
+    CommonModule, FormsModule, RouterLink, MatIconModule, MatSelectModule, MatTooltipModule,
+    MatProgressSpinnerModule, MatDialogModule, MatSnackBarModule,
+    DonutChartComponent, TrendChartComponent, TemplateListComponent, InrPipe,
   ],
   templateUrl: './fee-structure.component.html',
   styleUrl: './fee-structure.component.scss',
 })
 export class FeeStructureComponent implements OnInit {
   academicYears: AcademicYear[] = [];
+  yearId = '';
+  view: 'classes' | 'templates' = 'classes';
+  loading = true;
+  loadError = '';
+
   classes: SchoolClass[] = [];
-  structures: any[] = [];
-  classMap: Record<string, string> = {};
+  structures: FeeStructure[] = [];
+  templates: FeeTemplate[] = [];
+  overview: FeeOverview | null = null;
 
-  selectedAcademicYearId = '';
-  selectedClassId = '';
-  /** Column set is dynamic — the "Hostel" column only appears when at
-   *  least one row in the current view has hostelEnabled=true, so
-   *  schools without a hostel never see a blank column full of dashes. */
-  get displayedColumns(): string[] {
-    const base = ['className', 'amount'];
-    if (this.anyHostelConfigured) base.push('hostelAmount');
-    base.push('dueDate', 'description', 'actions');
-    return base;
+  fees: Record<string, ClassFee> = {};
+  headNames: string[] = [];
+  lastUpdated: FeeStructure | null = null;
+  templateUse: Record<string, string[]> = {};
+
+  classId = '';
+  trend: TrendPoint[] = [];
+
+  readonly inr = inr;
+  readonly inrShort = inrShort;
+
+  constructor(private api: ApiService, private dialog: MatDialog, private snack: MatSnackBar) {}
+
+  ngOnInit(): void { this.start(); }
+
+  /** Loads the years, then the current one. Also used to try again after a failure. */
+  start(): void {
+    this.loading = true;
+    this.loadError = '';
+    this.api.getAcademicYears().subscribe({
+      next: res => {
+        this.academicYears = res.data || [];
+        const year = this.academicYears.find(y => y.academicYearId === this.yearId)
+          ?? this.academicYears.find(y => y.current) ?? this.academicYears[0];
+        this.yearId = year?.academicYearId ?? '';
+        this.load();
+      },
+      error: err => this.fail(err),
+    });
   }
 
-  get anyHostelConfigured(): boolean {
-    return (this.structures || []).some(s => s?.hostelEnabled);
+  get selectedClass(): SchoolClass | undefined { return this.classes.find(c => c.classId === this.classId); }
+
+  get fee(): ClassFee | undefined { return this.fees[this.classId]; }
+
+  get classesWithFee(): number { return this.classes.filter(c => this.fees[c.classId]).length; }
+
+  get annualTotal(): number { return (this.overview?.classes ?? []).reduce((sum, c) => sum + c.due, 0); }
+
+  get billedStudents(): number { return (this.overview?.classes ?? []).reduce((sum, c) => sum + c.billedStudents, 0); }
+
+  get classSummary() { return this.overview?.classes.find(c => c.classId === this.classId); }
+
+  get trendYears(): number { return this.trend.filter(p => p.value !== null).length; }
+
+  get hostel(): string { return this.fee ? hostelText(this.fee.main, inr) : ''; }
+
+  onYearChange(): void {
+    this.classId = '';
+    this.load();
   }
 
-  /** Classes the Add/Edit form can pick from. On Edit, only the class
-   *  being edited (dropdown is disabled — a single option is enough). On
-   *  Add, exclude classes that already have a fee structure — a duplicate
-   *  would be rejected server-side anyway, and the ledger materialiser
-   *  sums across rows so a duplicate silently doubles every student's fee. */
-  get classesForFeeForm(): SchoolClass[] {
-    if (this.editingId) {
-      return this.classes.filter(c => c.classId === this.formData.classId);
+  load(): void {
+    if (!this.yearId) {
+      this.loading = false;
+      return;
     }
-    return this.classes.filter(c => !this.takenClassIds.has(c.classId));
+    this.loading = true;
+    this.loadError = '';
+    const year = this.yearId;
+    forkJoin({
+      classes: this.api.getClasses(year).pipe(map(r => r.data || [])),
+      structures: this.api.getFeeStructures(year).pipe(map(r => r.data || [])),
+      templates: this.api.getFeeTemplates().pipe(map(r => r.data || [])),
+      overview: this.api.getFeeOverview(year).pipe(map(r => r.data), catchError(() => of(null))),
+    }).subscribe({
+      next: data => {
+        if (year !== this.yearId) return;
+        this.classes = sortClassesByName(data.classes);
+        this.structures = data.structures;
+        this.templates = data.templates;
+        this.overview = data.overview;
+        this.summarise();
+        const keep = this.classes.some(c => c.classId === this.classId);
+        this.selectClass(keep ? this.classId
+          : (this.classes.find(c => this.fees[c.classId]) ?? this.classes[0])?.classId ?? '');
+        this.loading = false;
+      },
+      error: err => this.fail(err),
+    });
   }
 
-  /** Label for the Hostel column — "Rs. 40,000" for single-fee classes,
-   *  "Boys ₹40k · Girls ₹35k" when the class has a gender split. */
-  hostelLabel(s: any): string {
-    if (!s?.hostelEnabled) return '—';
-    if (s.hostelGenderSplit) {
-      const b = s.hostelBoysAmount || 0;
-      const g = s.hostelGirlsAmount || 0;
-      return `Boys Rs. ${b.toLocaleString('en-IN')} · Girls Rs. ${g.toLocaleString('en-IN')}`;
-    }
-    return `Rs. ${(s.hostelAmount || 0).toLocaleString('en-IN')}`;
+  selectClass(classId: string): void {
+    this.classId = classId;
+    this.trend = [];
+    if (!classId) return;
+    this.api.getFeeTrend(this.yearId, classId).subscribe({
+      next: res => { if (classId === this.classId) this.trend = (res.data || []).map(this.toPoint); },
+      error: () => {},
+    });
   }
-  isLoading = false;
 
-  // Form
-  formOpen = false;
-  editingId: string | null = null;
-  formData = {
-    classId: '',
-    amount: 0,
-    dueDate: '',
-    description: '',
-    hostelEnabled: false,
-    hostelGenderSplit: false,
-    hostelAmount: 0,
-    hostelBoysAmount: 0,
-    hostelGirlsAmount: 0,
-  };
-
-  // Delete
-  deleteDialogOpen = false;
-  selectedStructure: any = null;
-
-  constructor(private api: ApiService, private snackBar: MatSnackBar) {}
-
-  ngOnInit(): void {
-    this.api.getAcademicYears().subscribe((res) => {
-      this.academicYears = res.data || [];
-      const current = this.academicYears.find((y: any) => y.current);
-      if (current) {
-        this.selectedAcademicYearId = current.academicYearId;
-        this.loadClasses();
-        this.loadStructures();
+  /** Opens the editor for one class, for a template, or blank. */
+  openEditor(options: { classId?: string; template?: FeeTemplate } = {}): void {
+    ClassFeeEditorComponent.open(this.dialog, {
+      academicYearId: this.yearId,
+      classes: this.classes,
+      structures: this.structures,
+      templates: this.templates,
+      ...options,
+    }).subscribe(saved => {
+      if (!saved) {
+        this.reloadTemplates(); // one may have been created from inside the editor
+        return;
       }
+      const count = saved.classIds.length;
+      this.snack.open(`Fees saved for ${count} ${count === 1 ? 'class' : 'classes'}`, 'Close', { duration: 3000 });
+      if (!saved.classIds.includes(this.classId)) this.classId = saved.classIds[0];
+      this.view = 'classes';
+      this.load();
     });
   }
 
-  onAcademicYearChange(): void {
-    this.selectedClassId = '';
-    this.loadClasses();
-    this.loadStructures();
+  reloadTemplates(): void {
+    this.api.getFeeTemplates().subscribe(res => this.templates = res.data || []);
   }
 
-  loadClasses(): void {
-    if (!this.selectedAcademicYearId) return;
-    this.api.getClasses(this.selectedAcademicYearId).subscribe((res) => {
-      this.classes = res.data || [];
-      this.classes.forEach(c => this.classMap[c.classId] = c.name);
-    });
-  }
-
-  /** All classIds that already have a fee structure in the selected AY.
-   *  Kept independent of the class filter so the Add-Fee dropdown can
-   *  hide taken classes correctly even when the list is scoped. */
-  private takenClassIds = new Set<string>();
-
-  loadStructures(): void {
-    if (!this.selectedAcademicYearId) return;
-    this.isLoading = true;
-    this.api.getFeeStructures(this.selectedAcademicYearId, this.selectedClassId || undefined).subscribe({
-      next: (res) => {
-        this.structures = res.data || [];
-        this.isLoading = false;
+  removeFee(): void {
+    const fee = this.fee;
+    const name = this.selectedClass?.name;
+    if (!fee) return;
+    ConfirmDialogComponent.ask(this.dialog, {
+      title: `Remove the fee for ${name}?`,
+      message: `Students in ${name} will no longer owe ${inr(fee.amount)}. Payments already recorded stay in their history.`,
+      confirmLabel: 'Remove fee',
+      danger: true,
+    }).subscribe(() => forkJoin(fee.rows.map(r => this.api.deleteFeeStructure(r.feeStructureId))).subscribe({
+      next: () => {
+        this.snack.open(`Fee removed for ${name}`, 'Close', { duration: 3000 });
+        this.load();
       },
-      error: () => { this.isLoading = false; },
-    });
-    // Refresh the taken-classes set from the UNFILTERED list — the
-    // scoped view above is what the user sees, but the Add-Fee dropdown
-    // needs to know about every class taken across the whole year.
-    this.api.getFeeStructures(this.selectedAcademicYearId).subscribe({
-      next: (res) => {
-        this.takenClassIds = new Set((res.data || []).map(s => s.classId).filter(Boolean));
+      error: err => {
+        this.snack.open(err?.error?.message || 'Could not remove the fee', 'Close', { duration: 3500 });
+        this.load();
       },
-      error: () => { this.takenClassIds = new Set(); },
-    });
+    }));
   }
 
-  getClassName(classId: string): string {
-    return this.classMap[classId] || classId;
+  private fail(err: any): void {
+    this.loading = false;
+    this.loadError = err?.error?.message || 'Check your connection and try again.';
   }
 
-  openForm(structure?: any): void {
-    if (structure) {
-      this.editingId = structure.feeStructureId;
-      this.formData = {
-        classId: structure.classId,
-        amount: structure.amount,
-        dueDate: structure.dueDate || '',
-        description: structure.description || '',
-        hostelEnabled: !!structure.hostelEnabled,
-        hostelGenderSplit: !!structure.hostelGenderSplit,
-        hostelAmount: structure.hostelAmount || 0,
-        hostelBoysAmount: structure.hostelBoysAmount || 0,
-        hostelGirlsAmount: structure.hostelGirlsAmount || 0,
-      };
-    } else {
-      this.editingId = null;
-      this.formData = {
-        classId: '', amount: 0, dueDate: '', description: '',
-        hostelEnabled: false, hostelGenderSplit: false,
-        hostelAmount: 0, hostelBoysAmount: 0, hostelGirlsAmount: 0,
+  private summarise(): void {
+    this.fees = {};
+    for (const s of this.structures) {
+      const rows = [...(this.fees[s.classId]?.rows ?? []), s];
+      const amount = rows.reduce((sum, r) => sum + r.amount, 0);
+      const hasHeads = rows.length === 1 && !!s.components?.length;
+      this.fees[s.classId] = {
+        rows, amount, hasHeads, main: rows[0],
+        lines: feeLines(hasHeads ? s.components : undefined, amount),
       };
     }
-    this.formOpen = true;
+
+    const names = new Map<string, string>();
+    this.structures.forEach(s => s.components?.forEach(c => names.set(c.name.toLowerCase(), c.name)));
+    this.headNames = [...names.values()];
+
+    this.lastUpdated = this.structures.filter(s => s.updatedAt)
+      .sort((a, b) => b.updatedAt!.localeCompare(a.updatedAt!))[0] ?? null;
+
+    this.templateUse = {};
+    for (const c of this.classes) {
+      const templateId = this.fees[c.classId]?.main.templateId;
+      if (templateId) (this.templateUse[templateId] ??= []).push(c.name);
+    }
   }
 
-  closeForm(): void {
-    this.formOpen = false;
-    this.editingId = null;
-  }
-
-  saveStructure(): void {
-    // Only send the hostel amount fields relevant to the current toggle
-    // state — keeps stale values from a disabled panel out of the payload.
-    const payload: any = {
-      academicYearId: this.selectedAcademicYearId,
-      classId: this.formData.classId,
-      amount: this.formData.amount,
-      dueDate: this.formData.dueDate,
-      description: this.formData.description,
-      hostelEnabled: !!this.formData.hostelEnabled,
-      hostelGenderSplit: this.formData.hostelEnabled && this.formData.hostelGenderSplit,
-      hostelAmount: this.formData.hostelEnabled && !this.formData.hostelGenderSplit
-        ? (this.formData.hostelAmount || 0) : 0,
-      hostelBoysAmount: this.formData.hostelEnabled && this.formData.hostelGenderSplit
-        ? (this.formData.hostelBoysAmount || 0) : 0,
-      hostelGirlsAmount: this.formData.hostelEnabled && this.formData.hostelGenderSplit
-        ? (this.formData.hostelGirlsAmount || 0) : 0,
-    };
-
-    const obs = this.editingId
-      ? this.api.updateFeeStructure(this.editingId, payload)
-      : this.api.createFeeStructure(payload);
-
-    obs.subscribe({
-      next: () => {
-        this.snackBar.open(this.editingId ? 'Fee structure updated' : 'Fee structure created', 'Close', { duration: 3000 });
-        this.closeForm();
-        this.loadStructures();
-      },
-      error: () => {
-        this.snackBar.open('Failed to save fee structure', 'Close', { duration: 3000 });
-      },
-    });
-  }
-
-  confirmDelete(structure: any): void {
-    this.selectedStructure = structure;
-    this.deleteDialogOpen = true;
-  }
-
-  cancelDelete(): void {
-    this.deleteDialogOpen = false;
-    this.selectedStructure = null;
-  }
-
-  deleteStructure(): void {
-    if (!this.selectedStructure) return;
-    const id = this.selectedStructure.feeStructureId;
-    this.deleteDialogOpen = false;
-    this.selectedStructure = null;
-
-    this.api.deleteFeeStructure(id).subscribe({
-      next: () => {
-        this.snackBar.open('Fee structure deleted', 'Close', { duration: 3000 });
-        this.loadStructures();
-      },
-      error: () => {
-        this.snackBar.open('Failed to delete', 'Close', { duration: 3000 });
-      },
-    });
-  }
+  private toPoint(p: FeeTrendPoint): TrendPoint { return { label: shortYear(p.label), value: p.amount }; }
 }

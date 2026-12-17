@@ -1,0 +1,68 @@
+<form class="nv-dialog" (ngSubmit)="save()">
+  <div class="nv-dialog__head">
+    <div>
+      <h2>{{ data.template ? 'Edit fee template' : 'New fee template' }}</h2>
+      <p>List the fee heads your school charges. You choose which ones apply, and the amounts, class by class.</p>
+    </div>
+    <button type="button" class="nv-icon-btn" aria-label="Close" (click)="close()"><mat-icon>close</mat-icon></button>
+  </div>
+
+  <div class="nv-dialog__body">
+    <div class="basics">
+      <div class="nv-field">
+        <label for="template-name">Template name</label>
+        <input id="template-name" name="name" class="nv-input" maxlength="60"
+               placeholder="e.g. Primary school fees" [(ngModel)]="name">
+      </div>
+      <div class="nv-field">
+        <label for="template-note">Note (optional)</label>
+        <input id="template-note" name="description" class="nv-input" maxlength="120"
+               placeholder="e.g. Classes 1 to 5" [(ngModel)]="description">
+      </div>
+    </div>
+
+    <div class="nv-field">
+      <div class="heads__labels">
+        <span class="nv-label">Fee heads</span>
+        <span class="nv-label">Usual amount (optional)</span>
+      </div>
+      <ul class="heads">
+        <li *ngFor="let head of heads; let i = index">
+          <mat-icon>{{ headIcon(head.name) }}</mat-icon>
+          <input class="nv-input" [name]="'head' + i" maxlength="50" [attr.aria-label]="'Fee head ' + (i + 1)"
+                 [(ngModel)]="head.name" [class.nv-input--invalid]="!head.name.trim()">
+          <input class="nv-input nv-input--money" type="number" min="0" [name]="'amount' + i" placeholder="₹"
+                 [attr.aria-label]="'Usual amount for ' + head.name" [(ngModel)]="head.defaultAmount">
+          <button type="button" class="nv-icon-btn nv-icon-btn--danger" [attr.aria-label]="'Remove ' + head.name"
+                  (click)="removeHead(i)"><mat-icon>delete_outline</mat-icon></button>
+        </li>
+      </ul>
+      <p class="nv-hint" *ngIf="!heads.length">No fee heads yet. Add at least one below.</p>
+    </div>
+
+    <div class="nv-field">
+      <label for="new-head">Add a fee head</label>
+      <div class="add">
+        <input id="new-head" name="newHead" class="nv-input" maxlength="50" placeholder="Type a name"
+               [(ngModel)]="newHeadName" (keydown.enter)="$event.preventDefault(); addHead(newHeadName)">
+        <button type="button" class="nv-btn nv-btn--soft" [disabled]="!newHeadName.trim()" (click)="addHead(newHeadName)">
+          <mat-icon>add</mat-icon> Add
+        </button>
+      </div>
+      <div class="chips" *ngIf="suggestions.length">
+        <button type="button" class="nv-chip" *ngFor="let name of suggestions" (click)="addHead(name)">
+          <mat-icon>add</mat-icon>{{ name }}
+        </button>
+      </div>
+    </div>
+
+    <p class="nv-error" role="alert" *ngIf="error">{{ error }}</p>
+  </div>
+
+  <div class="nv-dialog__foot">
+    <button type="button" class="nv-btn" (click)="close()">Cancel</button>
+    <button type="submit" class="nv-btn nv-btn--primary" [disabled]="!canSave">
+      {{ saving ? 'Saving…' : 'Save template' }}
+    </button>
+  </div>
+</form>

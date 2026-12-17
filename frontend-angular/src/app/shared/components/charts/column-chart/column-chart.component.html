@@ -1,0 +1,27 @@
+<svg *ngIf="bands.length" [attr.width]="width" [attr.height]="height" role="img"
+     [attr.aria-label]="'Column chart of ' + series.length + ' series over ' + categories.length + ' periods'"
+     (pointerleave)="active = null">
+  <g *ngFor="let tick of ticks; let first = first">
+    <line class="grid" [class.grid--base]="first"
+          [attr.x1]="margin.left" [attr.x2]="width - margin.right"
+          [attr.y1]="tick.y" [attr.y2]="tick.y" />
+    <text class="axis" text-anchor="end" [attr.x]="margin.left - 8" [attr.y]="tick.y + 4">{{ tick.label }}</text>
+  </g>
+
+  <g *ngFor="let band of bands" (pointerenter)="active = band">
+    <rect class="hit" [class.hit--on]="active === band"
+          [attr.x]="band.x" [attr.y]="margin.top"
+          [attr.width]="band.width" [attr.height]="height - margin.top - margin.bottom" />
+    <path *ngFor="let bar of band.bars" [attr.d]="bar.path" [style.fill]="bar.color" />
+    <text class="value" *ngIf="band.value as v" text-anchor="middle" [attr.x]="band.x + band.width / 2" [attr.y]="v.y">{{ v.text }}</text>
+    <text class="axis" *ngIf="band.labelled" text-anchor="middle" [attr.x]="band.x + band.width / 2" [attr.y]="height - 6">{{ band.label }}</text>
+  </g>
+</svg>
+
+<div class="nv-tip" *ngIf="active" [style.left.px]="tipLeft">
+  <strong>{{ active.label }}</strong>
+  <div *ngFor="let row of active.rows">
+    <i [style.background]="row.color"></i>{{ row.name }}
+    <b>{{ row.value === null ? '—' : format(row.value) }}</b>
+  </div>
+</div>

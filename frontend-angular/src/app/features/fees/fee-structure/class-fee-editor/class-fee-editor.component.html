@@ -1,0 +1,126 @@
+<form class="nv-dialog" (ngSubmit)="save()">
+  <div class="nv-dialog__head">
+    <div>
+      <h2>{{ title }}</h2>
+      <p>Amounts are per student for the whole year.</p>
+    </div>
+    <button type="button" class="nv-icon-btn" aria-label="Close" (click)="close()"><mat-icon>close</mat-icon></button>
+  </div>
+
+  <div class="nv-dialog__body">
+    <!-- Template -->
+    <div class="nv-field">
+      <span class="nv-label">Fee template</span>
+      <div class="chips">
+        <button type="button" class="nv-chip" *ngFor="let t of templates"
+                [attr.aria-pressed]="t.templateId === templateId" (click)="chooseTemplate(t)">
+          <mat-icon *ngIf="t.templateId === templateId">check</mat-icon>{{ t.name }}
+        </button>
+        <button type="button" class="nv-chip" (click)="newTemplate()"><mat-icon>add</mat-icon>New template</button>
+      </div>
+    </div>
+
+    <!-- Classes -->
+    <div class="nv-field">
+      <div class="label-row">
+        <span class="nv-label">Classes these fees apply to</span>
+        <button type="button" class="nv-btn nv-btn--link" *ngIf="classesWithoutFee.length > 1" (click)="selectClassesWithoutFee()">
+          Select the {{ classesWithoutFee.length }} without a fee
+        </button>
+      </div>
+      <div class="chips">
+        <button type="button" class="nv-chip" *ngFor="let c of data.classes"
+                [attr.aria-pressed]="selectedClassIds.has(c.classId)" (click)="toggleClass(c.classId)">
+          <mat-icon *ngIf="selectedClassIds.has(c.classId)">check</mat-icon>{{ c.name }}
+          <small *ngIf="hasFee(c.classId)">{{ feeOf(c.classId) | inr }}</small>
+        </button>
+      </div>
+      <p class="nv-hint" *ngIf="!data.classes.length">This academic year has no classes yet.</p>
+    </div>
+
+    <!-- Heads -->
+    <div class="nv-field">
+      <span class="nv-label">Fee heads</span>
+      <p class="nv-hint" *ngIf="!rows.length">Choose a template above, or add heads one by one below.</p>
+      <ul class="heads" *ngIf="rows.length">
+        <li *ngFor="let row of rows; let i = index" [class.off]="!row.selected">
+          <label>
+            <input type="checkbox" class="nv-check" [name]="'on' + i" [(ngModel)]="row.selected">
+            <mat-icon>{{ headIcon(row.name) }}</mat-icon>
+            <span>{{ row.name }}</span>
+          </label>
+          <button type="button" class="nv-icon-btn nv-icon-btn--danger" *ngIf="row.extra"
+                  [attr.aria-label]="'Remove ' + row.name" (click)="removeHead(row)"><mat-icon>close</mat-icon></button>
+          <input class="nv-input nv-input--money" type="number" min="0" placeholder="₹" [name]="'amt' + i"
+                 [attr.aria-label]="row.name + ' amount'"
+                 [class.nv-input--invalid]="submitted && row.selected && !(row.amount! > 0)"
+                 [(ngModel)]="row.amount" (ngModelChange)="onAmount(row)">
+        </li>
+      </ul>
+      <div class="add">
+        <input name="newHead" class="nv-input" maxlength="50" placeholder="Add another head, e.g. Yoga Fee"
+               aria-label="New fee head" [(ngModel)]="newHeadName" (keydown.enter)="$event.preventDefault(); addHead()">
+        <button type="button" class="nv-btn nv-btn--soft" [disabled]="!newHeadName.trim()" (click)="addHead()">
+          <mat-icon>add</mat-icon> Add
+        </button>
+      </div>
+    </div>
+
+    <!-- Hostel -->
+    <div class="hostel">
+      <mat-slide-toggle class="nv-toggle" name="hostel" [(ngModel)]="hostelEnabled">Hostel available for this class</mat-slide-toggle>
+      <ng-container *ngIf="hostelEnabled">
+        <mat-slide-toggle class="nv-toggle" name="split" [(ngModel)]="hostelGenderSplit">Different hostel fees for boys and girls</mat-slide-toggle>
+        <div class="two" *ngIf="hostelGenderSplit; else oneHostelFee">
+          <div class="nv-field">
+            <label for="hostel-boys">Boys hostel fee</label>
+            <input id="hostel-boys" name="hostelBoys" class="nv-input nv-input--money" type="number" min="0" placeholder="₹" [(ngModel)]="hostelBoysAmount">
+          </div>
+          <div class="nv-field">
+            <label for="hostel-girls">Girls hostel fee</label>
+            <input id="hostel-girls" name="hostelGirls" class="nv-input nv-input--money" type="number" min="0" placeholder="₹" [(ngModel)]="hostelGirlsAmount">
+          </div>
+        </div>
+        <ng-template #oneHostelFee>
+          <div class="nv-field half">
+            <label for="hostel-fee">Hostel fee</label>
+            <input id="hostel-fee" name="hostelFee" class="nv-input nv-input--money" type="number" min="0" placeholder="₹" [(ngModel)]="hostelAmount">
+          </div>
+        </ng-template>
+        <p class="nv-hint">Added only for students marked as hostel residents.</p>
+      </ng-container>
+    </div>
+
+    <div class="two">
+      <div class="nv-field">
+        <label for="due-date">Due date (optional)</label>
+        <input id="due-date" name="dueDate" type="date" class="nv-input" [(ngModel)]="dueDate">
+      </div>
+      <div class="nv-field">
+        <label for="fee-note">Note (optional)</label>
+        <input id="fee-note" name="description" class="nv-input" maxlength="200" [(ngModel)]="description">
+      </div>
+    </div>
+  </div>
+
+  <div class="changes" *ngIf="total > 0 && changes as list" [hidden]="!list.length">
+    <mat-icon>info_outline</mat-icon>
+    <div>
+      <strong>This changes fees already set</strong>
+      <ul><li *ngFor="let c of list">{{ c.name }}: {{ c.text }}</li></ul>
+      <span>Student balances update. Payments already recorded stay as they are.</span>
+    </div>
+  </div>
+
+  <div class="nv-dialog__foot">
+    <div class="total">
+      <span>Total per student</span>
+      <strong>{{ total | inr }}</strong>
+    </div>
+    <p class="nv-error" role="alert" *ngIf="error || (submitted && problem) as message">{{ message }}</p>
+    <button type="button" class="nv-btn" (click)="close()">Cancel</button>
+    <button type="submit" class="nv-btn nv-btn--primary" [disabled]="saving">
+      {{ saving ? 'Saving…' : selectedClassIds.size > 1 ? 'Save for ' + selectedClassIds.size + ' classes' : 'Save fees' }}
+    </button>
+  </div>
+</form>

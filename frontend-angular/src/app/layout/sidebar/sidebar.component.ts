@@ -331,10 +331,10 @@ export class SidebarComponent implements OnInit, OnDestroy {
         },
         // ── Fees group ──
         {
-          title: 'Fees', path: '', icon: 'payment',
+          title: 'Fees Management', path: '', icon: 'payment',
           children: [
-            { title: 'Fee Structure', path: '/fees', icon: 'payment', feature: 'fee', roles: [UserRole.SCHOOL_ADMIN, UserRole.SCHOOL_COORDINATOR], coordinatorModule: 'FEES' },
-            { title: 'Fee Payments', path: '/fees/payments', icon: 'receipt_long', feature: 'fee', roles: [UserRole.SCHOOL_ADMIN, UserRole.SCHOOL_COORDINATOR], coordinatorModule: 'FEES' },
+            { title: 'Fees Structure', path: '/fees', icon: 'payment', feature: 'fee', roles: [UserRole.SCHOOL_ADMIN, UserRole.SCHOOL_COORDINATOR], coordinatorModule: 'FEES' },
+            { title: 'Fees Payment', path: '/fees/payments', icon: 'receipt_long', feature: 'fee', roles: [UserRole.SCHOOL_ADMIN, UserRole.SCHOOL_COORDINATOR], coordinatorModule: 'FEES' },
           ],
         },
         // ── Biometric Terminals group ── (admin-only, feature-gated)

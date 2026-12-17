@@ -465,7 +465,12 @@ export interface FeeStructure {
   academicYearId: string;
   classId: string;
   feeType?: FeeType;
+  /** Yearly fee per student — the sum of `components` when those are set. */
   amount: number;
+  /** Missing on fees that were saved as a single total. */
+  components?: FeeComponent[];
+  templateId?: string;
+  templateName?: string;
   /** True when this class offers a hostel option. Gates the hostel toggle
    *  on the Fee Payments row + reveals the amount fields in the Fee
    *  Structure form. */
@@ -482,6 +487,107 @@ export interface FeeStructure {
   dueDate?: string;
   description?: string;
   createdAt?: string;
+  updatedAt?: string;
+  updatedByName?: string;
+}
+
+/** One fee head and its yearly amount, e.g. Tuition Fee 12,000. */
+export interface FeeComponent {
+  headId?: string;
+  name: string;
+  amount: number;
+}
+
+export interface FeeTemplateHead {
+  headId?: string;
+  name: string;
+  defaultAmount?: number | null;
+}
+
+/** Reusable list of fee heads. Applying it copies the heads onto a class's fee. */
+export interface FeeTemplate {
+  templateId: string;
+  name: string;
+  description?: string;
+  heads: FeeTemplateHead[];
+  updatedAt?: string;
+}
+
+export type SaveFeeTemplateRequest = Pick<FeeTemplate, 'name' | 'description' | 'heads'>;
+
+/** Sets one fee on many classes, replacing what each class had. */
+export interface BulkFeeStructureRequest {
+  academicYearId: string;
+  classIds: string[];
+  templateId?: string;
+  components: FeeComponent[];
+  hostelEnabled: boolean;
+  hostelGenderSplit: boolean;
+  hostelAmount: number;
+  hostelBoysAmount: number;
+  hostelGirlsAmount: number;
+  dueDate?: string;
+  description?: string;
+}
+
+export interface FeeTrendPoint {
+  academicYearId: string;
+  label: string;
+  amount: number | null;
+}
+
+export interface YearlyFeeCollection {
+  academicYearId: string;
+  label: string;
+  collected: number;
+  pending: number;
+}
+
+export interface FeeClassSummary {
+  classId: string;
+  className: string;
+  students: number;
+  /** Students with something to pay. Percentages are out of these. */
+  billedStudents: number;
+  paidStudents: number;
+  partialStudents: number;
+  pendingStudents: number;
+  overdueStudents: number;
+  due: number;
+  collected: number;
+  pending: number;
+  /** Keyed by yyyy-MM. */
+  collectedByMonth: Record<string, number>;
+  lastYearCollectedToDate: number | null;
+}
+
+export interface FeeOverview {
+  academicYearId: string;
+  academicYearLabel: string;
+  previousYearLabel: string | null;
+  months: { key: string; label: string }[];
+  classes: FeeClassSummary[];
+}
+
+export type FeeStatus = LedgerStatus | 'NO_FEE';
+
+export interface FeeRosterRow {
+  studentId: string;
+  studentName: string;
+  admissionNumber?: string;
+  rollNumber?: string;
+  classId: string;
+  sectionId?: string;
+  sectionName?: string;
+  hostelEnrolled: boolean;
+  /** False for a student who moved to another year or left, but still has a ledger. */
+  onRoll: boolean;
+  due: number;
+  paid: number;
+  balance: number;
+  status: FeeStatus;
+  dueDate?: string;
+  lastPaidOn?: string;
 }
 
 export interface FeePayment {

@@ -1,523 +1,185 @@
-<div class="student-fees-container">
-  <app-page-header
-    title="Student Fee Payments"
-    subtitle="One ledger per student · embedded payment history"
-    [breadcrumbs]="[{ label: 'Dashboard', link: '/dashboard' }, { label: 'Fees', link: '/fees' }, { label: 'Payments' }]">
-  </app-page-header>
-
-  <!-- Filters -->
-  <mat-card class="filter-card">
-    <div class="filter-row">
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>Academic Year</mat-label>
-        <mat-select [(ngModel)]="selectedAcademicYearId" (selectionChange)="onAcademicYearChange()">
-          <mat-option *ngFor="let yr of academicYears" [value]="yr.academicYearId">
-            {{ yr.label }} {{ yr.current ? '(Current)' : '' }}
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>Class</mat-label>
-        <mat-select [(ngModel)]="selectedClassId" (selectionChange)="onClassChange()" [disabled]="!selectedAcademicYearId">
-          <mat-option value="">Select Class</mat-option>
-          <mat-option *ngFor="let cls of classes" [value]="cls.classId">{{ cls.name }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>Section</mat-label>
-        <mat-select [(ngModel)]="selectedSectionId" (selectionChange)="onSectionChange()" [disabled]="!selectedClassId">
-          <mat-option value="">Select Section</mat-option>
-          <mat-option *ngFor="let sec of sections" [value]="sec.sectionId">{{ sec.name }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <!-- Status dropdown — purely client-side filter against the
-           preloaded rosterLedgersByStudentId map. Disabled until a
-           section is picked since there's nothing meaningful to filter
-           before the roster lands. -->
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>Status</mat-label>
-        <mat-select [(ngModel)]="statusFilter" [disabled]="!selectedSectionId">
-          <mat-option *ngFor="let opt of statusFilterOptions" [value]="opt.value">
-            {{ opt.label }}
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <!-- Global student search — spans the whole academic year, not
-           just the currently selected section. Type 2+ chars → hits
-           /students?search=... → pick a suggestion to jump straight
-           into that student's ledger (class + section auto-sync). -->
-      <mat-form-field appearance="outline" class="filter-field student-field">
-        <mat-label>Search student</mat-label>
-        <mat-icon matPrefix>search</mat-icon>
-        <input matInput type="text"
-               [ngModel]="globalStudentQuery"
-               (ngModelChange)="onGlobalStudentQueryChange($event)"
-               [matAutocomplete]="studentAuto"
-               placeholder="Name, admission or roll no. (any class)"
-               [disabled]="!selectedAcademicYearId" />
-        <mat-spinner matSuffix diameter="18" *ngIf="isSearchingGlobal"></mat-spinner>
-        <button mat-icon-button matSuffix
-                *ngIf="globalStudentQuery && !isSearchingGlobal"
-                type="button"
-                (click)="onGlobalStudentQueryChange('')">
-          <mat-icon>close</mat-icon>
-        </button>
-
-        <mat-autocomplete #studentAuto="matAutocomplete"
-                          [displayWith]="displayGlobalStudent"
-                          (optionSelected)="onGlobalStudentSelected($event.option.value)">
-          <mat-option *ngFor="let s of globalStudentResults" [value]="s">
-            <div class="global-search-option">
-              <div class="opt-top">
-                <span class="opt-name">{{ getStudentName(s) }}</span>
-                <span class="opt-class" *ngIf="classSectionLabel(s)">{{ classSectionLabel(s) }}</span>
-              </div>
-              <span class="opt-meta">
-                <code>{{ s.admissionNumber }}</code>
-                <span *ngIf="s.rollNumber"> · Roll {{ s.rollNumber }}</span>
-              </span>
-            </div>
-          </mat-option>
-          <mat-option *ngIf="globalStudentQuery.length >= 2 && !isSearchingGlobal && globalStudentResults.length === 0"
-                      disabled>
-            No students found for “{{ globalStudentQuery }}”
-          </mat-option>
-        </mat-autocomplete>
-      </mat-form-field>
+<div class="nv-page">
+  <header class="nv-head">
+    <span class="nv-head__icon"><mat-icon>credit_card</mat-icon></span>
+    <div class="nv-head__text">
+      <h1>Fees Payment</h1>
+      <p>Track collection and record student payments</p>
     </div>
-  </mat-card>
+    <div class="nv-head__actions">
+      <app-student-search [academicYearId]="yearId" [classes]="classes" (picked)="openStudent($event.studentId)"></app-student-search>
+      <mat-select class="nv-select year" panelClass="nv-select-panel" aria-label="Academic year" [(ngModel)]="yearId" (selectionChange)="onYearChange()">
+        <mat-option *ngFor="let y of academicYears" [value]="y.academicYearId">{{ y.label }}</mat-option>
+      </mat-select>
+      <mat-select class="nv-select class" panelClass="nv-select-panel" aria-label="Class" [(ngModel)]="classId" (selectionChange)="onClassChange()">
+        <mat-option value="">All Classes</mat-option>
+        <mat-option *ngFor="let c of overview?.classes" [value]="c.classId">{{ c.className }}</mat-option>
+      </mat-select>
+      <mat-select class="nv-select month" panelClass="nv-select-panel" aria-label="Month" [(ngModel)]="month" (selectionChange)="summarise()">
+        <mat-option value="">All Months</mat-option>
+        <mat-option *ngFor="let m of overview?.months" [value]="m.key">{{ m.label }}</mat-option>
+      </mat-select>
+    </div>
+  </header>
 
-  <!-- Loading students roster -->
-  <div class="loading-container" *ngIf="isLoadingStudents && !selectedStudentId">
-    <mat-spinner diameter="36"></mat-spinner>
+  <div class="nv-loading" *ngIf="loading && !overview"><mat-spinner diameter="38"></mat-spinner></div>
+
+  <div class="nv-card nv-empty" *ngIf="loadError">
+    <mat-icon>cloud_off</mat-icon>
+    <h3>Could not load the payments</h3>
+    <p>{{ loadError }}</p>
+    <button type="button" class="nv-btn nv-btn--primary" (click)="start()">Try again</button>
   </div>
 
-  <!-- Students Roster -->
-  <mat-card class="table-card"
-            *ngIf="!selectedStudentId && selectedSectionId && !isLoadingStudents">
-    <div class="table-header">
-      <h3>
-        Students
-        <span class="student-count-badge" *ngIf="filteredStudents.length > 0">
-          {{ filteredStudents.length }}<span *ngIf="studentSearch"> of {{ students.length }}</span>
-        </span>
-      </h3>
-    </div>
+  <div class="nv-card nv-empty" *ngIf="!loading && !loadError && !overview?.classes?.length">
+    <mat-icon>meeting_room</mat-icon>
+    <h3>No classes in this academic year</h3>
+    <p>Add classes and students first. Their fees will show up here.</p>
+  </div>
 
-    <table mat-table [dataSource]="filteredStudents" class="payments-table students-roster">
-      <ng-container matColumnDef="rollNumber">
-        <th mat-header-cell *matHeaderCellDef>Roll No</th>
-        <td mat-cell *matCellDef="let s">{{ s.rollNumber || s.admissionNumber || '-' }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="name">
-        <th mat-header-cell *matHeaderCellDef>Student Name</th>
-        <td mat-cell *matCellDef="let s">
-          <div class="student-cell">
-            <div class="student-avatar">{{ (s.firstName?.charAt(0) || '?').toUpperCase() }}</div>
-            <span class="student-name">{{ getStudentName(s) }}</span>
+  <ng-container *ngIf="!loadError && overview?.classes?.length && totals as t">
+    <section class="nv-kpis" aria-label="Summary">
+      <div class="nv-card nv-kpi">
+        <span class="nv-kpi__icon nv-kpi__icon--green"><mat-icon>currency_rupee</mat-icon></span>
+        <div>
+          <div class="nv-kpi__label">{{ month ? 'Collected in ' + monthLabel : 'Total collection' }}</div>
+          <div class="nv-kpi__value">{{ t.collected | inr }}</div>
+          <div class="nv-kpi__note">
+            <ng-container *ngIf="growth !== null; else outOf">
+              <span class="nv-delta" [class.nv-delta--up]="growth >= 0" [class.nv-delta--down]="growth < 0">{{ growth >= 0 ? '↑' : '↓' }} {{ growth < 0 ? -growth : growth }}%</span>
+              vs same time last year
+            </ng-container>
+            <ng-template #outOf>of {{ t.due | inr }} for the year</ng-template>
           </div>
-        </td>
-      </ng-container>
-
-      <ng-container matColumnDef="admission">
-        <th mat-header-cell *matHeaderCellDef>Admission No</th>
-        <td mat-cell *matCellDef="let s"><code>{{ s.admissionNumber }}</code></td>
-      </ng-container>
-
-      <ng-container matColumnDef="balance">
-        <th mat-header-cell *matHeaderCellDef>Outstanding</th>
-        <td mat-cell *matCellDef="let s">
-          <strong>Rs. {{ rowBalance(s) | number:'1.0-0' }}</strong>
-        </td>
-      </ng-container>
-
-      <ng-container matColumnDef="status">
-        <th mat-header-cell *matHeaderCellDef>Status</th>
-        <td mat-cell *matCellDef="let s">
-          <span class="summary-status" [ngClass]="getStatusClass(rowStatus(s))">{{ rowStatus(s) }}</span>
-        </td>
-      </ng-container>
-
-      <!-- Hostel toggle — flips Student.hostelEnrolled inline so
-           existing schools don't have to open each student profile
-           to change one flag. Server refreshes the ledger's hostel
-           line from the class-level FeeStructure.hostelAmount and
-           returns fresh totals; the row patches in place. -->
-      <ng-container matColumnDef="hostel">
-        <th mat-header-cell *matHeaderCellDef class="actions-col">Hostel</th>
-        <td mat-cell *matCellDef="let s" class="actions-col">
-          <mat-slide-toggle
-            *ngIf="classHasHostelConfigured; else noHostelClass"
-            color="primary"
-            [checked]="isHostelEnrolled(s)"
-            [disabled]="togglingHostelStudentIds.has(s.studentId)"
-            (change)="toggleHostel(s, $event.checked)"
-            (click)="$event.stopPropagation()"
-            matTooltip="Toggle hostel enrollment for this student">
-          </mat-slide-toggle>
-          <ng-template #noHostelClass>
-            <span class="muted" matTooltip="Enable hostel on the Fee Structure for this class first">—</span>
-          </ng-template>
-        </td>
-      </ng-container>
-
-      <!-- Bell button — sends an in-app fee-due reminder to the
-           student's parents (+ the student account if they have one).
-           Disabled when the outstanding balance is 0 (nothing to remind
-           about) or the row is mid-send (prevents accidental double
-           dispatch). Click is stop-propagated so it doesn't ALSO fire
-           the row's selectStudentRow handler. -->
-      <ng-container matColumnDef="notify">
-        <th mat-header-cell *matHeaderCellDef class="actions-col">Remind</th>
-        <td mat-cell *matCellDef="let s" class="actions-col">
-          <button mat-icon-button class="notify-fee-btn"
-                  matTooltip="Send fee due reminder to parents"
-                  aria-label="Send fee due reminder"
-                  [disabled]="rowOutstanding(s) <= 0 || notifyingStudentIds.has(s.studentId)"
-                  (click)="$event.stopPropagation(); notifyFeeDue(s)">
-            <mat-icon *ngIf="!notifyingStudentIds.has(s.studentId)">notifications_active</mat-icon>
-            <mat-spinner *ngIf="notifyingStudentIds.has(s.studentId)" diameter="18"></mat-spinner>
-          </button>
-        </td>
-      </ng-container>
-
-      <!-- Adjust Fee — sets per-student surcharge (extra) / concession
-           (discount) with a dropdown-picked reason. Stop-propagates so
-           the row's open-ledger handler doesn't also fire. -->
-      <ng-container matColumnDef="adjust">
-        <th mat-header-cell *matHeaderCellDef class="actions-col">Adjust</th>
-        <td mat-cell *matCellDef="let s" class="actions-col">
-          <button mat-icon-button class="adjust-fee-btn"
-                  matTooltip="Adjust fee (surcharge / concession)"
-                  aria-label="Adjust fee"
-                  (click)="openAdjustFee(s, $event)">
-            <mat-icon>tune</mat-icon>
-          </button>
-        </td>
-      </ng-container>
-
-      <ng-container matColumnDef="open">
-        <th mat-header-cell *matHeaderCellDef class="actions-col">View</th>
-        <td mat-cell *matCellDef="let s" class="actions-col">
-          <button mat-icon-button class="view-fee-btn" matTooltip="Open ledger" aria-label="Open ledger">
-            <mat-icon>visibility</mat-icon>
-          </button>
-        </td>
-      </ng-container>
-
-      <tr mat-header-row *matHeaderRowDef="['rollNumber','name','admission','balance','status','hostel','notify','adjust','open']"></tr>
-      <tr mat-row
-          *matRowDef="let row; columns: ['rollNumber','name','admission','balance','status','hostel','notify','adjust','open'];"
-          class="roster-row"
-          (click)="selectStudentRow(row)"></tr>
-
-      <tr class="mat-row" *matNoDataRow>
-        <td class="mat-cell no-data-cell" [attr.colspan]="9">
-          <ng-container *ngIf="studentSearch">
-            No students matching "<strong>{{ studentSearch }}</strong>"
-          </ng-container>
-          <ng-container *ngIf="!studentSearch">No students in this class &amp; section</ng-container>
-        </td>
-      </tr>
-    </table>
-  </mat-card>
-
-  <!-- Back-to-list crumb -->
-  <div class="selected-student-bar" *ngIf="selectedStudentId && selectedStudent">
-    <button mat-stroked-button (click)="clearStudent()">
-      <mat-icon>arrow_back</mat-icon> Back to students
-    </button>
-    <div class="selected-student-info">
-      <div class="student-avatar lg">{{ (selectedStudent.firstName?.charAt(0) || '?').toUpperCase() }}</div>
-      <div>
-        <div class="selected-student-name">{{ getStudentName(selectedStudent) }}</div>
-        <div class="selected-student-meta">
-          Admission: <code>{{ selectedStudent.admissionNumber }}</code>
-          <span *ngIf="selectedStudent.rollNumber"> &nbsp;·&nbsp; Roll: <code>{{ selectedStudent.rollNumber }}</code></span>
         </div>
       </div>
-    </div>
-  </div>
-
-  <!-- Loading ledger -->
-  <div class="loading-container" *ngIf="isLoading">
-    <mat-spinner diameter="40"></mat-spinner>
-  </div>
-
-  <!-- Fee breakdown — School / Hostel / adjustments as their own
-       tiles so the parent sees WHY the total is what it is. Hostel
-       tile only appears when this student has a hostel line;
-       surcharge / concession tiles only when adjusted. -->
-  <div class="fee-tiles" *ngIf="ledger && !isLoading">
-    <div class="fee-tile school-tile">
-      <div class="fee-tile-head">
-        <mat-icon>school</mat-icon>
-        <span>School Fees</span>
+      <div class="nv-card nv-kpi">
+        <span class="nv-kpi__icon nv-kpi__icon--violet"><mat-icon>groups</mat-icon></span>
+        <div>
+          <div class="nv-kpi__label">Total students</div>
+          <div class="nv-kpi__value">{{ t.students | number }}</div>
+          <div class="nv-kpi__note">{{ t.students > t.billed ? (t.students - t.billed | number) + ' have no fee set' : 'All have fees set' }}</div>
+        </div>
       </div>
-      <div class="fee-tile-amount">Rs. {{ ledger.totalFee | number:'1.0-0' }}</div>
-    </div>
-
-    <div class="fee-tile hostel-tile" *ngIf="(ledger.hostelFee || 0) > 0">
-      <div class="fee-tile-head">
-        <mat-icon>hotel</mat-icon>
-        <span>Hostel Fees</span>
+      <div class="nv-card nv-kpi">
+        <span class="nv-kpi__icon nv-kpi__icon--green"><mat-icon>check_circle</mat-icon></span>
+        <div>
+          <div class="nv-kpi__label">Fully paid students</div>
+          <div class="nv-kpi__value">{{ t.paid | number }} <small>({{ percent(t.paid, t.billed) }}%)</small></div>
+          <div class="nv-kpi__note">of {{ t.billed | number }} with fees set</div>
+          <div class="nv-meter nv-meter--green nv-meter--thin"><span [style.width.%]="percent(t.paid, t.billed)"></span></div>
+        </div>
       </div>
-      <div class="fee-tile-amount">Rs. {{ ledger.hostelFee | number:'1.0-0' }}</div>
-    </div>
-
-    <div class="fee-tile surcharge-tile" *ngIf="(ledger.surcharge || 0) > 0">
-      <div class="fee-tile-head">
-        <mat-icon>add_circle</mat-icon>
-        <span>Surcharge</span>
+      <div class="nv-card nv-kpi">
+        <span class="nv-kpi__icon nv-kpi__icon--amber"><mat-icon>schedule</mat-icon></span>
+        <div>
+          <div class="nv-kpi__label">Pending students</div>
+          <div class="nv-kpi__value">{{ t.unpaid | number }} <small>({{ t.billed ? 100 - percent(t.paid, t.billed) : 0 }}%)</small></div>
+          <div class="nv-kpi__note">{{ t.pending | inr }} to collect</div>
+          <div class="nv-meter nv-meter--amber nv-meter--thin"><span [style.width.%]="t.billed ? 100 - percent(t.paid, t.billed) : 0"></span></div>
+        </div>
       </div>
-      <div class="fee-tile-amount">+ Rs. {{ ledger.surcharge | number:'1.0-0' }}</div>
-      <div class="fee-tile-note" *ngIf="ledger.surchargeReason">{{ ledger.surchargeReason }}</div>
+    </section>
+
+    <div class="charts" [class.charts--class]="classId">
+      <section class="nv-card">
+        <div class="nv-card__head">
+          <h2>Collection overview</h2>
+          <div class="nv-segment" role="group" aria-label="Period">
+            <button type="button" [attr.aria-pressed]="period === 'monthly'" (click)="setPeriod('monthly')">Monthly</button>
+            <button type="button" [attr.aria-pressed]="period === 'yearly'" (click)="setPeriod('yearly')">Yearly</button>
+          </div>
+        </div>
+        <app-column-chart [categories]="chartLabels" [series]="chartSeries" [format]="inr" [axisFormat]="inrShort"></app-column-chart>
+        <div class="nv-legend legend">
+          <span *ngFor="let s of chartSeries"><i [style.background]="s.color"></i>{{ s.name }}</span>
+        </div>
+      </section>
+
+      <section class="nv-card">
+        <div class="nv-card__head"><h2>Payment status</h2></div>
+        <div class="status">
+          <app-donut-chart [segments]="statusSegments" [centerValue]="percent(t.paid, t.billed) + '%'" centerLabel="Paid" [format]="count"></app-donut-chart>
+          <ul>
+            <li><i class="green"></i>Paid <b>{{ t.paid | number }}</b></li>
+            <li><i class="amber"></i>Pending <b>{{ t.unpaid | number }}</b></li>
+            <li class="sub">Partly paid <b>{{ t.partial | number }}</b></li>
+            <li class="sub">Overdue <b>{{ t.overdue | number }}</b></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="nv-card" *ngIf="!classId">
+        <div class="nv-card__head">
+          <h2>Class-wise collection</h2>
+          <button type="button" class="nv-btn nv-btn--link" *ngIf="topClasses.length" (click)="table.scrollIntoView({ behavior: 'smooth' })">View details</button>
+        </div>
+        <ul class="bars">
+          <li *ngFor="let r of topClasses">
+            <button type="button" (click)="selectClass(r.summary.classId)"
+                    [matTooltip]="(r.summary.collected | inr) + ' of ' + (r.summary.due | inr)">
+              <span>{{ r.summary.className }}</span>
+              <div class="nv-meter"><span [style.width.%]="r.percent"></span></div>
+              <b>{{ r.percent }}%</b>
+            </button>
+          </li>
+        </ul>
+        <p class="nv-hint" *ngIf="!topClasses.length">No class has fees set yet.</p>
+      </section>
     </div>
 
-    <div class="fee-tile concession-tile" *ngIf="(ledger.concession || 0) > 0">
-      <div class="fee-tile-head">
-        <mat-icon>remove_circle</mat-icon>
-        <span>Concession</span>
-      </div>
-      <div class="fee-tile-amount">− Rs. {{ ledger.concession | number:'1.0-0' }}</div>
-      <div class="fee-tile-note" *ngIf="ledger.concessionReason">{{ ledger.concessionReason }}</div>
-    </div>
+    <div #table class="table-anchor">
+      <section class="nv-card" *ngIf="!classId">
+        <div class="note" *ngIf="classesWithoutFee">
+          <mat-icon>info_outline</mat-icon>
+          <span>{{ classesWithoutFee }} {{ classesWithoutFee === 1 ? 'class has' : 'classes have' }} students but no fee set.</span>
+          <a class="nv-btn nv-btn--soft nv-btn--sm" routerLink="/fees">Set fees</a>
+        </div>
+        <div class="nv-table-wrap">
+          <table class="nv-table">
+            <thead>
+              <tr>
+                <th>Class</th>
+                <th class="nv-num nv-wide">Students</th>
+                <th class="nv-num">{{ month ? 'Collected in ' + monthLabel : 'Collected' }}</th>
+                <th class="nv-num">Pending</th>
+                <th>Collection %</th>
+                <th class="nv-num">Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="nv-row-link" *ngFor="let r of classRows" (click)="selectClass(r.summary.classId)">
+                <td class="nv-strong">{{ r.summary.className }}</td>
+                <td class="nv-num nv-wide">{{ r.summary.students | number }}</td>
+                <ng-container *ngIf="r.summary.billedStudents; else noFee">
+                  <td class="nv-num">{{ r.collected | inr }}</td>
+                  <td class="nv-num">{{ r.summary.pending | inr }}</td>
+                  <td>
+                    <div class="rate"><b>{{ r.percent }}%</b><div class="nv-meter nv-meter--green"><span [style.width.%]="r.percent"></span></div></div>
+                  </td>
+                </ng-container>
+                <ng-template #noFee>
+                  <td class="nv-num nv-muted">—</td>
+                  <td class="nv-num nv-muted">—</td>
+                  <td class="nv-muted">No fee set</td>
+                </ng-template>
+                <td class="nv-num">
+                  <button type="button" class="nv-btn nv-btn--soft nv-btn--sm" [attr.aria-label]="'View ' + r.summary.className"
+                          (click)="$event.stopPropagation(); selectClass(r.summary.classId)"><mat-icon>visibility</mat-icon> View</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
 
-    <div class="fee-tile total-tile">
-      <div class="fee-tile-head">
-        <mat-icon>account_balance_wallet</mat-icon>
-        <span>Total Due</span>
-      </div>
-      <div class="fee-tile-amount">Rs. {{ ledger.totalDue | number:'1.0-0' }}</div>
-    </div>
-  </div>
-
-  <!-- Compact KPI tiles — Paid / Balance / Status. Smaller and lighter
-       than the old summary-grid cards so the page has more breathing room. -->
-  <div class="kpi-strip" *ngIf="ledger && !isLoading">
-    <div class="kpi-tile kpi-paid">
-      <span class="kpi-label">Paid</span>
-      <span class="kpi-value">Rs. {{ ledger.totalPaid | number:'1.0-0' }}</span>
-    </div>
-    <div class="kpi-tile kpi-balance">
-      <span class="kpi-label">Balance</span>
-      <span class="kpi-value">Rs. {{ ledger.balance | number:'1.0-0' }}</span>
-    </div>
-    <div class="kpi-tile kpi-status">
-      <span class="kpi-label">Status</span>
-      <span class="kpi-badge" [ngClass]="getStatusClass(ledger.status)">{{ ledger.status }}</span>
-    </div>
-  </div>
-
-  <!-- Progress Bar (Paid vs Due) -->
-  <mat-card class="progress-card" *ngIf="ledger && !isLoading && ledger.totalDue > 0">
-    <div class="progress-meta">
-      <span>Payment progress</span>
-      <strong>{{ progressPercent }}%</strong>
-    </div>
-    <mat-progress-bar mode="determinate" [value]="progressPercent" [color]="progressColor()"></mat-progress-bar>
-  </mat-card>
-
-  <!-- Payment History -->
-  <mat-card class="table-card" *ngIf="ledger && !isLoading">
-    <div class="table-header">
-      <h3>Payment History</h3>
-      <div class="table-header-actions">
-        <button mat-stroked-button
-                *ngIf="selectedStudent"
-                (click)="openAdjustFee(selectedStudent)"
-                matTooltip="Set surcharge or concession for this student">
-          <mat-icon>tune</mat-icon> Adjust Fee
-        </button>
-        <button mat-raised-button color="primary" (click)="openPaymentForm()">
-          <mat-icon>add</mat-icon> Record Payment
-        </button>
-      </div>
-    </div>
-
-    <!-- Adjustment chips removed — the fee-breakdown card above now
-         shows the same information as full rows (School / Hostel /
-         Surcharge / Concession → Total). Kept the payment history
-         table below unchanged. -->
-
-    <table mat-table [dataSource]="visiblePayments" class="payments-table">
-      <ng-container matColumnDef="paymentDate">
-        <th mat-header-cell *matHeaderCellDef>Date</th>
-        <td mat-cell *matCellDef="let p" [class.voided]="p.voidedAt">{{ p.paidAt }}</td>
+      <ng-container *ngIf="classId">
+        <app-class-roster *ngIf="roster; else rosterLoading"
+                          [academicYearId]="yearId" [classId]="classId" [className]="className"
+                          [rows]="roster" [hostelOffered]="hostelOffered"
+                          (back)="selectClass('')" (view)="openStudent($event)" (changed)="load()">
+        </app-class-roster>
+        <ng-template #rosterLoading><div class="nv-card nv-loading"><mat-spinner diameter="36"></mat-spinner></div></ng-template>
       </ng-container>
-
-      <ng-container matColumnDef="receiptNumber">
-        <th mat-header-cell *matHeaderCellDef>Receipt No</th>
-        <td mat-cell *matCellDef="let p" [class.voided]="p.voidedAt"><code>{{ p.receiptNumber }}</code></td>
-      </ng-container>
-
-      <ng-container matColumnDef="amount">
-        <th mat-header-cell *matHeaderCellDef>Amount</th>
-        <td mat-cell *matCellDef="let p" [class.voided]="p.voidedAt">
-          <strong>Rs. {{ p.amount | number:'1.0-0' }}</strong>
-          <span class="voided-chip" *ngIf="p.voidedAt">VOIDED</span>
-          <span class="correction-chip" *ngIf="p.supersededPaymentId">CORRECTION</span>
-        </td>
-      </ng-container>
-
-      <ng-container matColumnDef="mode">
-        <th mat-header-cell *matHeaderCellDef>Mode</th>
-        <td mat-cell *matCellDef="let p" [class.voided]="p.voidedAt">{{ p.mode }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="collectedBy">
-        <th mat-header-cell *matHeaderCellDef>Collected By</th>
-        <td mat-cell *matCellDef="let p" [class.voided]="p.voidedAt">{{ p.collectedByName || '-' }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="notes">
-        <th mat-header-cell *matHeaderCellDef>Notes</th>
-        <td mat-cell *matCellDef="let p" [class.voided]="p.voidedAt">{{ p.notes || '-' }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="actions">
-        <th mat-header-cell *matHeaderCellDef class="actions-col">Actions</th>
-        <td mat-cell *matCellDef="let p" class="actions-col">
-          <button mat-icon-button matTooltip="Print receipt"
-                  *ngIf="!p.voidedAt"
-                  (click)="openReceipt(p)">
-            <mat-icon>print</mat-icon>
-          </button>
-          <button mat-icon-button matTooltip="Correct (supersedes)"
-                  *ngIf="!p.voidedAt"
-                  (click)="openPaymentForm(p)">
-            <mat-icon>edit</mat-icon>
-          </button>
-          <button mat-icon-button matTooltip="Void"
-                  *ngIf="!p.voidedAt"
-                  color="warn"
-                  (click)="openVoidDialog(p)">
-            <mat-icon>do_not_disturb_on</mat-icon>
-          </button>
-        </td>
-      </ng-container>
-
-      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-      <tr mat-row *matRowDef="let row; columns: displayedColumns;" [class.voided-row]="row.voidedAt"></tr>
-
-      <tr class="mat-row" *matNoDataRow>
-        <td class="mat-cell no-data-cell" [attr.colspan]="displayedColumns.length">
-          No payments recorded yet
-        </td>
-      </tr>
-    </table>
-  </mat-card>
-
-  <!-- Empty state -->
-  <div class="empty-state"
-       *ngIf="!ledger && !isLoading && !isLoadingStudents && selectedAcademicYearId && !selectedSectionId">
-    <mat-icon class="empty-icon">account_balance_wallet</mat-icon>
-    <p>Select a class and section to load the students</p>
-  </div>
-
-  <!-- Payment Form Overlay -->
-  <div class="form-overlay" *ngIf="paymentFormOpen" (click)="closePaymentForm()">
-    <div class="form-dialog" (click)="$event.stopPropagation()">
-      <h3>{{ editingPaymentId ? 'Correct Payment' : 'Record Payment' }}</h3>
-      <p class="dialog-hint" *ngIf="editingPaymentId">
-        The original entry is marked as superseded; a new correction entry is appended. Full history is preserved.
-      </p>
-
-      <p class="dialog-hint" *ngIf="ledger && !editingPaymentId">
-        Maximum you can record for this student:
-        <strong>Rs. {{ ledger.balance | number:'1.0-0' }}</strong>
-        (Total fee Rs. {{ ledger.totalDue | number:'1.0-0' }},
-         already paid Rs. {{ ledger.totalPaid | number:'1.0-0' }})
-      </p>
-
-      <mat-form-field appearance="outline" class="full-width">
-        <mat-label>Amount (Rs.)</mat-label>
-        <input matInput type="number"
-               [(ngModel)]="paymentForm.amount"
-               [max]="ledger?.balance || null"
-               min="0"
-               placeholder="e.g. 25000">
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="full-width">
-        <mat-label>Payment Mode</mat-label>
-        <mat-select [(ngModel)]="paymentForm.mode">
-          <mat-option *ngFor="let m of paymentModes" [value]="m">{{ m }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="full-width">
-        <mat-label>Paid On</mat-label>
-        <input matInput type="date" [(ngModel)]="paymentForm.paidAt">
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="full-width">
-        <mat-label>Notes</mat-label>
-        <input matInput [(ngModel)]="paymentForm.notes" placeholder="e.g. First installment">
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="full-width" *ngIf="editingPaymentId">
-        <mat-label>Correction reason</mat-label>
-        <input matInput [(ngModel)]="paymentForm.reason" placeholder="e.g. Amount typo">
-      </mat-form-field>
-
-      <div class="dialog-actions">
-        <button mat-button (click)="closePaymentForm()">Cancel</button>
-        <button mat-raised-button color="primary" (click)="savePayment()" [disabled]="!paymentForm.amount">
-          {{ editingPaymentId ? 'Save Correction' : 'Record Payment' }}
-        </button>
-      </div>
     </div>
-  </div>
-
-  <!-- Overpayment Warning -->
-  <div class="form-overlay" *ngIf="overpaymentDialogOpen" (click)="closeOverpaymentDialog()">
-    <div class="delete-dialog overpayment-dialog" (click)="$event.stopPropagation()">
-      <div class="delete-dialog-icon warn-icon"><mat-icon>report_problem</mat-icon></div>
-      <h3>Amount exceeds fee structure</h3>
-      <p class="overpayment-body">
-        The amount you entered
-        (<strong>Rs. {{ overpaymentAttempted | number:'1.0-0' }}</strong>)
-        is more than what's remaining for this student.<br/>
-        <span class="overpayment-meta">
-          Total fee: <strong>Rs. {{ ledger?.totalDue | number:'1.0-0' }}</strong><br/>
-          Already paid: <strong>Rs. {{ ledger?.totalPaid | number:'1.0-0' }}</strong><br/>
-          Maximum allowed right now: <strong>Rs. {{ overpaymentAllowed | number:'1.0-0' }}</strong>
-        </span>
-      </p>
-      <p class="overpayment-hint" *ngIf="overpaymentAllowed <= 0">
-        This student's fee is already fully paid. No further payment can be recorded.
-      </p>
-      <div class="dialog-actions">
-        <button mat-button (click)="closeOverpaymentDialog()">Change Amount</button>
-        <button mat-raised-button color="primary"
-                *ngIf="overpaymentAllowed > 0"
-                (click)="setToAllowedAmount()">
-          Use Rs. {{ overpaymentAllowed | number:'1.0-0' }}
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Void Dialog -->
-  <div class="form-overlay" *ngIf="voidDialogOpen" (click)="closeVoidDialog()">
-    <div class="delete-dialog" (click)="$event.stopPropagation()">
-      <div class="delete-dialog-icon"><mat-icon>warning</mat-icon></div>
-      <h3>Void Payment</h3>
-      <p>Voiding <strong>Rs. {{ voidTarget?.amount | number:'1.0-0' }}</strong> ({{ voidTarget?.receiptNumber }}) — the entry stays in history with a voided mark; the balance is recomputed.</p>
-      <mat-form-field appearance="outline" class="full-width">
-        <mat-label>Reason (optional)</mat-label>
-        <input matInput [(ngModel)]="voidReason" placeholder="e.g. Duplicate receipt">
-      </mat-form-field>
-      <div class="dialog-actions">
-        <button mat-button (click)="closeVoidDialog()">Cancel</button>
-        <button mat-raised-button color="warn" (click)="confirmVoid()">Void Payment</button>
-      </div>
-    </div>
-  </div>
+  </ng-container>
 </div>

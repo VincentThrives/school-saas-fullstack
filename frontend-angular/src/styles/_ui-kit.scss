@@ -1,0 +1,706 @@
+// ── NV UI kit ───────────────────────────────────────────────────────────
+// Shared look for redesigned pages. Wrap a page in `.nv-page` and build it
+// from the classes below. Everything is prefixed `nv-`, so pages that still
+// use the gold theme are not affected.
+
+:root {
+  --nv-primary: #2563eb;
+  --nv-primary-strong: #1d4ed8;
+  --nv-primary-soft: #e8f0fe;
+  --nv-violet: #6d3ee8;
+  --nv-violet-strong: #5b2fd0;
+  --nv-violet-soft: #f0eafe;
+  --nv-green: #16a34a;
+  --nv-green-ink: #11703a;
+  --nv-green-soft: #e4f7eb;
+  --nv-amber: #f2a600;
+  --nv-amber-ink: #8a5300;
+  --nv-amber-soft: #fef3db;
+  --nv-red: #dc3c3d;
+  --nv-red-ink: #b02525;
+  --nv-red-soft: #fdebeb;
+
+  --nv-ink: #101b3b;
+  --nv-ink-2: #4b5878;
+  --nv-ink-3: #6b7793;
+  --nv-line: #e4eaf5;
+  --nv-field-line: #cdd7ea;
+  --nv-surface: #ffffff;
+  --nv-surface-2: #f5f8ff;
+  --nv-page: linear-gradient(160deg, #eef4ff 0%, #f7f9fe 45%, #f3f1ff 100%);
+  --nv-shadow: 0 1px 2px rgba(16, 27, 59, 0.04), 0 8px 24px rgba(37, 99, 235, 0.06);
+  --nv-shadow-lg: 0 24px 60px rgba(16, 27, 59, 0.22);
+
+  // Chart series, in fixed order (checked for colour-blind separation).
+  --nv-chart-1: #2563eb;
+  --nv-chart-2: #f47230;
+  --nv-chart-3: #00b894;
+  --nv-chart-4: #f2a600;
+  --nv-chart-5: #ee7fac;
+  --nv-chart-6: #008a17;
+  --nv-chart-7: #6a4ce2;
+  --nv-chart-8: #ec4647;
+  --nv-chart-rest: #94a3b8;
+  --nv-chart-grid: #e8edf7;
+}
+
+body.dark-theme {
+  --nv-primary: #3b82f6;
+  --nv-primary-strong: #2563eb;
+  --nv-primary-soft: rgba(59, 130, 246, 0.18);
+  --nv-violet: #7c5cf0;
+  --nv-violet-strong: #6a4ce2;
+  --nv-violet-soft: rgba(124, 92, 240, 0.2);
+  --nv-green: #22b455;
+  --nv-green-ink: #7be3a0;
+  --nv-green-soft: rgba(34, 180, 85, 0.16);
+  --nv-amber: #d28e05;
+  --nv-amber-ink: #ffcf70;
+  --nv-amber-soft: rgba(242, 166, 0, 0.16);
+  --nv-red: #eb6263;
+  --nv-red-ink: #ffa8a8;
+  --nv-red-soft: rgba(235, 98, 99, 0.16);
+
+  --nv-ink: #eef2fb;
+  --nv-ink-2: #b4bfd6;
+  --nv-ink-3: #93a0bb;
+  --nv-line: #26304a;
+  --nv-field-line: #3a4767;
+  --nv-surface: #151b2c;
+  --nv-surface-2: #1b2338;
+  --nv-page: #0d1220;
+  --nv-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+
+  --nv-chart-1: #338ced;
+  --nv-chart-2: #e76624;
+  --nv-chart-3: #00a888;
+  --nv-chart-4: #d28e05;
+  --nv-chart-5: #e24d8b;
+  --nv-chart-6: #0aac23;
+  --nv-chart-7: #9887ef;
+  --nv-chart-8: #eb6263;
+  --nv-chart-rest: #64748b;
+  --nv-chart-grid: #26304a;
+}
+
+// The app-wide scrollbars are gold.
+.nv-page, .nv-page *, .nv-dialog-panel *, .nv-drawer-panel *, .nv-select-panel {
+  scrollbar-color: var(--nv-field-line) transparent;
+}
+
+// ── Page ────────────────────────────────────────────────────────────────
+
+// Bleeds over the layout's content padding so the tint reaches the edges.
+.nv-page {
+  margin: -24px;
+  padding: 20px 24px 32px;
+  min-height: calc(100vh - 64px);
+  box-sizing: border-box;
+  background: var(--nv-page);
+  color: var(--nv-ink);
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  @media (max-width: 599px) {
+    margin: -12px;
+    padding: 14px 12px 24px;
+  }
+}
+
+.nv-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.nv-head__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(140deg, #8b5cf6 0%, #6d3ee8 60%, #4f46e5 100%);
+  box-shadow: 0 8px 18px rgba(109, 62, 232, 0.28);
+}
+
+.nv-head__text {
+  flex: 1 1 240px;
+  min-width: 0;
+
+  h1 { margin: 0; font-size: 1.375rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+  p { margin: 2px 0 0; font-size: 0.875rem; color: var(--nv-ink-2); }
+}
+
+.nv-head__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  @media (max-width: 599px) {
+    width: 100%;
+    > * { flex: 1 1 auto; }
+  }
+}
+
+// ── Card ────────────────────────────────────────────────────────────────
+
+.nv-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--nv-line);
+  border-radius: 16px;
+  background: var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+}
+
+.nv-card__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+
+  h2 { flex: 1; margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.3; }
+}
+
+// ── KPI tiles ───────────────────────────────────────────────────────────
+
+.nv-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+
+  @media (max-width: 599px) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+
+.nv-kpi {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+
+  > div:last-child { flex: 1; min-width: 0; }
+
+  // Two tiles per row on a phone.
+  @media (max-width: 599px) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 14px;
+    > div:last-child { width: 100%; }
+  }
+}
+
+.nv-kpi__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: var(--nv-primary);
+  background: var(--nv-primary-soft);
+
+  @media (max-width: 599px) { width: 36px; height: 36px; mat-icon { width: 20px; height: 20px; font-size: 20px; } }
+
+  &--green  { color: var(--nv-green); background: var(--nv-green-soft); }
+  &--violet { color: var(--nv-violet); background: var(--nv-violet-soft); }
+  &--amber  { color: var(--nv-amber-ink); background: var(--nv-amber-soft); }
+}
+
+.nv-kpi__label { font-size: 0.8125rem; color: var(--nv-ink-2); }
+.nv-kpi__value {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.3;
+  @media (max-width: 599px) { font-size: 1.125rem; }
+  small { font-size: 0.9375rem; font-weight: 600; color: var(--nv-ink-2); }
+}
+.nv-kpi__note { font-size: 0.75rem; color: var(--nv-ink-3); + .nv-meter { margin-top: 4px; } }
+
+.nv-delta {
+  font-weight: 700;
+  &--up { color: var(--nv-green-ink); }
+  &--down { color: var(--nv-red-ink); }
+}
+
+// ── Buttons ─────────────────────────────────────────────────────────────
+
+.nv-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--nv-line);
+  border-radius: 10px;
+  background: var(--nv-surface);
+  color: var(--nv-ink);
+  font: 600 0.875rem/1.2 var(--font-sans);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+
+  mat-icon { width: 18px; height: 18px; font-size: 18px; line-height: 18px; }
+
+  &:hover:not(:disabled) { border-color: var(--nv-primary); color: var(--nv-primary); }
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  &--primary, &--violet, &--danger { border-color: transparent; color: #fff; }
+  &--primary { background: var(--nv-primary); }
+  &--violet { background: var(--nv-violet); }
+  &--danger { background: #c93334; }
+  &--primary:hover:not(:disabled) { background: var(--nv-primary-strong); color: #fff; }
+  &--violet:hover:not(:disabled) { background: var(--nv-violet-strong); color: #fff; }
+  &--danger:hover:not(:disabled) { background: #a92728; color: #fff; }
+
+  &--outline { border-color: var(--nv-primary); color: var(--nv-primary); background: transparent; }
+  &--outline:hover:not(:disabled) { background: var(--nv-primary-soft); }
+
+  &--soft { border-color: transparent; color: var(--nv-primary); background: var(--nv-primary-soft); }
+  &--sm { min-height: 32px; padding: 0 12px; font-size: 0.8125rem; border-radius: 8px; }
+
+  &--link {
+    min-height: 0;
+    padding: 4px 2px;
+    border: 0;
+    background: none;
+    color: var(--nv-primary);
+    font-size: 0.8125rem;
+    &:hover:not(:disabled) { text-decoration: underline; }
+  }
+}
+
+.nv-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--nv-ink-2);
+  cursor: pointer;
+
+  mat-icon { width: 20px; height: 20px; font-size: 20px; line-height: 20px; }
+
+  &:hover:not(:disabled) { background: var(--nv-primary-soft); color: var(--nv-primary); }
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
+  &:disabled { opacity: 0.35; cursor: not-allowed; }
+  &--danger:hover:not(:disabled) { background: var(--nv-red-soft); color: var(--nv-red-ink); }
+}
+
+// ── Segmented switch ────────────────────────────────────────────────────
+
+.nv-segment {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--nv-line);
+  border-radius: 11px;
+  background: var(--nv-surface-2);
+
+  button {
+    min-height: 30px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--nv-ink-2);
+    font: 600 0.8125rem/1.2 var(--font-sans);
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover { color: var(--nv-primary); }
+    &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
+    &[aria-pressed='true'] { background: var(--nv-primary); color: #fff; }
+  }
+}
+
+// ── Form controls ───────────────────────────────────────────────────────
+
+.nv-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+
+  > label, > .nv-label { font-size: 0.8125rem; font-weight: 600; color: var(--nv-ink-2); }
+}
+
+.nv-hint { margin: 0; font-size: 0.8125rem; line-height: 1.45; color: var(--nv-ink-3); }
+.nv-error { margin: 0; font-size: 0.8125rem; color: var(--nv-red-ink); }
+
+.nv-input,
+.nv-select.mat-mdc-select {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--nv-field-line);
+  border-radius: 10px;
+  background: var(--nv-surface);
+  color: var(--nv-ink);
+  font: 500 0.875rem/1.4 var(--font-sans);
+
+  &:hover { border-color: var(--nv-ink-3); }
+  &:focus, &:focus-visible {
+    outline: none;
+    border-color: var(--nv-primary);
+    box-shadow: 0 0 0 3px var(--nv-primary-soft);
+  }
+  &:disabled { background: var(--nv-surface-2); color: var(--nv-ink-3); }
+}
+
+.nv-input::placeholder { color: var(--nv-ink-3); }
+.nv-input--invalid { border-color: var(--nv-red); }
+
+// Amounts line up on the right and drop the browser's spinner arrows.
+.nv-input--money {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+  -moz-appearance: textfield;
+  &::-webkit-outer-spin-button, &::-webkit-inner-spin-button { margin: 0; appearance: none; }
+}
+
+.nv-select.mat-mdc-select {
+  display: inline-flex;
+  align-items: center;
+
+  .mat-mdc-select-trigger { width: 100%; min-height: 40px; }
+  .mat-mdc-select-value-text { font-weight: 600; }
+}
+
+.nv-search {
+  position: relative;
+
+  > mat-icon {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+    transform: translateY(-50%);
+    color: var(--nv-ink-3);
+    pointer-events: none;
+  }
+  .nv-input { padding-left: 38px; }
+}
+
+.nv-check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--nv-primary);
+  cursor: pointer;
+}
+
+// Overlay panels render outside the page, so they carry their own class.
+.cdk-overlay-container .nv-select-panel.mat-mdc-select-panel,
+.cdk-overlay-container .nv-select-panel.mat-mdc-autocomplete-panel {
+  padding: 6px !important;
+  border: 1px solid var(--nv-line) !important;
+  border-radius: 12px !important;
+  background: var(--nv-surface) !important;
+  box-shadow: var(--nv-shadow-lg) !important;
+
+  .mat-mdc-option {
+    min-height: 40px;
+    border-radius: 8px;
+    color: var(--nv-ink) !important;
+    font-size: 0.875rem;
+
+    &:hover, &.mat-mdc-option-active { background: var(--nv-surface-2) !important; }
+    &.mdc-list-item--selected { background: var(--nv-primary-soft) !important; }
+    &.mdc-list-item--selected .mdc-list-item__primary-text { color: var(--nv-primary) !important; font-weight: 600; }
+    .mat-pseudo-checkbox { color: var(--nv-primary); }
+  }
+}
+
+// ── Pills, chips, meters ────────────────────────────────────────────────
+
+.nv-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--nv-surface-2);
+  color: var(--nv-ink-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+
+  &--blue   { background: var(--nv-primary-soft); color: var(--nv-primary); }
+  &--violet { background: var(--nv-violet-soft); color: var(--nv-violet); }
+  &--green  { background: var(--nv-green-soft); color: var(--nv-green-ink); }
+  &--amber  { background: var(--nv-amber-soft); color: var(--nv-amber-ink); }
+  &--red    { background: var(--nv-red-soft); color: var(--nv-red-ink); }
+}
+
+.nv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--nv-line);
+  border-radius: 999px;
+  background: var(--nv-surface);
+  color: var(--nv-ink-2);
+  font: 600 0.8125rem/1.2 var(--font-sans);
+  cursor: pointer;
+
+  small { font-size: 0.75rem; font-weight: 500; color: var(--nv-ink-3); }
+  mat-icon { width: 16px; height: 16px; font-size: 16px; line-height: 16px; }
+
+  &:hover { border-color: var(--nv-primary); color: var(--nv-primary); }
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
+  &[aria-pressed='true'] {
+    border-color: var(--nv-primary);
+    background: var(--nv-primary-soft);
+    color: var(--nv-primary);
+  }
+}
+
+.nv-meter {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--nv-primary-soft);
+
+  > span { display: block; height: 100%; border-radius: inherit; background: var(--nv-primary); }
+  &--green { background: var(--nv-green-soft); > span { background: var(--nv-green); } }
+  &--amber { background: var(--nv-amber-soft); > span { background: var(--nv-amber); } }
+  &--thin { height: 5px; }
+}
+
+.nv-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--nv-primary-soft);
+  color: var(--nv-primary);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+// ── Table ───────────────────────────────────────────────────────────────
+
+.nv-table-wrap { overflow-x: auto; }
+
+.nv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+
+  th, td { padding: 11px 14px; text-align: left; vertical-align: middle; }
+  th {
+    background: var(--nv-surface-2);
+    color: var(--nv-ink-2);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+    &:first-child { border-radius: 10px 0 0 10px; }
+    &:last-child { border-radius: 0 10px 10px 0; }
+  }
+  td { border-bottom: 1px solid var(--nv-line); }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr.nv-row-link { cursor: pointer; }
+  tbody tr.nv-row-link:hover td { background: var(--nv-surface-2); }
+
+  .nv-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .nv-strong { font-weight: 600; }
+  .nv-muted { color: var(--nv-ink-3); }
+
+  // Detail that is one tap away, so the key columns fit a phone.
+  @media (max-width: 599px) {
+    .nv-wide { display: none; }
+    th, td { padding-left: 8px; padding-right: 8px; }
+  }
+}
+
+// ── Empty and loading states ────────────────────────────────────────────
+
+.nv-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 36px 20px;
+  text-align: center;
+  color: var(--nv-ink-2);
+
+  > mat-icon {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--nv-primary-soft);
+    color: var(--nv-primary);
+    font-size: 26px;
+  }
+  h3 { margin: 4px 0 0; font-size: 1rem; font-weight: 700; color: var(--nv-ink); }
+  p { max-width: 46ch; margin: 0; font-size: 0.875rem; line-height: 1.5; }
+}
+
+.nv-loading {
+  display: grid;
+  place-items: center;
+  padding: 48px 0;
+  --mdc-circular-progress-active-indicator-color: var(--nv-primary);
+}
+
+// ── Dialog ──────────────────────────────────────────────────────────────
+
+// On phones the app-wide rule gives every dialog its own width and margin,
+// which pushes these panels off centre.
+.nv-dialog-panel, .nv-drawer-panel {
+  .mat-mdc-dialog-container .mdc-dialog__surface {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+  }
+}
+
+.nv-dialog-panel {
+  max-width: 94vw !important;
+
+  .mat-mdc-dialog-container .mdc-dialog__surface {
+    border: 1px solid var(--nv-line);
+    background: var(--nv-surface) !important;
+    box-shadow: var(--nv-shadow-lg);
+  }
+}
+
+.nv-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: 88vh;
+  color: var(--nv-ink);
+  font-family: var(--font-sans);
+
+  *, *::before, *::after { box-sizing: border-box; }
+}
+
+.nv-dialog__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--nv-line);
+
+  > div { flex: 1; min-width: 0; }
+  h2 { margin: 0; font-size: 1.125rem; font-weight: 700; line-height: 1.35; }
+  p { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.45; color: var(--nv-ink-2); }
+}
+
+.nv-dialog__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 18px 20px;
+  overflow-y: auto;
+}
+
+.nv-dialog__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--nv-line);
+  background: var(--nv-surface-2);
+}
+
+.nv-toggle.mat-mdc-slide-toggle {
+  --mdc-switch-selected-track-color: var(--nv-primary);
+  --mdc-switch-selected-hover-track-color: var(--nv-primary);
+  --mdc-switch-selected-focus-track-color: var(--nv-primary);
+  --mdc-switch-selected-pressed-track-color: var(--nv-primary);
+  --mdc-switch-selected-handle-color: #fff;
+  --mdc-switch-selected-hover-handle-color: #fff;
+  --mdc-switch-selected-focus-handle-color: #fff;
+  --mdc-switch-selected-pressed-handle-color: #fff;
+  --mdc-switch-selected-icon-color: var(--nv-primary);
+  --mat-switch-label-text-color: var(--nv-ink);
+
+  // Off: a plain grey switch instead of the gold outline.
+  --mdc-switch-unselected-track-color: var(--nv-surface);
+  --mdc-switch-unselected-hover-track-color: var(--nv-surface);
+  --mdc-switch-unselected-focus-track-color: var(--nv-surface);
+  --mdc-switch-unselected-pressed-track-color: var(--nv-surface);
+  --mdc-switch-unselected-handle-color: var(--nv-ink-3);
+  --mdc-switch-unselected-hover-handle-color: var(--nv-ink-2);
+  --mdc-switch-unselected-focus-handle-color: var(--nv-ink-2);
+  --mdc-switch-unselected-pressed-handle-color: var(--nv-ink-2);
+  --mdc-switch-unselected-icon-color: var(--nv-surface);
+  --mat-switch-track-outline-color: var(--nv-ink-3);
+}
+
+// ── Chart tooltip ───────────────────────────────────────────────────────
+
+.nv-tip {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  min-width: 120px;
+  padding: 8px 12px;
+  border: 1px solid var(--nv-line);
+  border-radius: 10px;
+  background: var(--nv-surface);
+  color: var(--nv-ink-2);
+  box-shadow: 0 8px 24px rgba(16, 27, 59, 0.16);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  transform: translateX(-50%);
+  pointer-events: none;
+
+  strong { color: var(--nv-ink); }
+  div { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  i { width: 8px; height: 8px; border-radius: 2px; }
+  b { margin-left: auto; padding-left: 10px; color: var(--nv-ink); font-variant-numeric: tabular-nums; }
+}
+
+.nv-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 0.75rem;
+  color: var(--nv-ink-2);
+
+  span { display: inline-flex; align-items: center; gap: 6px; }
+  i { width: 10px; height: 10px; border-radius: 3px; }
+}
+
+// ── Side panel ──────────────────────────────────────────────────────────
+
+.nv-drawer-panel {
+  max-width: 100vw !important;
+
+  .mat-mdc-dialog-container .mdc-dialog__surface {
+    border-radius: 18px 0 0 18px !important;
+    background: var(--nv-surface) !important;
+    box-shadow: var(--nv-shadow-lg);
+  }
+}

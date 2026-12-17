@@ -144,10 +144,10 @@ public class DashboardController {
 
         // ── Source 2: fee structures → per-student fee per class (for students
         //               who don't have a ledger yet).
-        Map<String, Double> perStudentFeeByClass = new HashMap<>();
+        Map<String, List<FeeStructure>> structuresByClass = new HashMap<>();
         for (FeeStructure fs : feeStructureRepo.findByAcademicYearId(academicYearId)) {
             if (fs.getClassId() == null) continue;
-            perStudentFeeByClass.merge(fs.getClassId(), fs.getAmount(), Double::sum);
+            structuresByClass.computeIfAbsent(fs.getClassId(), k -> new ArrayList<>()).add(fs);
         }
 
         // ── Class-name lookup (best effort: classes collection + ledger snapshots).
@@ -180,7 +180,11 @@ public class DashboardController {
                 studentDue = l.getTotalDue();
                 studentPaid = l.getTotalPaid();
             } else {
-                studentDue = perStudentFeeByClass.getOrDefault(cid, 0.0);
+                String gender = s.getGender() == null ? null : s.getGender().name();
+                studentDue = structuresByClass.getOrDefault(cid, List.of()).stream()
+                        .mapToDouble(fs -> fs.getAmount()
+                                + (s.isHostelEnrolled() ? fs.resolveHostelAmountFor(gender) : 0))
+                        .sum();
                 studentPaid = 0.0;
             }
             row.setStudentCount(row.getStudentCount() + 1);
@@ -188,6 +192,7 @@ public class DashboardController {
             row.setTotalPaid(row.getTotalPaid() + studentPaid);
             if (studentDue - studentPaid > 0.0001) {
                 row.setPendingStudents(row.getPendingStudents() + 1);
+                row.setTotalPending(row.getTotalPending() + studentDue - studentPaid);
             }
             if (s.getStudentId() != null) studentsCovered.add(s.getStudentId());
         }
@@ -205,16 +210,18 @@ public class DashboardController {
             row.setTotalPaid(row.getTotalPaid() + l.getTotalPaid());
             if (l.getBalance() > 0.0001) {
                 row.setPendingStudents(row.getPendingStudents() + 1);
+                row.setTotalPending(row.getTotalPending() + l.getBalance());
             }
         }
 
-        // Finalize: pending = max(0, due - paid), round, sort.
+        // Finalize: round, sort. Pending was added up per student, the same way
+        // the Fees Payment page does it, so one student's credit never hides
+        // what another still owes.
         List<ClassFeeSummary> out = new ArrayList<>(byClass.values());
         for (ClassFeeSummary r : out) {
-            double pending = Math.max(0.0, r.getTotalDue() - r.getTotalPaid());
             r.setTotalDue(round2(r.getTotalDue()));
             r.setTotalPaid(round2(r.getTotalPaid()));
-            r.setTotalPending(round2(pending));
+            r.setTotalPending(round2(r.getTotalPending()));
         }
         out.sort((a, b) -> {
             String an = a.getClassName() == null ? "" : a.getClassName();

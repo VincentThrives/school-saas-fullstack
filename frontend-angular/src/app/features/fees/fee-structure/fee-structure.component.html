@@ -1,188 +1,158 @@
-<div class="fee-structure-container">
-  <app-page-header
-    title="Fee Structure"
-    subtitle="Set fee amounts per class for each academic year"
-    [breadcrumbs]="[{ label: 'Dashboard', link: '/dashboard' }, { label: 'Fee Structure' }]"
-    actionLabel="Add Fee"
-    actionIcon="add"
-    (actionClick)="openForm()">
-  </app-page-header>
-
-  <!-- Filters -->
-  <mat-card class="filter-card">
-    <div class="filter-row">
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>Academic Year</mat-label>
-        <mat-select [(ngModel)]="selectedAcademicYearId" (selectionChange)="onAcademicYearChange()">
-          <mat-option *ngFor="let yr of academicYears" [value]="yr.academicYearId">
-            {{ yr.label }} {{ yr.current ? '(Current)' : '' }}
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>Class</mat-label>
-        <mat-select [(ngModel)]="selectedClassId" (selectionChange)="loadStructures()">
-          <mat-option value="">All Classes</mat-option>
-          <mat-option *ngFor="let cls of classes" [value]="cls.classId">{{ cls.name }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <button mat-icon-button matTooltip="Refresh" (click)="loadStructures()">
-        <mat-icon>refresh</mat-icon>
+<div class="nv-page">
+  <header class="nv-head">
+    <span class="nv-head__icon"><mat-icon>currency_rupee</mat-icon></span>
+    <div class="nv-head__text">
+      <h1>Fees Structure</h1>
+      <p>Set what each class pays, head by head</p>
+    </div>
+    <div class="nv-head__actions">
+      <mat-select class="nv-select year" panelClass="nv-select-panel" aria-label="Academic year"
+                  [(ngModel)]="yearId" (selectionChange)="onYearChange()">
+        <mat-option *ngFor="let y of academicYears" [value]="y.academicYearId">{{ y.label }}{{ y.current ? ' (Current)' : '' }}</mat-option>
+      </mat-select>
+      <button type="button" class="nv-btn nv-btn--primary" [disabled]="loading || !classes.length" (click)="openEditor()">
+        <mat-icon>add</mat-icon> Create Fee Structure
       </button>
     </div>
-  </mat-card>
+  </header>
 
-  <!-- Table -->
-  <mat-card class="table-card">
-    <table mat-table [dataSource]="structures" class="fee-table">
-      <ng-container matColumnDef="className">
-        <th mat-header-cell *matHeaderCellDef>Class</th>
-        <td mat-cell *matCellDef="let s">{{ getClassName(s.classId) }}</td>
-      </ng-container>
+  <div class="nv-loading" *ngIf="loading && !classes.length"><mat-spinner diameter="38"></mat-spinner></div>
 
-      <ng-container matColumnDef="amount">
-        <th mat-header-cell *matHeaderCellDef>Total Amount</th>
-        <td mat-cell *matCellDef="let s"><strong>Rs. {{ s.amount | number:'1.0-0' }}</strong></td>
-      </ng-container>
+  <div class="nv-card nv-empty" *ngIf="loadError">
+    <mat-icon>cloud_off</mat-icon>
+    <h3>Could not load the fees</h3>
+    <p>{{ loadError }}</p>
+    <button type="button" class="nv-btn nv-btn--primary" (click)="start()">Try again</button>
+  </div>
 
-      <ng-container matColumnDef="hostelAmount">
-        <th mat-header-cell *matHeaderCellDef>Hostel</th>
-        <td mat-cell *matCellDef="let s">
-          <span *ngIf="s.hostelEnabled; else noHostel">{{ hostelLabel(s) }}</span>
-          <ng-template #noHostel><span class="muted">—</span></ng-template>
-        </td>
-      </ng-container>
+  <div class="nv-card nv-empty" *ngIf="!loading && !loadError && !classes.length">
+    <mat-icon>meeting_room</mat-icon>
+    <h3>No classes in this academic year</h3>
+    <p>Add classes first, then come back to set their fees.</p>
+    <a class="nv-btn nv-btn--primary" routerLink="/classes">Go to Classes</a>
+  </div>
 
-      <ng-container matColumnDef="dueDate">
-        <th mat-header-cell *matHeaderCellDef>Due Date</th>
-        <td mat-cell *matCellDef="let s">{{ s.dueDate || '-' }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="description">
-        <th mat-header-cell *matHeaderCellDef>Description</th>
-        <td mat-cell *matCellDef="let s">{{ s.description || '-' }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="actions">
-        <th mat-header-cell *matHeaderCellDef class="actions-col">Actions</th>
-        <td mat-cell *matCellDef="let s" class="actions-col">
-          <button mat-icon-button matTooltip="Edit" (click)="openForm(s)">
-            <mat-icon>edit</mat-icon>
-          </button>
-          <button mat-icon-button matTooltip="Delete" color="warn" (click)="confirmDelete(s)">
-            <mat-icon>delete</mat-icon>
-          </button>
-        </td>
-      </ng-container>
-
-      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-      <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
-
-      <tr class="mat-row" *matNoDataRow>
-        <td class="mat-cell no-data-cell" [attr.colspan]="displayedColumns.length">
-          No fee structures found
-        </td>
-      </tr>
-    </table>
-
-    <div class="loading-row" *ngIf="isLoading">
-      <mat-spinner diameter="36"></mat-spinner>
-    </div>
-  </mat-card>
-
-  <!-- Add/Edit Form Overlay -->
-  <div class="form-overlay" *ngIf="formOpen" (click)="closeForm()">
-    <div class="form-dialog" (click)="$event.stopPropagation()">
-      <h3>{{ editingId ? 'Edit Fee Structure' : 'Add Fee Structure' }}</h3>
-
-      <mat-form-field appearance="outline" class="full-width">
-        <mat-label>Class</mat-label>
-        <mat-select [(ngModel)]="formData.classId" [disabled]="!!editingId">
-          <!-- On Add: hide classes that already have a fee structure —
-               admin should EDIT the existing row, not create a duplicate.
-               On Edit: only the class being edited is shown (dropdown is
-               disabled anyway, so a single option is fine). -->
-          <mat-option *ngFor="let cls of classesForFeeForm" [value]="cls.classId">{{ cls.name }}</mat-option>
-          <mat-option *ngIf="classesForFeeForm.length === 0" disabled>
-            All classes already have a fee structure. Edit the existing rows.
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="full-width">
-        <mat-label>Total Amount (Rs.)</mat-label>
-        <input matInput type="number" [(ngModel)]="formData.amount" placeholder="e.g. 50000">
-      </mat-form-field>
-
-      <!-- Hostel panel — collapsed by default. Turn on to add a hostel
-           add-on for this class; then optionally split into Boys/Girls
-           fees if the school charges them differently. -->
-      <div class="hostel-panel">
-        <mat-slide-toggle color="primary" [(ngModel)]="formData.hostelEnabled">
-          This class has a hostel option
-        </mat-slide-toggle>
-
-        <div class="hostel-panel-body" *ngIf="formData.hostelEnabled">
-          <mat-slide-toggle color="primary" [(ngModel)]="formData.hostelGenderSplit"
-                            matTooltip="Turn on when Boys and Girls hostel fees differ.">
-            Different fees for Boys and Girls
-          </mat-slide-toggle>
-
-          <mat-form-field appearance="outline" class="full-width"
-                          *ngIf="!formData.hostelGenderSplit">
-            <mat-label>Hostel Amount (Rs.)</mat-label>
-            <input matInput type="number" [(ngModel)]="formData.hostelAmount" placeholder="e.g. 40000">
-          </mat-form-field>
-
-          <div class="hostel-split-grid" *ngIf="formData.hostelGenderSplit">
-            <mat-form-field appearance="outline">
-              <mat-label>Boys Hostel (Rs.)</mat-label>
-              <input matInput type="number" [(ngModel)]="formData.hostelBoysAmount" placeholder="e.g. 40000">
-            </mat-form-field>
-            <mat-form-field appearance="outline">
-              <mat-label>Girls Hostel (Rs.)</mat-label>
-              <input matInput type="number" [(ngModel)]="formData.hostelGirlsAmount" placeholder="e.g. 35000">
-            </mat-form-field>
-          </div>
-
-          <p class="hostel-hint">
-            Charged only to students marked as hostel residents on the
-            Fee Payments row (or on the Student form).
-          </p>
+  <ng-container *ngIf="classes.length && !loadError">
+    <section class="nv-kpis" aria-label="Summary">
+      <div class="nv-card nv-kpi">
+        <span class="nv-kpi__icon"><mat-icon>groups</mat-icon></span>
+        <div>
+          <div class="nv-kpi__label">Total classes</div>
+          <div class="nv-kpi__value">{{ classes.length }}</div>
+          <div class="nv-kpi__note">{{ classesWithFee }} with fees set</div>
         </div>
       </div>
-
-      <mat-form-field appearance="outline" class="full-width">
-        <mat-label>Due Date</mat-label>
-        <input matInput type="date" [(ngModel)]="formData.dueDate">
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="full-width">
-        <mat-label>Description</mat-label>
-        <input matInput [(ngModel)]="formData.description" placeholder="e.g. Annual Fee, Tuition Fee">
-      </mat-form-field>
-
-      <div class="dialog-actions">
-        <button mat-button (click)="closeForm()">Cancel</button>
-        <button mat-raised-button color="primary" (click)="saveStructure()" [disabled]="!formData.classId || !formData.amount">
-          {{ editingId ? 'Update' : 'Create' }}
-        </button>
+      <div class="nv-card nv-kpi">
+        <span class="nv-kpi__icon nv-kpi__icon--green"><mat-icon>currency_rupee</mat-icon></span>
+        <div>
+          <div class="nv-kpi__label">Total annual fees</div>
+          <div class="nv-kpi__value">{{ overview ? (annualTotal | inr) : '—' }}</div>
+          <div class="nv-kpi__note">From {{ billedStudents | number }} students</div>
+        </div>
       </div>
-    </div>
-  </div>
-
-  <!-- Delete Dialog -->
-  <div class="form-overlay" *ngIf="deleteDialogOpen" (click)="cancelDelete()">
-    <div class="delete-dialog" (click)="$event.stopPropagation()">
-      <div class="delete-dialog-icon"><mat-icon>warning</mat-icon></div>
-      <h3>Delete Fee Structure</h3>
-      <p>Are you sure you want to delete this fee structure for <strong>{{ getClassName(selectedStructure?.classId) }}</strong>?</p>
-      <div class="dialog-actions">
-        <button mat-button (click)="cancelDelete()">Cancel</button>
-        <button mat-raised-button color="warn" (click)="deleteStructure()">Delete</button>
+      <div class="nv-card nv-kpi">
+        <span class="nv-kpi__icon nv-kpi__icon--violet"><mat-icon>list_alt</mat-icon></span>
+        <div>
+          <div class="nv-kpi__label">Fee heads in use</div>
+          <div class="nv-kpi__value">{{ headNames.length }}</div>
+          <div class="nv-kpi__note">{{ templates.length }} {{ templates.length === 1 ? 'template' : 'templates' }} available</div>
+        </div>
       </div>
+      <div class="nv-card nv-kpi">
+        <span class="nv-kpi__icon nv-kpi__icon--green"><mat-icon>check_circle</mat-icon></span>
+        <div>
+          <div class="nv-kpi__label">Last updated</div>
+          <div class="nv-kpi__value">{{ lastUpdated ? (lastUpdated.updatedAt | date:'d MMM y') : '—' }}</div>
+          <div class="nv-kpi__note" *ngIf="lastUpdated?.updatedByName">by {{ lastUpdated?.updatedByName }}</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="nv-segment switch" role="group" aria-label="View">
+      <button type="button" [attr.aria-pressed]="view === 'classes'" (click)="view = 'classes'">Class fees</button>
+      <button type="button" [attr.aria-pressed]="view === 'templates'" (click)="view = 'templates'">Fee templates</button>
     </div>
-  </div>
+
+    <app-template-list *ngIf="view === 'templates'"
+                       [templates]="templates" [usedBy]="templateUse"
+                       (changed)="reloadTemplates()" (use)="openEditor({ template: $event })">
+    </app-template-list>
+
+    <div class="layout" *ngIf="view === 'classes'">
+      <nav class="nv-card classes" aria-label="Classes">
+        <h2>Classes</h2>
+        <ul>
+          <li *ngFor="let c of classes">
+            <button type="button" [attr.aria-current]="c.classId === classId ? 'true' : null" (click)="selectClass(c.classId)">
+              <span>{{ c.name }}</span>
+              <small>{{ fees[c.classId] ? (fees[c.classId].amount | inr) : 'Not set' }}</small>
+            </button>
+          </li>
+        </ul>
+      </nav>
+
+      <section class="nv-card details">
+        <ng-container *ngIf="fee as f; else noFee">
+          <div class="nv-card__head">
+            <h2>{{ selectedClass?.name }} – Fees Details <span class="nv-pill nv-pill--green">Active</span></h2>
+            <button type="button" class="nv-btn nv-btn--sm" (click)="openEditor({ classId })"><mat-icon>edit</mat-icon> Edit</button>
+            <button type="button" class="nv-icon-btn nv-icon-btn--danger" matTooltip="Remove fee"
+                    [attr.aria-label]="'Remove fee for ' + selectedClass?.name" (click)="removeFee()"><mat-icon>delete_outline</mat-icon></button>
+          </div>
+
+          <div class="split">
+            <app-donut-chart [segments]="f.lines" [centerValue]="f.amount | inr" centerLabel="Total fees" [format]="inr"></app-donut-chart>
+            <ul class="lines">
+              <li *ngFor="let line of f.lines">
+                <i [style.background]="line.color"></i>
+                <span>{{ line.label }}</span>
+                <b>{{ line.value | inr }}</b>
+                <small>{{ (f.amount ? line.value / f.amount : 0) | percent }}</small>
+              </li>
+            </ul>
+          </div>
+
+          <div class="single" *ngIf="!f.hasHeads">
+            <mat-icon>info_outline</mat-icon>
+            <span>This fee is saved as one amount. Split it into heads like Tuition and Transport.</span>
+            <button type="button" class="nv-btn nv-btn--soft nv-btn--sm" (click)="openEditor({ classId })">Split into heads</button>
+          </div>
+        </ng-container>
+
+        <ng-template #noFee>
+          <div class="nv-empty">
+            <mat-icon>currency_rupee</mat-icon>
+            <h3>No fee set for {{ selectedClass?.name }}</h3>
+            <p>Choose a template, tick the heads this class needs and enter the amounts.</p>
+            <button type="button" class="nv-btn nv-btn--primary" (click)="openEditor({ classId })">Set fees</button>
+          </div>
+        </ng-template>
+      </section>
+
+      <section class="nv-card trend">
+        <div class="nv-card__head"><h2>Fee trend (last 6 years)</h2></div>
+        <app-trend-chart *ngIf="trendYears > 1" [points]="trend" [format]="inr" [axisFormat]="inrShort"></app-trend-chart>
+        <div class="nv-empty" *ngIf="trendYears <= 1">
+          <mat-icon>show_chart</mat-icon>
+          <p>The trend appears once {{ selectedClass?.name }} has fees in two or more academic years.</p>
+        </div>
+      </section>
+
+      <section class="nv-card facts" *ngIf="selectedClass">
+        <h2>{{ selectedClass.name }} at a glance</h2>
+        <dl>
+          <div><dt><mat-icon>groups</mat-icon>Students</dt><dd>{{ classSummary?.students ?? 0 | number }}</dd></div>
+          <div><dt><mat-icon>account_balance_wallet</mat-icon>Expected this year</dt><dd>{{ classSummary?.due ?? 0 | inr }}</dd></div>
+          <div><dt><mat-icon>task_alt</mat-icon>Collected so far</dt><dd>{{ classSummary?.collected ?? 0 | inr }}</dd></div>
+          <ng-container *ngIf="fee as f">
+            <div><dt><mat-icon>event</mat-icon>Due date</dt><dd>{{ f.main.dueDate ? (f.main.dueDate | date:'d MMM y') : 'Not set' }}</dd></div>
+            <div><dt><mat-icon>hotel</mat-icon>Hostel</dt><dd>{{ hostel }}</dd></div>
+            <div *ngIf="f.main.templateName"><dt><mat-icon>library_books</mat-icon>Template</dt><dd>{{ f.main.templateName }}</dd></div>
+            <div *ngIf="f.main.description"><dt><mat-icon>notes</mat-icon>Note</dt><dd>{{ f.main.description }}</dd></div>
+          </ng-container>
+        </dl>
+        <a class="nv-btn nv-btn--outline" routerLink="/fees/payments" [queryParams]="{ year: yearId, class: classId }">View payments</a>
+      </section>
+    </div>
+  </ng-container>
 </div>

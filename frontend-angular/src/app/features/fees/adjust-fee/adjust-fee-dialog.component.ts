@@ -1,116 +1,86 @@
 import { Component, Inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { Observable } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
-import {
-  StudentFeeLedger,
-  AdjustFeeRequest,
-  SURCHARGE_REASONS,
-  CONCESSION_REASONS,
-} from '../../../core/models';
-
-interface DialogData {
-  ledger: StudentFeeLedger;
-}
+import { CONCESSION_REASONS, StudentFeeLedger, SURCHARGE_REASONS } from '../../../core/models';
+import { InrPipe } from '../../../shared/pipes/inr.pipe';
 
 /**
- * "Adjust Fee" dialog for one student's ledger — sets an optional
- * surcharge (extra on top of class default) and/or an optional
- * concession (discount), each with a fixed-dropdown reason so the
- * audit trail stays clean. Total payable auto-recalculates as the
- * admin types.
+ * Sets an extra charge and/or a concession on one student's fee. Each needs a
+ * reason from a fixed list so the audit trail stays readable. Closes with the
+ * updated ledger.
  */
 @Component({
   selector: 'app-adjust-fee-dialog',
   standalone: true,
-  imports: [
-    CommonModule, FormsModule,
-    MatDialogModule, MatButtonModule, MatIconModule,
-    MatFormFieldModule, MatInputModule, MatSelectModule,
-    MatProgressSpinnerModule, MatSnackBarModule,
-  ],
+  imports: [CommonModule, FormsModule, MatDialogModule, MatIconModule, MatSelectModule, InrPipe],
   templateUrl: './adjust-fee-dialog.component.html',
   styleUrl: './adjust-fee-dialog.component.scss',
 })
 export class AdjustFeeDialogComponent {
-
   readonly surchargeReasons = SURCHARGE_REASONS;
   readonly concessionReasons = CONCESSION_REASONS;
 
-  // Form state — seeded from the ledger so re-opening shows current
-  // values (admin can then edit/clear).
-  form: AdjustFeeRequest = {
-    surcharge: 0,
-    surchargeReason: '',
-    concession: 0,
-    concessionReason: '',
-  };
+  surcharge: number | null;
+  surchargeReason: string;
+  concession: number | null;
+  concessionReason: string;
+  saving = false;
+  error = '';
 
-  isSaving = false;
+  /** Class fee plus hostel, before any adjustment. */
+  readonly baseFee: number;
 
   constructor(
-    @Inject(MAT_DIALOG_DATA) public data: DialogData,
-    private dialogRef: MatDialogRef<AdjustFeeDialogComponent, StudentFeeLedger | null>,
+    @Inject(MAT_DIALOG_DATA) public ledger: StudentFeeLedger,
+    private ref: MatDialogRef<AdjustFeeDialogComponent, StudentFeeLedger>,
     private api: ApiService,
-    private snack: MatSnackBar,
   ) {
-    this.form = {
-      surcharge: data.ledger.surcharge || 0,
-      surchargeReason: data.ledger.surchargeReason || '',
-      concession: data.ledger.concession || 0,
-      concessionReason: data.ledger.concessionReason || '',
-    };
+    this.baseFee = ledger.totalFee + (ledger.hostelFee || 0);
+    this.surcharge = ledger.surcharge || null;
+    this.surchargeReason = ledger.surchargeReason || '';
+    this.concession = ledger.concession || null;
+    this.concessionReason = ledger.concessionReason || '';
   }
 
-  /** Live-updating "what will the new total payable be?" — shown at
-   *  the bottom of the dialog so admin sees the impact before saving. */
-  get previewTotalPayable(): number {
-    const s = Number(this.form.surcharge) || 0;
-    const c = Number(this.form.concession) || 0;
-    return (this.data.ledger.totalFee || 0) + s - c;
+  static open(dialog: MatDialog, ledger: StudentFeeLedger): Observable<StudentFeeLedger | undefined> {
+    return dialog.open<AdjustFeeDialogComponent, StudentFeeLedger, StudentFeeLedger>(AdjustFeeDialogComponent, {
+      data: ledger, width: '500px', panelClass: 'nv-dialog-panel', autoFocus: false,
+    }).afterClosed();
   }
 
-  /** Save disabled unless: numbers are non-negative AND a reason is
-   *  picked whenever the paired amount is > 0. Guards the audit trail. */
+  get newTotal(): number { return this.baseFee + (Number(this.surcharge) || 0) - (Number(this.concession) || 0); }
+
   get canSave(): boolean {
-    const s = Number(this.form.surcharge);
-    const c = Number(this.form.concession);
-    if (Number.isNaN(s) || Number.isNaN(c) || s < 0 || c < 0) return false;
-    if (s > 0 && !this.form.surchargeReason) return false;
-    if (c > 0 && !this.form.concessionReason) return false;
-    return true;
+    const extra = Number(this.surcharge) || 0;
+    const off = Number(this.concession) || 0;
+    return !this.saving && extra >= 0 && off >= 0
+      && (!extra || !!this.surchargeReason) && (!off || !!this.concessionReason);
   }
+
+  close(): void { this.ref.close(); }
 
   save(): void {
-    if (!this.canSave || this.isSaving) return;
-    this.isSaving = true;
-    const payload: AdjustFeeRequest = {
-      surcharge: Number(this.form.surcharge) || 0,
-      surchargeReason: (Number(this.form.surcharge) || 0) > 0 ? this.form.surchargeReason : undefined,
-      concession: Number(this.form.concession) || 0,
-      concessionReason: (Number(this.form.concession) || 0) > 0 ? this.form.concessionReason : undefined,
-    };
-    this.api.adjustFeeLedger(this.data.ledger.ledgerId, payload).subscribe({
-      next: (res) => {
-        this.isSaving = false;
-        this.snack.open('Fee adjusted', 'Close', { duration: 2500 });
-        this.dialogRef.close(res?.data || null);
-      },
-      error: (err) => {
-        this.isSaving = false;
-        const msg = err?.error?.message || 'Failed to adjust fee';
-        this.snack.open(msg, 'Close', { duration: 4000 });
+    if (!this.canSave) return;
+    const surcharge = Number(this.surcharge) || 0;
+    const concession = Number(this.concession) || 0;
+    this.saving = true;
+    this.error = '';
+    this.api.adjustFeeLedger(this.ledger.ledgerId, {
+      surcharge,
+      surchargeReason: surcharge ? this.surchargeReason : undefined,
+      concession,
+      concessionReason: concession ? this.concessionReason : undefined,
+    }).subscribe({
+      next: res => this.ref.close(res.data),
+      error: err => {
+        this.saving = false;
+        this.error = err?.error?.message || 'Could not adjust the fee. Try again.';
       },
     });
   }
-
-  cancel(): void { this.dialogRef.close(null); }
 }

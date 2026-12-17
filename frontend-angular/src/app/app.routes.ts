@@ -460,14 +460,14 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/fees/fee-structure/fee-structure.component').then(m => m.FeeStructureComponent),
         canActivate: [roleGuard, featureGuard],
-        data: { roles: [UserRole.SCHOOL_ADMIN], feature: 'fee', title: 'Fee Structure' },
+        data: { roles: [UserRole.SCHOOL_ADMIN], feature: 'fee', title: 'Fees Structure' },
       },
       {
         path: 'fees/payments',
         loadComponent: () =>
           import('./features/fees/student-fees/student-fees.component').then(m => m.StudentFeesComponent),
         canActivate: [roleGuard, featureGuard],
-        data: { roles: [UserRole.SCHOOL_ADMIN], feature: 'fee', title: 'Student Fee Payments' },
+        data: { roles: [UserRole.SCHOOL_ADMIN], feature: 'fee', title: 'Fees Payment' },
       },
 
       // Events (feature-gated)

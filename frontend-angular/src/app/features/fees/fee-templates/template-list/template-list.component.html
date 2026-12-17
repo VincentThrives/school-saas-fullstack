@@ -1,0 +1,43 @@
+<div class="nv-card nv-empty" *ngIf="!templates.length">
+  <mat-icon>library_add</mat-icon>
+  <h3>Create your first fee template</h3>
+  <p>A template is a list of fee heads such as Tuition, Transport and Exam. Make it once, then use it to set fees for any class.</p>
+  <button type="button" class="nv-btn nv-btn--primary" (click)="edit()"><mat-icon>add</mat-icon> New template</button>
+</div>
+
+<div class="grid" *ngIf="templates.length">
+  <article class="nv-card template" *ngFor="let t of templates">
+    <header>
+      <div>
+        <h3>{{ t.name }}</h3>
+        <p *ngIf="t.description">{{ t.description }}</p>
+      </div>
+      <button type="button" class="nv-icon-btn" matTooltip="Edit" [attr.aria-label]="'Edit ' + t.name" (click)="edit(t)">
+        <mat-icon>edit</mat-icon>
+      </button>
+      <button type="button" class="nv-icon-btn nv-icon-btn--danger" matTooltip="Delete" [attr.aria-label]="'Delete ' + t.name" (click)="remove(t)">
+        <mat-icon>delete_outline</mat-icon>
+      </button>
+    </header>
+
+    <ul>
+      <li *ngFor="let h of t.heads">
+        <mat-icon>{{ headIcon(h.name) }}</mat-icon>
+        <span>{{ h.name }}</span>
+        <b *ngIf="h.defaultAmount != null">{{ h.defaultAmount | inr }}</b>
+      </li>
+    </ul>
+
+    <footer>
+      <span class="nv-hint" [matTooltip]="(usedBy[t.templateId] || []).join(', ')">
+        {{ useText(t) }}
+      </span>
+      <button type="button" class="nv-btn nv-btn--soft nv-btn--sm" (click)="use.emit(t)">Set class fees</button>
+    </footer>
+  </article>
+
+  <button type="button" class="add" (click)="edit()">
+    <mat-icon>add</mat-icon>
+    New template
+  </button>
+</div>

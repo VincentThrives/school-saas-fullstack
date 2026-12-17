@@ -24,6 +24,8 @@ public interface StudentRepository extends MongoRepository<Student, String> {
 
     Page<Student> findByAcademicYearIdAndDeletedAtIsNull(String academicYearId, Pageable pageable);
 
+    List<Student> findAllByAcademicYearIdAndDeletedAtIsNull(String academicYearId);
+
     Optional<Student> findByAdmissionNumberAndDeletedAtIsNull(String admissionNumber);
     Optional<Student> findByStudentIdAndDeletedAtIsNull(String studentId);
 

@@ -1,0 +1,57 @@
+<form class="nv-dialog" (ngSubmit)="save()">
+  <div class="nv-dialog__head">
+    <div>
+      <h2>{{ data.payment ? 'Correct payment' : 'Record payment' }}</h2>
+      <p *ngIf="!data.payment">{{ data.ledger.studentName }} · {{ data.ledger.balance | inr }} pending</p>
+      <p *ngIf="data.payment">The original entry {{ data.payment.receiptNumber }} is kept in the records, and a corrected one is added.</p>
+    </div>
+    <button type="button" class="nv-icon-btn" aria-label="Close" (click)="close()"><mat-icon>close</mat-icon></button>
+  </div>
+
+  <div class="nv-dialog__body">
+    <div class="nv-field">
+      <label for="payment-amount">Amount</label>
+      <div class="amount">
+        <span aria-hidden="true">₹</span>
+        <input id="payment-amount" name="amount" class="nv-input" type="number" min="0" placeholder="0"
+               [class.nv-input--invalid]="tooMuch" [(ngModel)]="amount">
+        <button type="button" class="nv-btn nv-btn--soft" *ngIf="!data.payment" (click)="amount = limit">Full balance</button>
+      </div>
+      <p class="nv-error" role="alert" *ngIf="tooMuch">
+        Only {{ limit | inr }} can be recorded for this student.
+        <button type="button" class="nv-btn nv-btn--link" (click)="amount = limit">Use {{ limit | inr }}</button>
+      </p>
+    </div>
+
+    <div class="nv-field">
+      <span class="nv-label">Payment mode</span>
+      <div class="chips">
+        <button type="button" class="nv-chip" *ngFor="let m of modes" [attr.aria-pressed]="m.value === mode" (click)="mode = m.value">
+          {{ m.label }}
+        </button>
+      </div>
+    </div>
+
+    <div class="nv-field">
+      <label for="payment-date">Paid on</label>
+      <input id="payment-date" name="paidAt" type="date" class="nv-input" [(ngModel)]="paidAt">
+    </div>
+    <div class="nv-field">
+      <label for="payment-notes">Notes (optional)</label>
+      <input id="payment-notes" name="notes" class="nv-input" placeholder="e.g. First instalment" [(ngModel)]="notes">
+    </div>
+    <div class="nv-field" *ngIf="data.payment">
+      <label for="payment-reason">Reason for the correction (optional)</label>
+      <input id="payment-reason" name="reason" class="nv-input" placeholder="e.g. Amount typed wrongly" [(ngModel)]="reason">
+    </div>
+
+    <p class="nv-error" role="alert" *ngIf="error">{{ error }}</p>
+  </div>
+
+  <div class="nv-dialog__foot">
+    <button type="button" class="nv-btn" (click)="close()">Cancel</button>
+    <button type="submit" class="nv-btn nv-btn--primary" [disabled]="!canSave">
+      {{ saving ? 'Saving…' : data.payment ? 'Save correction' : 'Record payment' }}
+    </button>
+  </div>
+</form>

@@ -1,0 +1,96 @@
+<div class="drawer" *ngIf="ledger as l; else pending">
+  <header>
+    <span class="nv-avatar">{{ initials(l.studentName) }}</span>
+    <div>
+      <h2>{{ l.studentName }}</h2>
+      <p>{{ l.className }}<ng-container *ngIf="l.sectionName"> · Section {{ l.sectionName }}</ng-container></p>
+      <p><ng-container *ngIf="l.rollNumber">Roll no. {{ l.rollNumber }} · </ng-container>{{ l.admissionNumber }}</p>
+    </div>
+    <button type="button" class="nv-icon-btn" aria-label="Close" (click)="close()"><mat-icon>close</mat-icon></button>
+  </header>
+
+  <div class="scroll">
+    <div class="tiles">
+      <div class="tile"><span>Total fees</span><strong>{{ l.totalDue | inr }}</strong></div>
+      <div class="tile tile--green"><span>Paid</span><strong>{{ l.totalPaid | inr }}</strong></div>
+      <div class="tile tile--amber"><span>{{ l.balance < 0 ? 'Credit' : 'Pending' }}</span><strong>{{ (l.balance < 0 ? -l.balance : l.balance) | inr }}</strong></div>
+    </div>
+
+    <p class="due" *ngIf="l.balance > 0 && l.dueDate" [class.due--late]="status === 'OVERDUE'">
+      <mat-icon>event</mat-icon>
+      {{ status === 'OVERDUE' ? 'Was due on' : 'Due by' }} {{ l.dueDate | date:'d MMM y' }}
+    </p>
+
+    <section>
+      <div class="title">
+        <h3>Fee breakdown</h3>
+        <button type="button" class="nv-btn nv-btn--link" (click)="adjust()">Adjust fee</button>
+      </div>
+      <div class="split">
+        <ul class="breakdown">
+          <li *ngFor="let line of lines">
+            <mat-icon>{{ line.icon }}</mat-icon>
+            <span>{{ line.label }}<small *ngIf="line.note">{{ line.note }}</small></span>
+            <b>{{ line.amount | inr }}</b>
+          </li>
+        </ul>
+        <app-donut-chart [segments]="segments" [centerValue]="paidPercent + '%'" centerLabel="Paid" [format]="inr"></app-donut-chart>
+      </div>
+    </section>
+
+    <section>
+      <div class="title">
+        <h3>Payment history</h3>
+        <span class="nv-pill" [ngClass]="statusInfo[status].pill">{{ statusInfo[status].label }}</span>
+      </div>
+      <p class="nv-hint" *ngIf="!payments.length">No payments recorded yet.</p>
+      <ol class="history">
+        <li *ngFor="let p of payments" [class.voided]="p.voidedAt">
+          <div class="when">
+            <strong>{{ p.paidAt | date:'d MMM y' }}</strong>
+            <b>{{ p.amount | inr }}</b>
+          </div>
+          <div class="what">
+            <span>{{ modeLabel(p.mode) }} · {{ p.receiptNumber }}<ng-container *ngIf="p.collectedByName"> · {{ p.collectedByName }}</ng-container></span>
+            <span *ngIf="p.notes">{{ p.notes }}</span>
+            <span *ngIf="p.voidedAt && p.voidReason">Reason: {{ p.voidReason }}</span>
+          </div>
+          <div class="actions">
+            <span class="nv-pill nv-pill--red" *ngIf="p.voidedAt">Voided</span>
+            <span class="nv-pill" *ngIf="p.supersededPaymentId">Corrected</span>
+            <ng-container *ngIf="!p.voidedAt">
+              <button type="button" class="nv-btn nv-btn--soft nv-btn--sm" (click)="openReceipt(p)">View receipt</button>
+              <button type="button" class="nv-icon-btn" matTooltip="Correct this payment" aria-label="Correct this payment" (click)="recordPayment(p)"><mat-icon>edit</mat-icon></button>
+              <button type="button" class="nv-icon-btn nv-icon-btn--danger" matTooltip="Void this payment" aria-label="Void this payment" (click)="voidPayment(p)"><mat-icon>block</mat-icon></button>
+            </ng-container>
+          </div>
+        </li>
+      </ol>
+    </section>
+  </div>
+
+  <footer>
+    <button type="button" class="nv-btn nv-btn--outline" [disabled]="l.balance <= 0" (click)="recordPayment()">
+      <mat-icon>add</mat-icon> Record Payment
+    </button>
+    <button type="button" class="nv-btn nv-btn--violet" [disabled]="!latestPayment" (click)="openReceipt(latestPayment!)"
+            [matTooltip]="latestPayment ? 'Receipt for the latest payment' : ''">
+      <mat-icon>download</mat-icon> Download Receipt
+    </button>
+  </footer>
+</div>
+
+<ng-template #pending>
+  <div class="drawer">
+    <header>
+      <div></div>
+      <button type="button" class="nv-icon-btn" aria-label="Close" (click)="close()"><mat-icon>close</mat-icon></button>
+    </header>
+    <div class="nv-loading" *ngIf="!loadError"><mat-spinner diameter="36"></mat-spinner></div>
+    <div class="nv-empty" *ngIf="loadError">
+      <mat-icon>error_outline</mat-icon>
+      <p>{{ loadError }}</p>
+      <button type="button" class="nv-btn" (click)="load()">Try again</button>
+    </div>
+  </div>
+</ng-template>

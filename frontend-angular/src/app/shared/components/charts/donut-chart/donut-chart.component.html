@@ -1,0 +1,19 @@
+<svg viewBox="0 0 120 120" role="img" [attr.aria-label]="summary">
+  <circle class="track" cx="60" cy="60" [attr.r]="radius" />
+  <g transform="rotate(-90 60 60)">
+    <circle *ngFor="let arc of arcs"
+            class="arc"
+            cx="60" cy="60"
+            [attr.r]="radius"
+            [class.arc--dim]="active && active !== arc"
+            [style.stroke]="arc.color"
+            [attr.stroke-dasharray]="arc.dash"
+            [attr.stroke-dashoffset]="arc.offset"
+            (pointerenter)="active = arc"
+            (pointerleave)="active = null" />
+  </g>
+</svg>
+<div class="center" aria-hidden="true">
+  <strong>{{ active ? format(active.value) : centerValue }}</strong>
+  <span>{{ active ? active.label : centerLabel }}</span>
+</div>

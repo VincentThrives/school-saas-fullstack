@@ -35,6 +35,14 @@ import {
   MyClassStudentsResponse,
   StudentProfileSummary,
   StudentFeeLedger,
+  FeeStructure,
+  FeeTemplate,
+  SaveFeeTemplateRequest,
+  BulkFeeStructureRequest,
+  FeeTrendPoint,
+  YearlyFeeCollection,
+  FeeOverview,
+  FeeRosterRow,
   AdjustFeeRequest,
   AppendPaymentRequest,
   UpdateLedgerPaymentRequest,
@@ -1889,18 +1897,37 @@ export class ApiService {
 
   // ── Fees ───────────────────────────────────────────────────────────────
 
-  getFeeStructures(academicYearId: string, classId?: string): Observable<ApiResponse<any[]>> {
+  getFeeStructures(academicYearId: string, classId?: string): Observable<ApiResponse<FeeStructure[]>> {
     let params = new HttpParams().set('academicYearId', academicYearId);
     if (classId) params = params.set('classId', classId);
-    return this.http.get<ApiResponse<any[]>>(`${this.API}/fees/structures`, { params });
+    return this.http.get<ApiResponse<FeeStructure[]>>(`${this.API}/fees/structures`, { params });
   }
 
-  createFeeStructure(structure: any): Observable<ApiResponse<any>> {
-    return this.http.post<ApiResponse<any>>(`${this.API}/fees/structures`, structure);
+  /** Set the same fee heads and amounts on one or more classes. */
+  applyFeesToClasses(req: BulkFeeStructureRequest): Observable<ApiResponse<FeeStructure[]>> {
+    return this.http.post<ApiResponse<FeeStructure[]>>(`${this.API}/fees/structures/bulk`, req);
   }
 
-  updateFeeStructure(id: string, structure: any): Observable<ApiResponse<any>> {
-    return this.http.put<ApiResponse<any>>(`${this.API}/fees/structures/${id}`, structure);
+  /** A class's yearly fee over the last six academic years. */
+  getFeeTrend(academicYearId: string, classId: string): Observable<ApiResponse<FeeTrendPoint[]>> {
+    const params = new HttpParams().set('academicYearId', academicYearId).set('classId', classId);
+    return this.http.get<ApiResponse<FeeTrendPoint[]>>(`${this.API}/fees/structures/trend`, { params });
+  }
+
+  getFeeTemplates(): Observable<ApiResponse<FeeTemplate[]>> {
+    return this.http.get<ApiResponse<FeeTemplate[]>>(`${this.API}/fees/templates`);
+  }
+
+  createFeeTemplate(req: SaveFeeTemplateRequest): Observable<ApiResponse<FeeTemplate>> {
+    return this.http.post<ApiResponse<FeeTemplate>>(`${this.API}/fees/templates`, req);
+  }
+
+  updateFeeTemplate(templateId: string, req: SaveFeeTemplateRequest): Observable<ApiResponse<FeeTemplate>> {
+    return this.http.put<ApiResponse<FeeTemplate>>(`${this.API}/fees/templates/${templateId}`, req);
+  }
+
+  deleteFeeTemplate(templateId: string): Observable<ApiResponse<void>> {
+    return this.http.delete<ApiResponse<void>>(`${this.API}/fees/templates/${templateId}`);
   }
 
   deleteFeeStructure(id: string): Observable<ApiResponse<any>> {
@@ -1929,6 +1956,26 @@ export class ApiService {
   }
 
   // ── Student Fee Ledgers (new — one document per student+year) ─────────
+
+  /** Collection summary for one year, with a row per class. */
+  getFeeOverview(academicYearId: string): Observable<ApiResponse<FeeOverview>> {
+    const params = new HttpParams().set('academicYearId', academicYearId);
+    return this.http.get<ApiResponse<FeeOverview>>(`${this.API}/fee-ledgers/overview`, { params });
+  }
+
+  /** Collected vs pending for the last six years, optionally for one class. */
+  getYearlyFeeCollection(academicYearId: string, classId?: string): Observable<ApiResponse<YearlyFeeCollection[]>> {
+    let params = new HttpParams().set('academicYearId', academicYearId);
+    if (classId) params = params.set('classId', classId);
+    return this.http.get<ApiResponse<YearlyFeeCollection[]>>(`${this.API}/fee-ledgers/yearly`, { params });
+  }
+
+  /** Every student of a class with their fee position, ledger or not. */
+  getFeeRoster(academicYearId: string, classId: string): Observable<ApiResponse<FeeRosterRow[]>> {
+    const params = new HttpParams().set('academicYearId', academicYearId).set('classId', classId);
+    return this.http.get<ApiResponse<FeeRosterRow[]>>(`${this.API}/fee-ledgers/roster`, { params });
+  }
+
   getFeeLedgers(params?: {
     academicYearId?: string;
     classId?: string;

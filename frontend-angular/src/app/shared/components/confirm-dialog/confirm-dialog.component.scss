@@ -1,0 +1,31 @@
+.body {
+  display: flex;
+  gap: 14px;
+  padding: 22px 20px;
+
+  > div { flex: 1; min-width: 0; }
+
+  > mat-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--nv-primary-soft);
+    color: var(--nv-primary);
+  }
+  > mat-icon.danger { background: var(--nv-red-soft); color: var(--nv-red-ink); }
+
+  h2 {
+    margin: 0;
+    padding: 0;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--nv-ink);
+    &::before { display: none; }
+  }
+  p { margin: 6px 0 0; font-size: 0.875rem; line-height: 1.5; color: var(--nv-ink-2); }
+  .nv-field { margin-top: 14px; }
+}

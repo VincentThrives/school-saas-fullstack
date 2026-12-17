@@ -1,14 +1,18 @@
 package com.saas.school.modules.fee.service;
 
 import com.saas.school.common.audit.AuditService;
+import com.saas.school.common.exception.BusinessException;
 import com.saas.school.common.exception.ResourceNotFoundException;
+import com.saas.school.modules.fee.dto.BulkFeeStructureRequest;
 import com.saas.school.modules.fee.model.*;
 import com.saas.school.modules.fee.repository.*;
 import com.saas.school.modules.student.model.Student;
 import com.saas.school.modules.student.repository.StudentRepository;
+import com.saas.school.modules.user.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
 
@@ -20,10 +24,12 @@ public class FeeService {
     @Autowired private AuditService auditService;
     @Autowired private StudentFeeLedgerRepository ledgerRepo;
     @Autowired private StudentFeeLedgerService ledgerService;
+    @Autowired private FeeTemplateRepository templateRepo;
+    @Autowired private UserRepository userRepo;
 
     // ── Fee Structures ────────────────────────────────────────────
 
-    public FeeStructure createStructure(FeeStructure req) {
+    public FeeStructure createStructure(FeeStructure req, String userId) {
         // Reject a second structure for the same (year, class). The
         // ledger materialiser SUMS across structures per class, so
         // creating "1st = ₹40k" + "1st = ₹50k" silently charged
@@ -33,11 +39,14 @@ public class FeeService {
             List<FeeStructure> existingForClass = structureRepo.findByAcademicYearIdAndClassId(
                     req.getAcademicYearId(), req.getClassId());
             if (!existingForClass.isEmpty()) {
-                throw new com.saas.school.common.exception.BusinessException(
+                throw new BusinessException(
                         "A fee structure already exists for this class in the selected academic year. Edit the existing row to change the amount.");
             }
         }
         req.setFeeStructureId(UUID.randomUUID().toString());
+        req.setCreatedAt(Instant.now());
+        req.setUpdatedByName(userName(userId));
+        if (req.getComponents() != null) setComponents(req, req.getComponents());
         FeeStructure saved = structureRepo.save(req);
         // Cascade: any existing ledgers for this (year, class) need their
         // totalFee snapshot refreshed so the new component is included.
@@ -45,13 +54,80 @@ public class FeeService {
         return saved;
     }
 
-    public FeeStructure updateStructure(String id, FeeStructure req) {
+    /**
+     * Sets one fee structure on many classes at once. A class that already has
+     * a fee is overwritten; every student ledger of those classes is refreshed.
+     */
+    public List<FeeStructure> applyToClasses(BulkFeeStructureRequest req, String userId) {
+        if (req.academicYearId() == null || req.academicYearId().isBlank()) {
+            throw new BusinessException("Select an academic year.");
+        }
+        Set<String> classIds = new LinkedHashSet<>(req.classIds() == null ? List.of() : req.classIds());
+        if (classIds.isEmpty()) throw new BusinessException("Select at least one class.");
+
+        List<FeeStructure.Component> components = cleanComponents(req.components());
+        FeeTemplate template = req.templateId() == null
+                ? null : templateRepo.findById(req.templateId()).orElse(null);
+        String userName = userName(userId);
+
+        List<FeeStructure> saved = new ArrayList<>();
+        for (String classId : classIds) {
+            List<FeeStructure> existing = structureRepo.findByAcademicYearIdAndClassId(req.academicYearId(), classId);
+            double oldAmount = existing.stream().mapToDouble(FeeStructure::getAmount).sum();
+            FeeStructure fs = existing.isEmpty() ? newStructure(req.academicYearId(), classId) : existing.get(0);
+
+            fs.setComponents(components);
+            fs.setAmount(total(components));
+            fs.setTemplateId(template == null ? null : template.getTemplateId());
+            fs.setTemplateName(template == null ? null : template.getName());
+            fs.setHostelEnabled(req.hostelEnabled());
+            fs.setHostelGenderSplit(req.hostelEnabled() && req.hostelGenderSplit());
+            fs.setHostelAmount(req.hostelAmount());
+            fs.setHostelBoysAmount(req.hostelBoysAmount());
+            fs.setHostelGirlsAmount(req.hostelGirlsAmount());
+            fs.setDueDate(req.dueDate());
+            fs.setDescription(req.description());
+            fs.setUpdatedByName(userName);
+            saved.add(structureRepo.save(fs));
+
+            // Old data can hold several rows per class, and ledgers add them
+            // up. The new total replaces all of them.
+            if (existing.size() > 1) structureRepo.deleteAll(existing.subList(1, existing.size()));
+
+            auditService.log("SET_FEE_STRUCTURE", "FeeStructure", fs.getFeeStructureId(),
+                    "Class " + classId + " fee " + oldAmount + " → " + fs.getAmount());
+            refreshLedgersFor(req.academicYearId(), classId);
+        }
+        return saved;
+    }
+
+    private FeeStructure newStructure(String academicYearId, String classId) {
+        FeeStructure fs = new FeeStructure();
+        fs.setFeeStructureId(UUID.randomUUID().toString());
+        fs.setAcademicYearId(academicYearId);
+        fs.setClassId(classId);
+        fs.setCreatedAt(Instant.now());
+        return fs;
+    }
+
+    public FeeStructure updateStructure(String id, FeeStructure req, String userId) {
         FeeStructure existing = structureRepo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Fee structure not found"));
         // Copy fields unconditionally so admins can clear a value (set
         // amount to 0 for a free class, toggle hostel off, etc.). The
         // old `if (amount > 0)` gate silently ignored zero-amount edits.
         existing.setAmount(req.getAmount());
+        existing.setUpdatedByName(userName(userId));
+        if (req.getComponents() != null) {
+            setComponents(existing, req.getComponents());
+        } else if (existing.getComponents() != null
+                && Math.abs(total(existing.getComponents()) - req.getAmount()) > 0.0001) {
+            // App builds from before fee heads send only a total. Once it no
+            // longer matches the heads, the total wins and the split is dropped.
+            existing.setComponents(null);
+            existing.setTemplateId(null);
+            existing.setTemplateName(null);
+        }
         if (req.getDueDate() != null) existing.setDueDate(req.getDueDate());
         if (req.getDescription() != null) existing.setDescription(req.getDescription());
         if (req.getFeeType() != null) existing.setFeeType(req.getFeeType());
@@ -225,6 +301,39 @@ public class FeeService {
     }
 
     // ── Helpers ───────────────────────────────────────────────────
+
+    private void setComponents(FeeStructure fs, List<FeeStructure.Component> components) {
+        List<FeeStructure.Component> clean = cleanComponents(components);
+        fs.setComponents(clean);
+        fs.setAmount(total(clean));
+    }
+
+    private List<FeeStructure.Component> cleanComponents(List<FeeStructure.Component> components) {
+        List<FeeStructure.Component> input = components == null ? List.of() : components;
+        List<String> names = FeeHeadRules.cleanNames(
+                input.stream().map(FeeStructure.Component::getName).toList());
+        List<FeeStructure.Component> clean = new ArrayList<>();
+        for (int i = 0; i < input.size(); i++) {
+            FeeStructure.Component c = input.get(i);
+            clean.add(new FeeStructure.Component(FeeHeadRules.idOrNew(c.getHeadId()), names.get(i),
+                    FeeHeadRules.cleanAmount(names.get(i), c.getAmount())));
+        }
+        return clean;
+    }
+
+    private double total(List<FeeStructure.Component> components) {
+        double sum = components.stream().mapToDouble(FeeStructure.Component::getAmount).sum();
+        return Math.round(sum * 100.0) / 100.0;
+    }
+
+    private String userName(String userId) {
+        if (userId == null) return null;
+        return userRepo.findById(userId)
+                .map(u -> ((u.getFirstName() == null ? "" : u.getFirstName()) + " "
+                        + (u.getLastName() == null ? "" : u.getLastName())).trim())
+                .filter(name -> !name.isEmpty())
+                .orElse(null);
+    }
 
     private String generateReceiptNumber() {
         return "RCP-" + LocalDate.now().getYear() + "-" + String.format("%06d", (long) (Math.random() * 1000000));

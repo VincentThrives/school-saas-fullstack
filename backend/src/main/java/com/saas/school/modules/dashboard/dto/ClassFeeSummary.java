@@ -17,7 +17,7 @@ public class ClassFeeSummary {
     private long pendingStudents;       // students with balance > 0
     private double totalDue;            // sum of fee structure × students (ledger snapshot if present)
     private double totalPaid;           // sum of ledger.totalPaid
-    private double totalPending;        // totalDue - totalPaid (>= 0)
+    private double totalPending;        // sum of what each student still owes
 
     public ClassFeeSummary() {}
 

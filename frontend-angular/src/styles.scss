@@ -5,6 +5,7 @@
 // can't reach Google Fonts (offline, firewall, etc.). The <link> in index.html
 // is kept as a fast CDN path; this is the fallback.
 @import 'material-icons/iconfont/material-icons.css';
+@import './styles/ui-kit';
 
 @include mat.core();
 
@@ -835,8 +836,10 @@ body.dark-theme {
     background-color: #141414 !important;
   }
 
+  // Pages built with the `nv-` kit bring their own dark colours. `:where` adds no
+  // weight, so these two rules behave as before everywhere else.
   h1, h2, h3, h4, h5, h6, p, span, label {
-    color: #E0E0E0 !important;
+    &:not(:where(.nv-page *, .nv-dialog-panel *, .nv-drawer-panel *)) { color: #E0E0E0 !important; }
   }
 
   .page-header__title {
@@ -855,7 +858,7 @@ body.dark-theme {
     background-color: #333333 !important;
   }
 
-  a:not(.mat-mdc-button-base) {
+  a:not(.mat-mdc-button-base):not(:where(.nv-btn)) {
     color: #D4A843 !important;
   }
 

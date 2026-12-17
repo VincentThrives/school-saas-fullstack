@@ -1,0 +1,13 @@
+:host { display: block; width: 250px; }
+@media (max-width: 599px) { :host { width: 100%; } }
+
+.option {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 12px;
+  padding: 6px 0;
+  line-height: 1.35;
+
+  span { font-size: 0.8125rem; color: var(--nv-ink-2); }
+  small { grid-column: 1 / -1; font-size: 0.75rem; color: var(--nv-ink-3); }
+}

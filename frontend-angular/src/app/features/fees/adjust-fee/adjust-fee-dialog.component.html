@@ -1,95 +1,53 @@
-<div class="af-dialog">
-  <div class="af-header">
-    <mat-icon>tune</mat-icon>
+<form class="nv-dialog" (ngSubmit)="save()">
+  <div class="nv-dialog__head">
     <div>
-      <h2 mat-dialog-title>Adjust Fee</h2>
-      <div class="af-sub">
-        <span class="af-name">{{ data.ledger.studentName || 'Student' }}</span>
-        <span class="af-scope">
-          {{ data.ledger.className || '?' }}
-          <span *ngIf="data.ledger.sectionName">· {{ data.ledger.sectionName }}</span>
-          · {{ data.ledger.academicYearLabel || data.ledger.academicYearId }}
-        </span>
-      </div>
+      <h2>Adjust fee</h2>
+      <p>{{ ledger.studentName }} · {{ ledger.className }}<ng-container *ngIf="ledger.sectionName"> {{ ledger.sectionName }}</ng-container></p>
     </div>
+    <button type="button" class="nv-icon-btn" aria-label="Close" (click)="close()"><mat-icon>close</mat-icon></button>
   </div>
 
-  <!-- Compact one-line total pill — sits between the header and the
-       inputs so the running total is always visible. -->
-  <div class="af-top-pill">
-    <span class="af-top-pill-label">New total payable</span>
-    <span class="af-top-pill-val">₹ {{ previewTotalPayable | number:'1.0-0' }}</span>
-    <span class="af-top-pill-base">of ₹ {{ data.ledger.totalFee | number:'1.0-0' }}</span>
-  </div>
-
-  <div mat-dialog-content class="af-content">
-
-
-    <div class="af-section">
-      <div class="af-section-title">
-        <mat-icon class="af-section-icon af-section-icon--plus">add_circle</mat-icon>
-        Surcharge (add extra)
+  <div class="nv-dialog__body">
+    <div class="pair">
+      <div class="nv-field">
+        <label for="concession">Concession (discount)</label>
+        <input id="concession" name="concession" class="nv-input nv-input--money" type="number" min="0" placeholder="₹" [(ngModel)]="concession">
       </div>
-      <div class="af-fields">
-        <mat-form-field appearance="outline" class="af-amount-field">
-          <mat-label>Amount (₹)</mat-label>
-          <input matInput type="number" min="0" step="1"
-                 [(ngModel)]="form.surcharge"
-                 placeholder="0">
-        </mat-form-field>
-        <mat-form-field appearance="outline" class="af-reason-field"
-                        *ngIf="form.surcharge && form.surcharge > 0">
-          <mat-label>Reason</mat-label>
-          <mat-select [(ngModel)]="form.surchargeReason">
-            <mat-option *ngFor="let r of surchargeReasons" [value]="r">{{ r }}</mat-option>
-          </mat-select>
-        </mat-form-field>
+      <div class="nv-field" *ngIf="concession! > 0">
+        <span class="nv-label">Reason</span>
+        <mat-select class="nv-select" panelClass="nv-select-panel" name="concessionReason" aria-label="Concession reason"
+                    placeholder="Choose a reason" [(ngModel)]="concessionReason">
+          <mat-option *ngFor="let r of concessionReasons" [value]="r">{{ r }}</mat-option>
+        </mat-select>
       </div>
     </div>
 
-    <div class="af-section">
-      <div class="af-section-title">
-        <mat-icon class="af-section-icon af-section-icon--minus">remove_circle</mat-icon>
-        Concession (discount / waiver)
+    <div class="pair">
+      <div class="nv-field">
+        <label for="surcharge">Extra charge</label>
+        <input id="surcharge" name="surcharge" class="nv-input nv-input--money" type="number" min="0" placeholder="₹" [(ngModel)]="surcharge">
       </div>
-      <div class="af-fields">
-        <mat-form-field appearance="outline" class="af-amount-field">
-          <mat-label>Amount (₹)</mat-label>
-          <input matInput type="number" min="0" step="1"
-                 [(ngModel)]="form.concession"
-                 placeholder="0">
-        </mat-form-field>
-        <mat-form-field appearance="outline" class="af-reason-field"
-                        *ngIf="form.concession && form.concession > 0">
-          <mat-label>Reason</mat-label>
-          <mat-select [(ngModel)]="form.concessionReason">
-            <mat-option *ngFor="let r of concessionReasons" [value]="r">{{ r }}</mat-option>
-          </mat-select>
-        </mat-form-field>
+      <div class="nv-field" *ngIf="surcharge! > 0">
+        <span class="nv-label">Reason</span>
+        <mat-select class="nv-select" panelClass="nv-select-panel" name="surchargeReason" aria-label="Extra charge reason"
+                    placeholder="Choose a reason" [(ngModel)]="surchargeReason">
+          <mat-option *ngFor="let r of surchargeReasons" [value]="r">{{ r }}</mat-option>
+        </mat-select>
       </div>
     </div>
 
-    <!-- Small itemised breakdown — only shows the deltas so admin can
-         double-check what changed. Total lives in the top pill. -->
-    <div class="af-mini-breakdown"
-         *ngIf="((form.surcharge || 0) > 0) || ((form.concession || 0) > 0)">
-      <span class="af-mini-line af-mini-line--plus" *ngIf="(form.surcharge || 0) > 0">
-        + ₹ {{ form.surcharge | number:'1.0-0' }} surcharge
-      </span>
-      <span class="af-mini-line af-mini-line--minus" *ngIf="(form.concession || 0) > 0">
-        − ₹ {{ form.concession | number:'1.0-0' }} concession
-      </span>
-    </div>
+    <dl class="sum">
+      <div><dt>Class fee{{ ledger.hostelFee ? ' + hostel' : '' }}</dt><dd>{{ baseFee | inr }}</dd></div>
+      <div *ngIf="concession! > 0"><dt>Concession</dt><dd>{{ -concession! | inr }}</dd></div>
+      <div *ngIf="surcharge! > 0"><dt>Extra charge</dt><dd>{{ surcharge | inr }}</dd></div>
+      <div class="sum__total"><dt>New total</dt><dd>{{ newTotal | inr }}</dd></div>
+    </dl>
 
+    <p class="nv-error" role="alert" *ngIf="error">{{ error }}</p>
   </div>
 
-  <div mat-dialog-actions align="end">
-    <button mat-button (click)="cancel()" [disabled]="isSaving">Cancel</button>
-    <button mat-flat-button color="primary" (click)="save()"
-            [disabled]="!canSave || isSaving">
-      <mat-spinner *ngIf="isSaving" diameter="18"></mat-spinner>
-      <mat-icon *ngIf="!isSaving">save</mat-icon>
-      {{ isSaving ? 'Saving…' : 'Save' }}
-    </button>
+  <div class="nv-dialog__foot">
+    <button type="button" class="nv-btn" (click)="close()">Cancel</button>
+    <button type="submit" class="nv-btn nv-btn--primary" [disabled]="!canSave">{{ saving ? 'Saving…' : 'Save adjustment' }}</button>
   </div>
-</div>
+</form>

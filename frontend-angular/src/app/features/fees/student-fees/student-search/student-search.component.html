@@ -1,0 +1,15 @@
+<div class="nv-search">
+  <mat-icon>search</mat-icon>
+  <input type="text" class="nv-input" placeholder="Find a student in any class" aria-label="Find a student"
+         [ngModel]="query" (ngModelChange)="onQuery($event)" [matAutocomplete]="auto">
+</div>
+<mat-autocomplete #auto="matAutocomplete" class="nv-select-panel" [displayWith]="blank" (optionSelected)="pick($event.option.value)">
+  <mat-option *ngFor="let s of results" [value]="s">
+    <div class="option">
+      <strong>{{ nameOf(s) }}</strong>
+      <span>{{ placeOf(s) }}</span>
+      <small>{{ s.admissionNumber }}<ng-container *ngIf="s.rollNumber"> · Roll {{ s.rollNumber }}</ng-container><ng-container *ngIf="s.parentName"> · Parent: {{ s.parentName }}</ng-container></small>
+    </div>
+  </mat-option>
+  <mat-option *ngIf="results && !results.length" disabled>No student found for “{{ query }}”</mat-option>
+</mat-autocomplete>

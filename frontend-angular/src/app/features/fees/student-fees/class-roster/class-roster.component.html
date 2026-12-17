@@ -1,0 +1,75 @@
+<section class="nv-card">
+  <div class="nv-card__head">
+    <button type="button" class="nv-icon-btn" matTooltip="Back to all classes" aria-label="Back to all classes" (click)="back.emit()"><mat-icon>arrow_back</mat-icon></button>
+    <h2>{{ className }} – Students <span class="nv-pill nv-pill--blue">{{ shown.length }}{{ shown.length !== rows.length ? ' of ' + rows.length : '' }}</span></h2>
+    <div class="nv-search find">
+      <mat-icon>search</mat-icon>
+      <input type="search" class="nv-input" placeholder="Name, roll or adm. no." aria-label="Search in this class"
+             [(ngModel)]="search" (ngModelChange)="filter()">
+    </div>
+    <mat-select class="nv-select status" panelClass="nv-select-panel" aria-label="Payment status" [(ngModel)]="status" (selectionChange)="filter()">
+      <mat-option value="">All statuses</mat-option>
+      <mat-option *ngFor="let s of statuses" [value]="s">{{ statusInfo[s].label }}</mat-option>
+    </mat-select>
+  </div>
+
+  <div class="sections" *ngIf="sections.length > 1" role="group" aria-label="Section">
+    <button type="button" class="nv-chip" [attr.aria-pressed]="!section" (click)="section = ''; filter()">All sections</button>
+    <button type="button" class="nv-chip" *ngFor="let s of sections" [attr.aria-pressed]="section === s.name" (click)="section = s.name; filter()">
+      {{ s.name }} <small>{{ s.count }}</small>
+    </button>
+  </div>
+
+  <div class="nv-table-wrap" *ngIf="shown.length; else none">
+    <table class="nv-table">
+      <thead>
+        <tr>
+          <th>Student</th>
+          <th class="nv-wide">Roll no.</th>
+          <th class="nv-wide" *ngIf="sections.length > 1">Section</th>
+          <th class="nv-num nv-wide">Total fees</th>
+          <th class="nv-num nv-wide">Paid</th>
+          <th class="nv-num">Pending</th>
+          <th>Status</th>
+          <th *ngIf="hostelOffered">Hostel</th>
+          <th class="nv-num">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="nv-row-link" *ngFor="let r of shown; trackBy: trackById" (click)="view.emit(r.studentId)">
+          <td>
+            <div class="who">
+              <span class="nv-avatar">{{ initials(r.studentName) }}</span>
+              <div>
+                <strong>{{ r.studentName }}</strong>
+                <small>{{ r.admissionNumber }}<ng-container *ngIf="!r.onRoll"> · Moved or left</ng-container></small>
+              </div>
+            </div>
+          </td>
+          <td class="nv-wide">{{ r.rollNumber || '—' }}</td>
+          <td class="nv-wide" *ngIf="sections.length > 1">{{ r.sectionName || '—' }}</td>
+          <td class="nv-num nv-wide">{{ r.due | inr }}</td>
+          <td class="nv-num nv-wide">{{ r.paid | inr }}</td>
+          <td class="nv-num nv-strong">{{ (r.balance > 0 ? r.balance : 0) | inr }}</td>
+          <td><span class="nv-pill" [ngClass]="statusInfo[r.status].pill">{{ statusInfo[r.status].label }}</span></td>
+          <td *ngIf="hostelOffered" (click)="$event.stopPropagation()">
+            <mat-slide-toggle class="nv-toggle" *ngIf="r.onRoll" [checked]="r.hostelEnrolled" [disabled]="busy.has(r.studentId)"
+                              [aria-label]="'Hostel for ' + r.studentName" (change)="toggleHostel(r, $event)"></mat-slide-toggle>
+          </td>
+          <td class="nv-num" (click)="$event.stopPropagation()">
+            <button type="button" class="nv-icon-btn" matTooltip="Send a fee reminder to parents" [attr.aria-label]="'Remind ' + r.studentName"
+                    [disabled]="r.balance <= 0 || busy.has(r.studentId)" (click)="remind(r)"><mat-icon>notifications_active</mat-icon></button>
+            <button type="button" class="nv-icon-btn" matTooltip="Adjust fee" [attr.aria-label]="'Adjust fee for ' + r.studentName" (click)="adjust(r)"><mat-icon>tune</mat-icon></button>
+            <button type="button" class="nv-btn nv-btn--soft nv-btn--sm" (click)="view.emit(r.studentId)"><mat-icon>visibility</mat-icon> View</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <ng-template #none>
+    <div class="nv-empty">
+      <mat-icon>person_search</mat-icon>
+      <p>{{ rows.length ? 'No students match these filters.' : 'There are no students in this class yet.' }}</p>
+    </div>
+  </ng-template>
+</section>

@@ -1,0 +1,28 @@
+:host {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 170px;
+  aspect-ratio: 1;
+}
+
+svg { display: block; width: 100%; height: 100%; }
+
+circle { fill: none; stroke-width: 19; }
+.track { stroke: var(--nv-chart-grid); }
+.arc { transition: opacity 0.15s ease; }
+.arc--dim { opacity: 0.35; }
+
+.center {
+  position: absolute;
+  inset: 22%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+
+  strong { font-size: 1.125rem; font-weight: 700; line-height: 1.2; color: var(--nv-ink); }
+  span { font-size: 0.75rem; line-height: 1.3; color: var(--nv-ink-2); }
+}

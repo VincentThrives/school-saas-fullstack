@@ -2,10 +2,12 @@ package com.saas.school.modules.fee.model;
 
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
 @Document(collection = "fee_structures")
 public class FeeStructure {
@@ -14,7 +16,13 @@ public class FeeStructure {
     private String academicYearId;
     private String classId;
     private FeeType feeType;
+    /** Yearly fee per student. Always the sum of {@link #components} when those are set. */
     private double amount;
+    /** Fee heads that make up {@link #amount}. Null on structures saved as a single total. */
+    private List<Component> components;
+    /** Template the heads were copied from, if any. The name is a snapshot. */
+    private String templateId;
+    private String templateName;
     /**
      * True when this class offers a hostel option. Gates the per-student
      * hostel toggle on the Fee Payments page and controls whether the
@@ -41,6 +49,10 @@ public class FeeStructure {
 
     @CreatedDate
     private Instant createdAt;
+
+    @LastModifiedDate
+    private Instant updatedAt;
+    private String updatedByName;
 
     // ── Constructors ──────────────────────────────────────────────
 
@@ -101,6 +113,15 @@ public class FeeStructure {
         this.amount = amount;
     }
 
+    public List<Component> getComponents() { return components; }
+    public void setComponents(List<Component> components) { this.components = components; }
+
+    public String getTemplateId() { return templateId; }
+    public void setTemplateId(String templateId) { this.templateId = templateId; }
+
+    public String getTemplateName() { return templateName; }
+    public void setTemplateName(String templateName) { this.templateName = templateName; }
+
     public boolean isHostelEnabled() { return hostelEnabled; }
     public void setHostelEnabled(boolean hostelEnabled) { this.hostelEnabled = hostelEnabled; }
 
@@ -156,7 +177,37 @@ public class FeeStructure {
         this.createdAt = createdAt;
     }
 
+    public Instant getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+
+    public String getUpdatedByName() { return updatedByName; }
+    public void setUpdatedByName(String updatedByName) { this.updatedByName = updatedByName; }
+
     // ── Nested types ──────────────────────────────────────────────
 
     public enum FeeType { TUITION, EXAM, LABORATORY, SPORTS, TRANSPORT, LIBRARY, OTHER }
+
+    /** One fee head and its yearly amount, e.g. Tuition Fee 12,000. */
+    public static class Component {
+        private String headId;
+        private String name;
+        private double amount;
+
+        public Component() {}
+
+        public Component(String headId, String name, double amount) {
+            this.headId = headId;
+            this.name = name;
+            this.amount = amount;
+        }
+
+        public String getHeadId() { return headId; }
+        public void setHeadId(String headId) { this.headId = headId; }
+
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+
+        public double getAmount() { return amount; }
+        public void setAmount(double amount) { this.amount = amount; }
+    }
 }
