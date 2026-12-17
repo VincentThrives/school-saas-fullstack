@@ -19,6 +19,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SchoolClass, AcademicYear, ReportCard } from '../../../core/models';
+import { forkJoin } from 'rxjs';
 
 @Component({
   selector: 'app-report-card-generator',
@@ -35,17 +36,41 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
   // Data sources
   academicYears: AcademicYear[] = [];
   allExams: any[] = [];
-  examTypes: string[] = [];
+  /** Exam NAME prefixes (FA1, FA2, SA1 …) extracted from exam.name. The
+   *  dropdown used to show the raw type ("FA", "SA") which merged every
+   *  FA event together — picking "FA" rendered a card that mixed FA1,
+   *  FA2 and FA3 marks into one impossible-to-read total. */
+  examNames: string[] = [];
   classes: SchoolClass[] = [];
   sections: { sectionId: string; name: string }[] = [];
   students: any[] = [];
 
   // Selected filters
   selectedAcademicYearId = '';
-  selectedExamType = '';
+  /** Picked exam name prefix (e.g. "FA1"). Sent as the `examType` query
+   *  param — the backend's filter was flipped to match by name prefix,
+   *  so the on-wire parameter name stays stable while the semantics now
+   *  address a specific event rather than the broad type. */
+  selectedExamName = '';
   selectedClassId = '';
   selectedSectionId = '';
   selectedStudentId = '';
+  /** Live search inside the Student picker. Filters by first/last name
+   *  OR admission number so an admin can type "ADM-14" or "bhav" and
+   *  jump to the row. Clears whenever the student list reloads. */
+  studentSearch = '';
+
+  /** Filtered view of {@link students} for the picker. Case-insensitive
+   *  substring match across firstName / lastName / admissionNumber. */
+  get filteredStudents(): any[] {
+    const q = (this.studentSearch || '').trim().toLowerCase();
+    if (!q) return this.students;
+    return this.students.filter((s: any) => {
+      const name = `${s.firstName || ''} ${s.lastName || ''}`.toLowerCase();
+      const adm = (s.admissionNumber || '').toLowerCase();
+      return name.includes(q) || adm.includes(q);
+    });
+  }
 
   // Report card data
   reportCards: any[] = [];
@@ -124,7 +149,7 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
         ay: this.selectedAcademicYearId || null,
         classId: this.selectedClassId || null,
         sectionId: this.selectedSectionId || null,
-        examType: this.selectedExamType || null,
+        examType: this.selectedExamName || null,
         studentId: this.selectedStudentId || null,
       },
       queryParamsHandling: 'merge',
@@ -175,6 +200,20 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
   }
 
   ngOnInit(): void {
+    // One-shot read of the Publish workflow setting. Determines whether
+    // we filter the Exam dropdown by published-only and show the "Not
+    // Published" empty state, or just show every exam like the pre-
+    // publish-workflow behavior.
+    this.api.getSettings().subscribe({
+      next: (res) => {
+        this.publishWorkflowEnabled = !!(res?.data as any)?.examPublishWorkflowEnabled;
+        // If the settings load lands AFTER a scope-change already fired
+        // (unlikely but possible on fast nav), recompute so the Draft
+        // tags appear.
+        if (this.selectedClassId) this.recomputeExamNames();
+      },
+    });
+
     // Restore prior filter selection from URL query params if the
     // admin is returning from an individual student's report card.
     // Snapshot is fine — we only care about the values present the
@@ -198,28 +237,41 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
       if (!initial) return;
 
       this.selectedAcademicYearId = initial.academicYearId;
-      // Manual cascade — onAcademicYearChange would WIPE the URL picks
-      // before we got to apply them. Inline the bits that load classes
-      // + exams, then replay the rest from the URL.
-      this.api.getClasses(this.selectedAcademicYearId).subscribe((cRes) => {
+      // Classes + exams in PARALLEL via forkJoin, but downstream restore
+      // runs only after BOTH land. The old code fired them as separate
+      // subscribes and the exam-name restore raced the class picker —
+      // when exams returned first the class picker was still empty, so
+      // recomputeExamNames() produced an empty list and the URL-
+      // remembered FA2 silently failed to re-select on back-navigation.
+      forkJoin({
+        classes: this.api.getClasses(this.selectedAcademicYearId),
+        exams: this.api.getExams(),
+      }).subscribe(({ classes: cRes, exams: eRes }) => {
         this.classes = cRes.data || [];
-        if (urlClass && this.classes.find(c => c.classId === urlClass)) {
-          this.selectedClassId = urlClass;
-          const cls = this.classes.find(c => c.classId === urlClass);
-          this.sections = cls?.sections || [];
-          if (urlSection && this.sections.find(s => s.sectionId === urlSection)) {
-            this.selectedSectionId = urlSection;
+        this.allExams = (eRes?.data || []).filter((e: any) => e.academicYearId === this.selectedAcademicYearId);
+
+        // Class → section → students. Prefer the URL (back-nav from a
+        // student report card); otherwise auto-select the FIRST class
+        // and FIRST section so a fresh visit lands with usable
+        // dropdowns and the admin only has to pick the Exam.
+        const fromUrlClass = urlClass && this.classes.find(c => c.classId === urlClass);
+        const chosenClass = fromUrlClass || this.classes[0];
+        if (chosenClass) {
+          this.selectedClassId = chosenClass.classId;
+          this.sections = chosenClass.sections || [];
+
+          const fromUrlSection = urlSection && this.sections.find(s => s.sectionId === urlSection);
+          const chosenSection = fromUrlSection || this.sections[0];
+          if (chosenSection) {
+            this.selectedSectionId = chosenSection.sectionId;
             this.loadStudentsForSection();
           }
         }
-      });
-      this.api.getExams().subscribe((eRes) => {
-        this.allExams = (eRes?.data || []).filter((e: any) => e.academicYearId === this.selectedAcademicYearId);
-        this.recomputeExamTypes();
-        // Once classes + exams + section have settled, replay examType
-        // and load report cards if URL specified it.
-        if (urlExamType && this.examTypes.includes(urlExamType)) {
-          this.selectedExamType = urlExamType;
+
+        // Exam names depend on selectedClassId being set first.
+        this.recomputeExamNames();
+        if (urlExamType && this.examNames.includes(urlExamType)) {
+          this.selectedExamName = urlExamType;
           if (this.selectedClassId) {
             this.loadReportCards();
           }
@@ -232,26 +284,88 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
   }
 
   /**
-   * Re-derive the list of exam types shown in the dropdown. Only exams that exist
-   * for the currently selected class (and section, if chosen) count. If the admin
-   * hasn't picked a class yet, or the scope has no conducted exams, the list is empty.
+   * Strip the subject suffix ("· Kannada", "— Math", "- Physics") from an
+   * exam.name so sibling-subject rows collapse into the same event name
+   * (e.g. "FA1 · Kannada" and "FA1 · Math" both become "FA1"). Mirrors
+   * the backend's examNamePrefix() helper so both ends agree on what
+   * "FA1" means. Falls back to examType for legacy rows without a name.
    */
-  private recomputeExamTypes(): void {
+  private examNamePrefix(e: any): string {
+    const name = (e?.name || '').toString();
+    if (name) {
+      const seps = [' · ', ' — ', ' - '];
+      let bestIdx = -1;
+      for (const sep of seps) {
+        const idx = name.indexOf(sep);
+        if (idx > 0 && (bestIdx < 0 || idx < bestIdx)) bestIdx = idx;
+      }
+      return (bestIdx > 0 ? name.substring(0, bestIdx) : name).trim();
+    }
+    return (e?.examType || '').toString();
+  }
+
+  /**
+   * Re-derive the list of exam NAMES shown in the dropdown. Only exams that
+   * exist for the currently selected class (and section, if chosen) count.
+   * If the admin hasn't picked a class yet, or the scope has no conducted
+   * exams, the list is empty.
+   */
+  /** Exam names in the dropdown whose data is still Draft (no exam under
+   *  that name is published). Rendered with a "Draft" tag so admins see
+   *  the exam exists but needs publishing, instead of it silently
+   *  missing from the list. Only populated when the school opted in to
+   *  the Publish workflow (otherwise every exam is treated as published
+   *  and this set stays empty). */
+  draftOnlyExamNames = new Set<string>();
+  /** True when the school opted in to the Publish gate in Settings →
+   *  Exams. Off by default — the Report Cards page then treats every
+   *  exam as publishable (no Draft tags, no "Not Published" state). */
+  publishWorkflowEnabled = false;
+
+  isExamNameDraftOnly(name: string): boolean {
+    return this.draftOnlyExamNames.has(name);
+  }
+
+  get selectedIsDraftOnly(): boolean {
+    return !!this.selectedExamName && this.draftOnlyExamNames.has(this.selectedExamName);
+  }
+
+  private recomputeExamNames(): void {
     if (!this.selectedClassId) {
-      this.examTypes = [];
+      this.examNames = [];
+      this.draftOnlyExamNames = new Set();
       return;
     }
+    // Match ALL exams in scope (published OR draft) so unpublished names
+    // still appear in the dropdown — hiding them silently confused
+    // admins ("where did my FA2 go?"). Draft ones get a visible tag.
     let scoped = this.allExams.filter((e: any) => e.classId === this.selectedClassId);
     if (this.selectedSectionId) {
       scoped = scoped.filter((e: any) => e.sectionId === this.selectedSectionId);
     }
-    const types = new Set<string>();
-    scoped.forEach((e: any) => { if (e.examType) types.add(e.examType); });
-    this.examTypes = Array.from(types).sort();
+    const publishedNames = new Set<string>();
+    const allNames = new Set<string>();
+    scoped.forEach((e: any) => {
+      const prefix = this.examNamePrefix(e);
+      if (!prefix) return;
+      allNames.add(prefix);
+      if (e.published) publishedNames.add(prefix);
+    });
+    // Only flag Draft-only names when the school opted in to the gate.
+    // If the setting is off, every exam is treated as publishable, so
+    // the Draft tag + Not-Published state would be noise.
+    this.draftOnlyExamNames = this.publishWorkflowEnabled
+      ? new Set(Array.from(allNames).filter(n => !publishedNames.has(n)))
+      : new Set();
+    const names = allNames;
+    // Natural-ish sort so FA1 / FA2 / FA10 land in numeric order rather
+    // than lexicographic (FA1, FA10, FA2 …).
+    this.examNames = Array.from(names).sort((a, b) =>
+      a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
   }
 
   onAcademicYearChange(): void {
-    this.selectedExamType = '';
+    this.selectedExamName = '';
     this.selectedClassId = '';
     this.selectedSectionId = '';
     this.selectedStudentId = '';
@@ -261,37 +375,37 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
     this.reportCards = [];
     this.setFilteredCards([]);
     this.allExams = [];
-    this.examTypes = [];
+    this.examNames = [];
     this.selection.clear();
 
     if (!this.selectedAcademicYearId) {
       return;
     }
 
-    // Load classes and exams scoped to this academic year. Exam types are derived
-    // from the loaded exams once class + section are selected.
+    // Load classes and exams scoped to this academic year. Exam names
+    // are derived from the loaded exams once class + section are selected.
     this.api.getClasses(this.selectedAcademicYearId).subscribe((res) => {
       this.classes = res.data || [];
     });
     this.api.getExams().subscribe((res) => {
       this.allExams = (res?.data || []).filter((e: any) => e.academicYearId === this.selectedAcademicYearId);
-      this.recomputeExamTypes();
+      this.recomputeExamNames();
     });
     this.syncFiltersToUrl();
   }
 
-  onExamTypeChange(): void {
-    // Section is part of the cascade ABOVE exam type now (year → class →
-    // section → exam type), so we must NOT clear it here. The earlier
-    // reset made the section dropdown look empty after picking an exam
-    // type and silently broadened the loaded set to the whole class.
+  onExamNameChange(): void {
+    // Section is part of the cascade ABOVE exam name now (year → class →
+    // section → exam), so we must NOT clear it here. The earlier reset
+    // made the section dropdown look empty after picking an exam and
+    // silently broadened the loaded set to the whole class.
     this.selectedStudentId = '';
     this.reportCards = [];
     this.setFilteredCards([]);
     this.selection.clear();
 
-    // Only load when both class + exam type are set. Exam type is mandatory now.
-    if (this.selectedClassId && this.selectedExamType) {
+    // Only load when both class + exam are set. Exam is mandatory now.
+    if (this.selectedClassId && this.selectedExamName) {
       this.loadReportCards();
     }
     this.syncFiltersToUrl();
@@ -300,7 +414,7 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
   onClassChange(): void {
     this.selectedSectionId = '';
     this.selectedStudentId = '';
-    this.selectedExamType = '';
+    this.selectedExamName = '';
     this.students = [];
     this.reportCards = [];
     this.setFilteredCards([]);
@@ -308,7 +422,7 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
 
     if (!this.selectedClassId) {
       this.sections = [];
-      this.examTypes = [];
+      this.examNames = [];
       return;
     }
 
@@ -318,27 +432,27 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
     // Auto-pick the FIRST section. The "All Sections" option is
     // commented out in the template, so leaving the picker empty would
     // leave a blank dropdown and no data on screen until the admin
-    // opened it manually. The cascade (onSectionChange + recomputeExamTypes)
+    // opened it manually. The cascade (onSectionChange + recomputeExamNames)
     // runs through the same handler the dropdown would have triggered.
     if (this.sections.length > 0) {
       this.selectedSectionId = this.sections[0].sectionId;
       this.onSectionChange();
     } else {
       // Class has no sections configured — nothing to land on, narrow
-      // exam types against the class-only scope.
-      this.recomputeExamTypes();
+      // exam names against the class-only scope.
+      this.recomputeExamNames();
     }
     this.syncFiltersToUrl();
   }
 
   onSectionChange(): void {
     this.selectedStudentId = '';
-    // Re-derive exam types: section scope may have a different set of conducted exams
-    const previousType = this.selectedExamType;
-    this.recomputeExamTypes();
-    // If the previously-picked type is no longer valid for this section, clear it
-    if (previousType && !this.examTypes.includes(previousType)) {
-      this.selectedExamType = '';
+    // Re-derive exam names: section scope may have a different set of conducted exams
+    const previousName = this.selectedExamName;
+    this.recomputeExamNames();
+    // If the previously-picked exam is no longer valid for this section, clear it
+    if (previousName && !this.examNames.includes(previousName)) {
+      this.selectedExamName = '';
       this.reportCards = [];
       this.setFilteredCards([]);
     }
@@ -356,7 +470,7 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
     // response in memory would always return zero when switching A→B
     // because reportCards only ever contains the section we last
     // fetched. Re-fire the request when every required filter is set.
-    if (this.selectedClassId && this.selectedExamType) {
+    if (this.selectedClassId && this.selectedExamName) {
       this.loadReportCards();
     } else {
       this.setFilteredCards([]);
@@ -385,11 +499,25 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
       sectionId: this.selectedSectionId,
     }).subscribe((res) => {
       this.students = res.data?.content || [];
+      // Fresh roster — clear any stale search term so the picker opens
+      // on the full list.
+      this.studentSearch = '';
     });
   }
 
   loadReportCards(): void {
-    if (!this.selectedClassId || !this.selectedAcademicYearId || !this.selectedExamType) return;
+    if (!this.selectedClassId || !this.selectedAcademicYearId || !this.selectedExamName) return;
+    // Skip the backend call entirely for Draft-only exams — the bulk
+    // endpoint would still return a row per student (with empty subject
+    // data because the exam is unpublished), and the table would read
+    // as "every student scored 0 / —". Clearing the list here lets the
+    // "Not Published" empty state render in place of a confusing table.
+    if (this.selectedIsDraftOnly) {
+      this.reportCards = [];
+      this.setFilteredCards([]);
+      this.isLoading = false;
+      return;
+    }
     this.isLoading = true;
     this.selection.clear();
 
@@ -409,7 +537,7 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
       sectionId: this.selectedSectionId || undefined,
       academicYearId: this.selectedAcademicYearId,
       studentIds: [],
-      examType: this.selectedExamType,
+      examType: this.selectedExamName,
     }).subscribe({
       next: (res) => {
         this.reportCards = res.data || [];
@@ -471,7 +599,7 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
   viewReportCard(rc: any): void {
     this.router.navigate(['/report-cards', rc.studentId], {
       queryParams: {
-        examType: this.selectedExamType,
+        examType: this.selectedExamName,
         academicYearId: this.selectedAcademicYearId,
       },
     });
@@ -479,7 +607,7 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
 
   downloadPdf(rc: ReportCard): void {
     const tenantId = this.authService.currentSchoolInfo?.tenantId || '';
-    this.api.downloadReportCardPdf(rc.studentId, this.selectedAcademicYearId, tenantId, this.selectedExamType).subscribe({
+    this.api.downloadReportCardPdf(rc.studentId, this.selectedAcademicYearId, tenantId, this.selectedExamName).subscribe({
       next: (blob) => {
         // Capacitor-safe: anchor-click silently no-ops in the Android
         // WebView; the helper routes via base64 + window.open in that
@@ -513,7 +641,7 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
         return;
       }
       const rc = cards[index];
-      this.api.downloadReportCardPdf(rc.studentId, this.selectedAcademicYearId, tenantId, this.selectedExamType).subscribe({
+      this.api.downloadReportCardPdf(rc.studentId, this.selectedAcademicYearId, tenantId, this.selectedExamName).subscribe({
         next: (blob) => {
           downloadOrOpenBlob(blob, `report-card-${rc.studentName || rc.studentId}.pdf`);
           completed++;

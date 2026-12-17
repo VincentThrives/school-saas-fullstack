@@ -61,6 +61,10 @@ export class ExamsListComponent implements OnInit {
   classFilter = '';
   sectionFilter = '';
   subjectFilter = '';
+  /** "FA1", "SA2", "Mid Term" — the name prefix stripped off exam.name
+   *  (everything before " · " or " — "). Independent of the other filters,
+   *  so admin can scope to "every FA1 across all classes" quickly. */
+  examNameFilter = '';
   sections: { sectionId: string; name: string }[] = [];
   subjectsList: { subjectId: string; name: string }[] = [];
 
@@ -72,10 +76,20 @@ export class ExamsListComponent implements OnInit {
   deleteDialogOpen = false;
   selectedExam: any = null;
 
+  /** Catalog name/key (lowercased) → short key to render on the Exam Type chip.
+   *  Lets each row read "FA" instead of the stored "Formative" (or whatever
+   *  free-text label a legacy rollout stamped onto `exam.examType`). */
+  private examTypeKeyMap: Record<string, string> = {};
+
   // Teacher-mode scoping: when a teacher is logged in, only exams that match
   // one of their (classId, sectionId, subjectId) assignment tuples are shown.
   // If no precise tuples are available, fall back to a subjectId-only match.
   isTeacherMode = false;
+  /** True when the school opted in to the Publish workflow in Settings
+   *  → Exams. Hides Publish/Draft chips and the Publish/Unpublish menu
+   *  items when off so schools that don't want the gate see the lean
+   *  pre-publish UI. */
+  publishWorkflowEnabled = false;
   private teacherTuples = new Set<string>();
   private teacherSubjectIds = new Set<string>();
   private teacherProfileLoaded = false;
@@ -110,6 +124,7 @@ export class ExamsListComponent implements OnInit {
         classId: this.classFilter || null,
         sectionId: this.sectionFilter || null,
         subjectId: this.subjectFilter || null,
+        examName: this.examNameFilter || null,
       },
       queryParamsHandling: 'merge',
       replaceUrl: true,
@@ -118,6 +133,14 @@ export class ExamsListComponent implements OnInit {
 
   ngOnInit(): void {
     this.isTeacherMode = this.auth.currentRole === UserRole.TEACHER;
+
+    // One-shot read of the school's Exam settings so Publish/Draft UI
+    // and the Publish menu item only appear for schools that opted in.
+    this.api.getSettings().subscribe({
+      next: (res) => {
+        this.publishWorkflowEnabled = !!(res?.data as any)?.examPublishWorkflowEnabled;
+      },
+    });
 
     // Restore prior filter selection from URL query params if the
     // admin is returning from Enter Marks / Results. Snapshot is fine
@@ -128,6 +151,7 @@ export class ExamsListComponent implements OnInit {
     const urlClass = qp.get('classId') || '';
     const urlSection = qp.get('sectionId') || '';
     const urlSubject = qp.get('subjectId') || '';
+    this.examNameFilter = qp.get('examName') || '';
 
     this.api.getAcademicYears().subscribe({
       next: (res) => {
@@ -187,7 +211,36 @@ export class ExamsListComponent implements OnInit {
       });
     }
 
+    this.loadExamTypeCatalog();
     this.loadExams();
+  }
+
+  /** Pulls the ExamType catalog once so the Exam Type chip on each row can
+   *  show the short `key` ("FA") in place of the free-text name baked onto
+   *  `exam.examType` at rollout. Nothing matched → fall back to the raw. */
+  private loadExamTypeCatalog(): void {
+    this.api.getExamTypes(true).subscribe({
+      next: (res: any) => {
+        const rows = (res?.data || []) as any[];
+        const map: Record<string, string> = {};
+        for (const r of rows) {
+          const key = (r.key || '').trim();
+          const name = (r.name || '').trim();
+          const display = key || name;
+          if (!display) continue;
+          if (name) map[name.toLowerCase()] = display;
+          if (key) map[key.toLowerCase()] = display;
+        }
+        this.examTypeKeyMap = map;
+      },
+    });
+  }
+
+  /** Chip label for the Exam Type column — catalog key when known, raw otherwise. */
+  typeKeyFor(stored: string | null | undefined): string {
+    const s = (stored || '').trim();
+    if (!s) return '-';
+    return this.examTypeKeyMap[s.toLowerCase()] || s;
   }
 
   onAcademicYearFilterChange(): void {
@@ -234,6 +287,45 @@ export class ExamsListComponent implements OnInit {
   onSubjectFilterChange(): void {
     this.resetPagination();
     this.syncFiltersToUrl();
+  }
+
+  onExamNameFilterChange(): void {
+    this.resetPagination();
+    this.syncFiltersToUrl();
+  }
+
+  /** Distinct exam name prefixes across the loaded exams. Used by the Exam
+   *  Name filter dropdown so admins see every FA1/FA2/SA1/etc. that exists
+   *  in the current year scope. Sorted alphabetically. */
+  get examNameOptions(): string[] {
+    const seen = new Set<string>();
+    for (const e of this.exams || []) {
+      const name = (e?.name || '').trim();
+      if (!name) continue;
+      let prefix = name;
+      for (const sep of [' · ', ' — ', ' - ']) {
+        const idx = name.indexOf(sep);
+        if (idx > 0 && (prefix === name || idx < prefix.length)) {
+          prefix = name.substring(0, idx);
+        }
+      }
+      seen.add(prefix.trim());
+    }
+    return Array.from(seen).sort((a, b) =>
+      a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+  }
+
+  /** Returns the exam-name prefix for filter matching (same split rule as
+   *  the backend's examNamePrefix). */
+  private examNamePrefixOf(exam: any): string {
+    const name = (exam?.name || '').trim();
+    if (!name) return '';
+    let best = -1;
+    for (const sep of [' · ', ' — ', ' - ']) {
+      const idx = name.indexOf(sep);
+      if (idx > 0 && (best < 0 || idx < best)) best = idx;
+    }
+    return (best > 0 ? name.substring(0, best) : name).trim();
   }
 
   /**
@@ -372,6 +464,9 @@ export class ExamsListComponent implements OnInit {
     if (this.subjectFilter) {
       result = result.filter(e => e.subjectId === this.subjectFilter);
     }
+    if (this.examNameFilter) {
+      result = result.filter(e => this.examNamePrefixOf(e) === this.examNameFilter);
+    }
     return result;
   }
 
@@ -451,6 +546,76 @@ export class ExamsListComponent implements OnInit {
       },
       error: () => {
         this.snackBar.open('Failed to unlock marks', 'Close', { duration: 3000 });
+      },
+    });
+  }
+
+  // ── Publish dialog state ───────────────────────────────────────
+  // The exam-row Publish action fetches roster coverage first and shows
+  // a dialog with the numbers. If every enrolled student has an entry
+  // (marks OR Absent), the Publish button goes live. Otherwise it's
+  // disabled and the dialog lists up to 10 missing names so the admin
+  // knows where to go back to Enter Marks.
+  publishDialogOpen = false;
+  publishDialogLoading = false;
+  publishDialogExam: any = null;
+  publishDialogCheck: any = null;
+
+  openPublishDialog(exam: any): void {
+    const examId = exam.examId || exam.id;
+    this.publishDialogExam = exam;
+    this.publishDialogCheck = null;
+    this.publishDialogLoading = true;
+    this.publishDialogOpen = true;
+    this.api.publishCheck(examId).subscribe({
+      next: (res) => {
+        this.publishDialogCheck = res.data;
+        this.publishDialogLoading = false;
+      },
+      error: (err) => {
+        this.publishDialogLoading = false;
+        this.publishDialogOpen = false;
+        this.snackBar.open(err?.error?.message || 'Failed to check roster coverage', 'Close', { duration: 3000 });
+      },
+    });
+  }
+
+  closePublishDialog(): void {
+    this.publishDialogOpen = false;
+    this.publishDialogExam = null;
+    this.publishDialogCheck = null;
+  }
+
+  confirmPublish(): void {
+    if (!this.publishDialogExam || !this.publishDialogCheck?.canPublish) return;
+    const examId = this.publishDialogExam.examId || this.publishDialogExam.id;
+    this.publishDialogLoading = true;
+    this.api.publishExam(examId).subscribe({
+      next: () => {
+        this.publishDialogLoading = false;
+        this.closePublishDialog();
+        this.snackBar.open('Exam published — now visible on Report Cards + Class Rankings', 'Close', { duration: 4000 });
+        this.loadExams();
+      },
+      error: (err) => {
+        this.publishDialogLoading = false;
+        this.snackBar.open(err?.error?.message || 'Failed to publish exam', 'Close', { duration: 4000 });
+      },
+    });
+  }
+
+  unpublishExam(exam: any): void {
+    const examId = exam.examId || exam.id;
+    if (!confirm('Unpublish this exam?\n\nResults will disappear from Report Cards and Class Rankings until you publish again.')) {
+      return;
+    }
+    this.api.unpublishExam(examId).subscribe({
+      next: () => {
+        this.snackBar.open('Exam unpublished — hidden from reports', 'Close', { duration: 3000 });
+        this.loadExams();
+      },
+      error: (err) => {
+        this.snackBar.open(err?.error?.message || 'Failed to unpublish', 'Close', { duration: 3000 });
       },
     });
   }

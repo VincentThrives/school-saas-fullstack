@@ -5,6 +5,12 @@ import java.util.List;
 public interface ExamRepository extends MongoRepository<Exam, String> {
     List<Exam> findByClassIdAndAcademicYearId(String classId, String academicYearId);
     List<Exam> findBySubjectIdAndAcademicYearId(String subjectId, String academicYearId);
+    /** Report card / per-student fetch: scope exams to the student's own
+     *  (class, section, year). Without the section filter a 10-B student
+     *  used to also see 10-A and 10-C's exams, which bled sibling-section
+     *  rows into their report card. */
+    List<Exam> findByClassIdAndSectionIdAndAcademicYearId(
+            String classId, String sectionId, String academicYearId);
     List<Exam> findByAcademicYearIdAndStatus(String academicYearId, Exam.ExamStatus status);
     List<Exam> findByClassId(String classId);
     long countByExamType(String examType);
@@ -25,4 +31,10 @@ public interface ExamRepository extends MongoRepository<Exam, String> {
      * docs. Used by the Configs list, edit, and delete endpoints.
      */
     List<Exam> findByAcademicYearIdAndExamType(String academicYearId, String examType);
+
+    // ── Scheme rollout (Phase 2) ─────────────────────────────────────
+    // Used by ExamTypeService.rolloutSlot to count what's already there and
+    // skip duplicates when the admin re-clicks "Create exams" for a slot.
+    List<Exam> findByExamTypeSchemeIdAndSlotKey(String examTypeSchemeId, String slotKey);
+    List<Exam> findByExamTypeSchemeId(String examTypeSchemeId);
 }

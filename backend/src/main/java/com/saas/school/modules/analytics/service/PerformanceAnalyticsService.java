@@ -41,6 +41,9 @@ public class PerformanceAnalyticsService {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private com.saas.school.modules.reportcard.service.ReportCardService reportCardService;
+
     public List<PerformanceTrendDto> getStudentTrend(String studentId) {
         logger.info("Fetching performance trend for student {}", studentId);
 
@@ -149,6 +152,14 @@ public class PerformanceAnalyticsService {
                     dto.setPercentage(Math.round(pct * 100.0) / 100.0);
                     rankings.add(dto);
                 }
+            }
+
+            // Pull-forward: if this exam's slot pulls from earlier slots
+            // (SSLC SA1 = own paper + scaled share of FA1+FA2), fold the
+            // per-student pulled amount into each ranking row so the
+            // Class Rankings page agrees with the per-exam Report Card.
+            if (exam != null && !rankings.isEmpty()) {
+                reportCardService.applyPullForwardToRankings(exam, rankings);
             }
 
             // Fallback to legacy ExamMark if no batch marks found
@@ -328,6 +339,13 @@ public class PerformanceAnalyticsService {
         }
 
         return comparison;
+    }
+
+    /** Thin pass-through to the ReportCardService — keeps the admin's
+     *  Class Rankings endpoint shape consistent while the actual scheme
+     *  weighting lives in one place. */
+    public List<ClassRankingDto> getFinalRankings(String classId, String sectionId, String academicYearId) {
+        return reportCardService.getFinalRankings(classId, sectionId, academicYearId);
     }
 
     public List<ClassRankingDto> getTopPerformers(String classId, int count) {
