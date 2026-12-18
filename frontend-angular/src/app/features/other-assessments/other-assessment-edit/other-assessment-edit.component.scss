@@ -1,5 +1,5 @@
-$gold: #d4a843;
-$gold-dark: #b8860b;
+$gold: var(--brand);
+$gold-dark: var(--brand-dark);
 
 .oa-edit {
   padding: 24px;
@@ -78,8 +78,8 @@ $gold-dark: #b8860b;
   gap: 10px;
   margin-bottom: 12px;
   padding: 10px 14px;
-  background: rgba($gold, 0.05);
-  border: 1px dashed rgba($gold, 0.35);
+  background: rgba(var(--brand-rgb), 0.05);
+  border: 1px dashed rgba(var(--brand-rgb), 0.35);
   border-radius: 10px;
 
   .oa-bulk-field {
@@ -113,8 +113,8 @@ $gold-dark: #b8860b;
   align-items: center;
   margin-bottom: 8px;
   padding: 8px 14px;
-  background: rgba($gold, 0.06);
-  border: 1px solid rgba($gold, 0.18);
+  background: rgba(var(--brand-rgb), 0.06);
+  border: 1px solid rgba(var(--brand-rgb), 0.18);
   border-radius: 10px;
 
   // Rows for subjects that already have marks entered — soft grey

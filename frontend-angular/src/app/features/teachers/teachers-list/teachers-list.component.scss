@@ -1,6 +1,6 @@
-$gold: #D4A843;
-$gold-light: rgba(212, 168, 67, 0.1);
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-light: rgba(var(--brand-rgb), 0.1);
+$gold-dark: var(--brand-dark);
 
 .teachers-list-container {
   /* Match other list pages — breadcrumb hugs the page edge. */
@@ -82,7 +82,7 @@ $gold-dark: #B8860B;
   font-weight: 500;
   background: $gold-light;
   color: $gold-dark;
-  border: 1px solid rgba(212, 168, 67, 0.2);
+  border: 1px solid rgba(var(--brand-rgb), 0.2);
 
   &.more {
     background: rgba(158, 158, 158, 0.1);

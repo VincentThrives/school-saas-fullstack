@@ -1,5 +1,5 @@
-$gold:      #D4A843;
-$gold-dark: #B8860B;
+$gold:      var(--brand);
+$gold-dark: var(--brand-dark);
 $ink:       #1a1a1a;
 $muted:     #64748b;
 
@@ -23,7 +23,7 @@ $muted:     #64748b;
   padding: 0 7px;
   margin-left: 8px;
   border-radius: 11px;
-  background: linear-gradient(135deg, $gold 0%, $gold-dark 100%);
+  background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%);
   color: #ffffff;
   font-size: 11px;
   font-weight: 700;
@@ -78,8 +78,8 @@ $muted:     #64748b;
 .req-card {
   padding: 18px 20px !important;
   border-radius: 14px !important;
-  border: 1px solid rgba(212, 168, 67, 0.20) !important;
-  background: #fbfaf5 !important;
+  border: 1px solid rgba(var(--brand-rgb), 0.20) !important;
+  background: var(--brand-paper) !important;
 
   &--history { background: #ffffff !important; border-color: rgba(148, 163, 184, 0.18) !important; }
 }
@@ -153,8 +153,8 @@ $muted:     #64748b;
   gap: 2px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: rgba(212, 168, 67, 0.08);
-  border: 1px solid rgba(212, 168, 67, 0.20);
+  background: rgba(var(--brand-rgb), 0.08);
+  border: 1px solid rgba(var(--brand-rgb), 0.20);
 
   .req-time-label {
     font-size: 10.5px;
@@ -252,12 +252,12 @@ $muted:     #64748b;
 // ── Dark theme ──────────────────────────────────
 :host-context(body.dark-theme) {
   .req-card {
-    background: #22201a !important;
-    border-color: rgba(212, 168, 67, 0.30) !important;
+    background: var(--brand-night-2) !important;
+    border-color: rgba(var(--brand-rgb), 0.30) !important;
     .req-name { color: #f5f5f5; }
   }
   .req-card--history {
-    background: #1c1a15 !important;
+    background: var(--brand-night-1) !important;
   }
   .empty-state {
     background: rgba(148, 163, 184, 0.06);
@@ -266,9 +266,9 @@ $muted:     #64748b;
     p { color: #94a3b8; }
   }
   .req-time-block {
-    background: rgba(212, 168, 67, 0.14);
-    border-color: rgba(212, 168, 67, 0.30);
-    .req-time-val { color: #F0C96A; }
+    background: rgba(var(--brand-rgb), 0.14);
+    border-color: rgba(var(--brand-rgb), 0.30);
+    .req-time-val { color: var(--brand-bright); }
   }
   .req-reason {
     background: rgba(148, 163, 184, 0.10);

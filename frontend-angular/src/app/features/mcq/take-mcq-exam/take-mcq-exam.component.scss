@@ -1,5 +1,5 @@
-$gold: #D4A843;
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-dark: var(--brand-dark);
 
 .exam-wrapper {
   max-width: 900px;
@@ -59,7 +59,7 @@ $gold-dark: #B8860B;
 }
 
 .start-btn {
-  background: linear-gradient(135deg, $gold 0%, $gold-dark 100%) !important;
+  background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%) !important;
   color: #fff !important;
   border-radius: 10px !important;
   font-weight: 600;
@@ -311,7 +311,7 @@ $gold-dark: #B8860B;
 }
 
 .back-btn {
-  background: linear-gradient(135deg, $gold 0%, $gold-dark 100%) !important;
+  background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%) !important;
   color: #fff !important;
   border-radius: 10px !important;
   font-weight: 600;

@@ -21,6 +21,8 @@
       <mat-icon>{{ isDarkMode ? 'light_mode' : 'dark_mode' }}</mat-icon>
     </button>
 
+    <app-theme-picker></app-theme-picker>
+
     <!-- Role switcher chip — only renders when the user was granted
          more than one role (e.g. Principal + HR). Shows the currently-
          active role and opens a dropdown with the other roles they can
@@ -32,6 +34,7 @@
       class="role-switcher-chip"
       [matMenuTriggerFor]="roleMenu"
       [disabled]="isSwitchingRole"
+      [attr.aria-label]="'Working as ' + activeRoleLabel + '. Switch role'"
       matTooltip="Switch which role you're working as">
       <mat-icon class="role-switcher-icon">badge</mat-icon>
       <span class="role-switcher-label">{{ activeRoleLabel }}</span>

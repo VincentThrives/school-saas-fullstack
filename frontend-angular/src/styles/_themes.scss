@@ -1,0 +1,225 @@
+// ── Colour themes ───────────────────────────────────────────────────────
+// Every brand colour in the app comes from the `--brand-*` variables here, so a
+// page never types its own gold. `ThemeService` puts `data-theme` on <html>.
+//
+// Colours that carry a meaning stay the same in every theme: paid, partly paid,
+// late, pending, holiday, medals. So do printed documents and the login pages.
+//
+// To add a theme: add it to `$themes` below and to THEMES in theme.service.ts.
+
+@use 'sass:color';
+@use 'sass:map';
+@use '@angular/material' as mat;
+
+// main    icons, borders and highlights; also text on the sidebar
+// strong  buttons and text on white, so it needs 4.5:1 against white
+// light   hover, and text on dark surfaces
+// ink     text on a tint of the theme colour
+// night   the sidebar
+// page    the page background
+// dark    main, strong and light again, brighter, for dark mode
+// charts  chart colours that would otherwise sit too close to `strong`
+$themes: (
+  'blue': (
+    main: #5B8DEF, strong: #2563EB, light: #A3C0FF, ink: #1E3A8A, night: #0B1736, page: #F6F8FD,
+    dark: (main: #7DA6FF, strong: #4F86F0, light: #B5CCFF),
+    charts: (4: #C08A10), dark-charts: (4: #B8860B),
+    material: mat.$azure-palette,
+  ),
+  'violet': (
+    main: #9B72F2, strong: #7C3AED, light: #C9B5FF, ink: #4C1D95, night: #1A1033, page: #F9F7FE,
+    dark: (main: #B094FF, strong: #A073F4, light: #D3C4FF),
+    charts: (5: #B8860B, 6: #4F7F2E, 8: #77A246), dark-charts: (5: #B8860B, 6: #4F7F2E, 8: #77A246),
+    material: mat.$violet-palette,
+  ),
+  'teal': (
+    main: #2E9FC2, strong: #0472A0, light: #86D6EE, ink: #0B4A5E, night: #06232C, page: #F4FAFC,
+    dark: (main: #4DB8DA, strong: #2A9FC4, light: #9FE0F3),
+    charts: (2: #B8860B), dark-charts: (2: #B8860B),
+    material: mat.$cyan-palette,
+  ),
+  'plum': (
+    main: #C558D1, strong: #A21CAF, light: #EFACF5, ink: #701A75, night: #260A2B, page: #FDF7FD,
+    dark: (main: #DB82E5, strong: #CB64D6, light: #F3BDF8),
+    charts: (5: #B8860B, 6: #4F7F2E), dark-charts: (5: #B8860B, 6: #4F7F2E),
+    material: mat.$magenta-palette,
+  ),
+);
+
+// Black and gold, the default. `-rgb` versions are for rgba().
+:root,
+[data-theme='gold'] {
+  --brand: #D4A843;
+  --brand-rgb: 212, 168, 67;
+  --brand-dark: #B8860B;
+  --brand-dark-rgb: 184, 134, 11;
+  --brand-light: #E8C97A;
+  --brand-light-rgb: 232, 201, 122;
+  --brand-mid: #C7962F;
+  --brand-mid-rgb: 199, 150, 47;
+  --brand-strong: #9A700A;
+
+  // Buttons and other fills with white text: the start (or the whole fill), the end,
+  // and the start on hover.
+  --brand-fill: #D4A843;
+  --brand-fill-end: #B8860B;
+  --brand-fill-hover: #E8C97A;
+
+  // Text on a tint, darkest last, and text on a dark surface.
+  --brand-ink-3: #8B6508;
+  --brand-ink-2: #8D6516;
+  --brand-ink-2-rgb: 141, 101, 22;
+  --brand-ink: #7A5A14;
+  --brand-ink-deep: #4A3A10;
+  --brand-bright: #F0C96A;
+  --brand-bright-rgb: 240, 201, 106;
+
+  // Fills, palest first.
+  --brand-paper: #FBFAF5;
+  --brand-surface: #FAF6EE;
+  --brand-tint: #FFF7E6;
+  --brand-soft: #FAF1DC;
+  --brand-wash: #F5ECD7;
+  --brand-warm: #F5F0E8;
+  --brand-tint-strong: #FDE68A;
+
+  // Lines.
+  --brand-grid: #F0EADF;
+  --brand-hairline: #EEE6D5;
+  --brand-line: #F1ECD9;
+  --brand-line-strong: #F0D9A6;
+  --brand-field-line: #DCCFB4;
+
+  // Dark surfaces: the sidebar, black discs, and tinted cards in dark mode.
+  --sidebar-bg: #0D0D0D;
+  --brand-night: #1A1A1A;
+  --brand-night-1: #1C1A15;
+  --brand-night-1-rgb: 28, 26, 21;
+  --brand-night-2: #22201A;
+  --brand-night-3: #302C22;
+
+  // Page backgrounds. Dark mode replaces these in styles.scss.
+  --content-bg: #FAF8F5;
+  --off-white: #FAF8F5;
+  --warm-gray: #F5F0E8;
+
+  // Slices of the grade chart, in order.
+  --brand-shades: #D4A843, #B8860B, #FFD700, #DAA520, #F0E68C, #BDB76B, #808000, #6B8E23;
+}
+
+@function -rgb($c) {
+  @return '#{color.red($c)}, #{color.green($c)}, #{color.blue($c)}';
+}
+
+@function -tint($c, $white) {
+  @return color.mix(#FFFFFF, $c, $white);
+}
+
+@mixin -accents($main, $strong, $light) {
+  $mid: color.mix($main, $strong, 40%);
+  --brand: #{$main};
+  --brand-rgb: #{-rgb($main)};
+  --brand-dark: #{$strong};
+  --brand-dark-rgb: #{-rgb($strong)};
+  --brand-light: #{$light};
+  --brand-light-rgb: #{-rgb($light)};
+  --brand-mid: #{$mid};
+  --brand-mid-rgb: #{-rgb($mid)};
+  --brand-bright: #{$light};
+  --brand-bright-rgb: #{-rgb($light)};
+}
+
+@mixin -chart-colours($slots) {
+  @each $slot, $colour in $slots {
+    --nv-chart-#{$slot}: #{$colour};
+  }
+}
+
+@each $name, $theme in $themes {
+  $main: map.get($theme, main);
+  $strong: map.get($theme, strong);
+  $ink: map.get($theme, ink);
+  $night: map.get($theme, night);
+  $page: map.get($theme, page);
+  $ink-2: color.mix($ink, $strong, 60%);
+  $night-1: color.mix($night, #1C1C1C, 35%);
+
+  // Not tied to <html>, so the theme picker can show each theme's own colours.
+  [data-theme='#{$name}'] {
+    @include -accents($main, $strong, map.get($theme, light));
+    --brand-strong: #{color.mix(#000000, $strong, 16%)};
+
+    // The same in dark mode, so white text stays readable.
+    --brand-fill: #{color.mix($main, $strong, 15%)};
+    --brand-fill-end: #{color.mix($night, $strong, 18%)};
+    --brand-fill-hover: #{color.mix($main, $strong, 40%)};
+
+    --brand-ink-3: #{color.mix(#000000, $strong, 22%)};
+    --brand-ink-2: #{$ink-2};
+    --brand-ink-2-rgb: #{-rgb($ink-2)};
+    --brand-ink: #{$ink};
+    --brand-ink-deep: #{color.mix(#000000, $ink, 35%)};
+
+    --brand-paper: #{-tint($strong, 97%)};
+    --brand-surface: #{-tint($strong, 96%)};
+    --brand-tint: #{-tint($strong, 93%)};
+    --brand-soft: #{-tint($strong, 90%)};
+    --brand-wash: #{-tint($strong, 88%)};
+    --brand-warm: #{-tint($strong, 93%)};
+    --brand-tint-strong: #{-tint($main, 62%)};
+
+    --brand-grid: #{-tint($night, 91%)};
+    --brand-hairline: #{-tint($ink, 88%)};
+    --brand-line: #{-tint($ink, 89%)};
+    --brand-line-strong: #{-tint($main, 55%)};
+    --brand-field-line: #{-tint($ink, 74%)};
+
+    --sidebar-bg: #{$night};
+    --brand-night: #{$night};
+    --brand-night-1: #{$night-1};
+    --brand-night-1-rgb: #{-rgb($night-1)};
+    --brand-night-2: #{color.mix($night, #232323, 35%)};
+    --brand-night-3: #{color.mix($night, #333333, 35%)};
+
+    --content-bg: #{$page};
+    --off-white: #{$page};
+    --warm-gray: #{-tint($night, 94%)};
+
+    --brand-shades: var(--nv-chart-1), var(--nv-chart-2), var(--nv-chart-3), var(--nv-chart-4),
+      var(--nv-chart-5), var(--nv-chart-6), var(--nv-chart-7), var(--nv-chart-8);
+  }
+
+  :root[data-theme='#{$name}'] {
+    @include -chart-colours(map.get($theme, charts));
+    @include mat.system-level-colors(
+      mat.define-theme((color: (primary: map.get($theme, material)))),
+      (
+        primary: $strong,
+        primary-container: -tint($strong, 88%),
+        on-primary-container: $ink,
+        secondary-container: -tint($strong, 88%),
+        on-secondary-container: $ink,
+        // Cards, menus and dialogs: white on the tinted page.
+        surface: #FFFFFF,
+        surface-container-low: #FFFFFF,
+        surface-container: #FFFFFF,
+        surface-container-high: #FFFFFF,
+        surface-container-highest: -tint($strong, 90%),
+      )
+    );
+  }
+
+  $dark-main: map.get($theme, dark, main);
+  $dark-strong: map.get($theme, dark, strong);
+  $dark-light: map.get($theme, dark, light);
+
+  [data-theme='#{$name}'] body.dark-theme {
+    @include -accents($dark-main, $dark-strong, $dark-light);
+    @include -chart-colours(map.get($theme, dark-charts));
+  }
+
+  // The sidebar is dark in both modes. Its text sits on a tint of itself, so it goes brighter still.
+  [data-theme='#{$name}'] app-sidebar {
+    @include -accents(color.mix($dark-main, $dark-light, 40%), $dark-strong, $dark-light);
+  }
+}

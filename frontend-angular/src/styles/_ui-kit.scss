@@ -1,24 +1,23 @@
 // ── NV UI kit ───────────────────────────────────────────────────────────
 // Shared look for redesigned pages. Wrap a page in `.nv-page` and build it
-// from the classes below. Everything is prefixed `nv-`. The colours follow
-// the app's black and gold, and read the app's own variables where it has
-// them, so a later app-wide theme carries through.
+// from the classes below. Everything is prefixed `nv-`. The brand colours come
+// from styles/_themes.scss, so these pages follow the theme the user picked.
 
 :root {
-  // Gold. `--nv-primary` is for icons, borders and fills; small text on a
+  // Brand colour. `--nv-primary` is for icons, borders and fills; small text on a
   // light surface uses the darker `--nv-primary-ink` so it stays readable.
-  --nv-primary: var(--gold-dark, #B8860B);
-  --nv-primary-strong: #9A700A;
-  --nv-primary-ink: #8B6508;
-  --nv-primary-soft: #FAF1DC;
-  --nv-primary-fill: linear-gradient(135deg, var(--gold, #D4A843) 0%, var(--gold-dark, #B8860B) 100%);
-  --nv-primary-fill-hover: linear-gradient(135deg, var(--gold-light, #E8C97A) 0%, var(--gold, #D4A843) 100%);
-  --nv-primary-glow: 0 2px 8px rgba(212, 168, 67, 0.3);
+  --nv-primary: var(--brand-dark);
+  --nv-primary-strong: var(--brand-strong);
+  --nv-primary-ink: var(--brand-ink-3);
+  --nv-primary-soft: var(--brand-soft);
+  --nv-primary-fill: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%);
+  --nv-primary-fill-hover: linear-gradient(135deg, var(--brand-fill-hover) 0%, var(--brand-fill) 100%);
+  --nv-primary-glow: 0 2px 8px rgba(var(--brand-rgb), 0.3);
   --nv-on-primary: #FFFFFF;
 
-  // Black, for the second accent (icons and pills that sit beside gold).
-  --nv-dark: var(--black, #1A1A1A);
-  --nv-dark-ink: var(--gold, #D4A843);
+  // The sidebar's dark colour, for the second accent (icons and pills beside the first).
+  --nv-dark: var(--brand-night);
+  --nv-dark-ink: var(--brand);
 
   // Status: paid, pending, overdue.
   --nv-green: var(--success, #2E7D32);
@@ -37,17 +36,17 @@
   --nv-ink: var(--text-primary, #1A1A1A);
   --nv-ink-2: #5E5A55;
   --nv-ink-3: #7A746C;
-  --nv-line: #EEE6D5;
-  --nv-field-line: #DCCFB4;
+  --nv-line: var(--brand-hairline);
+  --nv-field-line: var(--brand-field-line);
   --nv-surface: #FFFFFF;
-  --nv-surface-2: #FAF6EE;
-  --nv-page: var(--content-bg, #FAF8F5);
-  --nv-shadow: 0 1px 2px rgba(26, 26, 26, 0.04), 0 8px 24px rgba(184, 134, 11, 0.07);
+  --nv-surface-2: var(--brand-surface);
+  --nv-page: var(--content-bg);
+  --nv-shadow: 0 1px 2px rgba(26, 26, 26, 0.04), 0 8px 24px rgba(var(--brand-dark-rgb), 0.07);
   --nv-shadow-lg: 0 24px 60px rgba(13, 13, 13, 0.22);
 
-  // Chart series, in fixed order, gold first (checked for colour-blind
-  // separation in light and dark).
-  --nv-chart-1: #B8860B;
+  // Chart series, in fixed order, brand colour first (checked for colour-blind
+  // separation in light and dark). A theme replaces any it would clash with.
+  --nv-chart-1: var(--brand-dark);
   --nv-chart-2: #35B4A7;
   --nv-chart-3: #8A3D2B;
   --nv-chart-4: #5096DF;
@@ -56,17 +55,17 @@
   --nv-chart-7: #BD687B;
   --nv-chart-8: #9991EB;
   --nv-chart-rest: #A8A29A;
-  // A neutral partner for gold when a chart shows only two things.
+  // A neutral partner for the brand colour when a chart shows only two things.
   --nv-chart-muted: #4A4540;
-  --nv-chart-grid: #F0EADF;
+  --nv-chart-grid: var(--brand-grid);
 }
 
 body.dark-theme {
-  --nv-primary: var(--gold, #D4A843);
-  --nv-primary-strong: var(--gold-light, #E8C97A);
-  --nv-primary-ink: var(--gold, #D4A843);
-  --nv-primary-soft: rgba(212, 168, 67, 0.14);
-  --nv-primary-glow: 0 2px 8px rgba(212, 168, 67, 0.2);
+  --nv-primary: var(--brand);
+  --nv-primary-strong: var(--brand-light);
+  --nv-primary-ink: var(--brand);
+  --nv-primary-soft: rgba(var(--brand-rgb), 0.14);
+  --nv-primary-glow: 0 2px 8px rgba(var(--brand-rgb), 0.2);
 
   --nv-dark: #0D0D0D;
 
@@ -93,7 +92,7 @@ body.dark-theme {
   --nv-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   --nv-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.6);
 
-  --nv-chart-1: #B8860B;
+  --nv-chart-1: var(--brand-dark);
   --nv-chart-2: #35B4A7;
   --nv-chart-3: #98452A;
   --nv-chart-4: #5096DF;
@@ -142,7 +141,7 @@ body.dark-theme {
   border-radius: 12px;
   color: var(--nv-on-primary);
   background: var(--nv-primary-fill);
-  box-shadow: 0 8px 18px rgba(184, 134, 11, 0.28);
+  box-shadow: 0 8px 18px rgba(var(--brand-dark-rgb), 0.28);
 }
 
 .nv-head__text {

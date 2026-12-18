@@ -1,7 +1,7 @@
-$gold: #D4A843;
-$gold-dark: #B8860B;
-$gold-accent: #c19c2c;
-$expanded-bg: #FAF8F5;
+$gold: var(--brand);
+$gold-dark: var(--brand-dark);
+$gold-accent: var(--brand-mid);
+$expanded-bg: var(--brand-paper);
 
 .sms-control {
   display: flex;
@@ -107,7 +107,7 @@ $expanded-bg: #FAF8F5;
   }
   code {
     font-family: 'JetBrains Mono', monospace;
-    background: rgba(212, 168, 67, 0.1);
+    background: rgba(var(--brand-rgb), 0.1);
     color: $gold-dark;
     padding: 2px 8px;
     border-radius: 4px;
@@ -166,7 +166,7 @@ $expanded-bg: #FAF8F5;
   &:focus {
     outline: none;
     border-color: $gold;
-    box-shadow: 0 0 0 3px rgba(212, 168, 67, 0.2);
+    box-shadow: 0 0 0 3px rgba(var(--brand-rgb), 0.2);
   }
   &:disabled {
     background: #f3f4f6;

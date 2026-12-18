@@ -1,6 +1,6 @@
-$gold: #D4A843;
-$gold-light: rgba(212, 168, 67, 0.1);
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-light: rgba(var(--brand-rgb), 0.1);
+$gold-dark: var(--brand-dark);
 
 .classes-list-container {
   /* Match other list pages — breadcrumb hugs the page edge. */
@@ -85,8 +85,8 @@ $gold-dark: #B8860B;
   width: fit-content;
   padding: 1px 8px;
   border-radius: 999px;
-  background: rgba(212, 168, 67, 0.12);
-  color: #8a6a1a;
+  background: rgba(var(--brand-rgb), 0.12);
+  color: var(--brand-ink-2);
   font-size: 11px;
   font-weight: 500;
   line-height: 16px;
@@ -107,7 +107,7 @@ $gold-dark: #B8860B;
   font-weight: 600;
   background: $gold-light;
   color: $gold-dark;
-  border: 1px solid rgba(212, 168, 67, 0.2);
+  border: 1px solid rgba(var(--brand-rgb), 0.2);
 
   &.more {
     background: rgba(158, 158, 158, 0.1);

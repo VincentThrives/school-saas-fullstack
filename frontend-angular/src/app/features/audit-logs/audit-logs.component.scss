@@ -1,6 +1,6 @@
-$gold: #D4A843;
-$gold-light: #f5ecd7;
-$gold-dark: #b8922e;
+$gold: var(--brand);
+$gold-light: var(--brand-wash);
+$gold-dark: var(--brand-mid);
 
 .audit-logs-container {
   padding: 24px;
@@ -36,7 +36,7 @@ $gold-dark: #b8922e;
   }
 
   .search-btn {
-    background: $gold;
+    background: var(--brand-fill);
     color: #fff;
 
     &:hover {
@@ -272,7 +272,7 @@ $gold-dark: #b8922e;
   }
 
   .stats-bar {
-    background: rgba($gold, 0.12);
+    background: rgba(var(--brand-rgb), 0.12);
     border-left-color: $gold;
 
     .stat-item {

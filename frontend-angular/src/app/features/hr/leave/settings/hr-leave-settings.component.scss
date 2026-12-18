@@ -125,7 +125,7 @@
     color: #6b7280;
     transition: color .12s, background .12s;
 
-    &:hover { color: #B8860B; background: #fef4d9; }
+    &:hover { color: var(--brand-dark); background: var(--brand-tint); }
     mat-icon { font-size: 18px; width: 18px; height: 18px; }
   }
 }

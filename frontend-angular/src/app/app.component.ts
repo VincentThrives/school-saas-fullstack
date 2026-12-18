@@ -6,6 +6,7 @@ import { AppUpdate, AppUpdateAvailability, FlexibleUpdateInstallStatus } from '@
 import { AuthService } from './core/services/auth.service';
 import { PushService } from './core/services/push.service';
 import { TenantFeatureService } from './core/services/tenant-feature.service';
+import { ThemeService } from './core/services/theme.service';
 import { UserRole } from './core/models';
 import { distinctUntilChanged, filter } from 'rxjs/operators';
 
@@ -35,6 +36,8 @@ export class AppComponent implements OnInit {
     private push: PushService,
     private features: TenantFeatureService,
     private router: Router,
+    // Created here so the user's theme is on before the first page draws.
+    _theme: ThemeService,
   ) {}
 
   ngOnInit(): void {

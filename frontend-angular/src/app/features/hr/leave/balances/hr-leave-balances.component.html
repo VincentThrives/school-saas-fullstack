@@ -70,7 +70,7 @@
              (click)="openOverride(s, b)"
              matTooltip="Click to override">
           <div class="tile-head">
-            <span class="tile-chip" [style.background]="b.color || '#B8860B'">
+            <span class="tile-chip" [style.background]="b.color || 'var(--brand-dark)'">
               {{ b.leaveTypeCode }}
             </span>
             <span class="tile-name" [class.strike]="!b.typeActive">{{ b.leaveTypeName }}</span>
@@ -106,11 +106,11 @@
           <div class="tile-progress">
             <div class="tile-progress-fill"
                  [style.width.%]="usedPct(b)"
-                 [style.background]="b.color || '#B8860B'"></div>
+                 [style.background]="b.color || 'var(--brand-dark)'"></div>
           </div>
 
           <div class="tile-meta">
-            <span class="tile-rem" [style.color]="b.color || '#4a3a10'">{{ b.remaining }}</span>
+            <span class="tile-rem" [style.color]="b.color || 'var(--brand-ink-deep)'">{{ b.remaining }}</span>
             <span class="tile-total">/ {{ b.allocated + b.carryForwardIn }}</span>
             <span class="tile-used">· {{ b.used }} used</span>
           </div>

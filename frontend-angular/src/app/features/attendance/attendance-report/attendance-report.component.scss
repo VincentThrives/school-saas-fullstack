@@ -1,5 +1,5 @@
-$gold: #D4A843;
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-dark: var(--brand-dark);
 
 .attendance-report-container {
   /* Match other list pages — breadcrumb hugs the page edge. */
@@ -24,7 +24,7 @@ $gold-dark: #B8860B;
 }
 
 .generate-btn {
-  background: linear-gradient(135deg, $gold, $gold-dark) !important;
+  background: linear-gradient(135deg, var(--brand-fill), var(--brand-fill-end)) !important;
   color: white !important;
   height: 48px;
 }

@@ -1,6 +1,6 @@
-$gold: #D4A843;
-$gold-light: rgba(212, 168, 67, 0.1);
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-light: rgba(var(--brand-rgb), 0.1);
+$gold-dark: var(--brand-dark);
 
 .users-list-container {
   /* Match other list pages — breadcrumb hugs the page edge. */
@@ -248,7 +248,7 @@ $gold-dark: #B8860B;
     width: 42px;
     height: 42px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #c7962f 0%, #8d6516 100%);
+    background: linear-gradient(135deg, var(--brand-mid) 0%, var(--brand-ink-2) 100%);
     color: #fff;
     display: flex;
     align-items: center;

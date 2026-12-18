@@ -1,6 +1,6 @@
-$gold: #D4A843;
-$gold-dark: #B8860B;
-$gold-light: rgba(212, 168, 67, 0.12);
+$gold: var(--brand);
+$gold-dark: var(--brand-dark);
+$gold-light: rgba(var(--brand-rgb), 0.12);
 
 .exam-calendar-container {
   padding: 0;
@@ -78,7 +78,7 @@ $gold-light: rgba(212, 168, 67, 0.12);
   }
 
   &:hover {
-    background-color: rgba(212, 168, 67, 0.04);
+    background-color: rgba(var(--brand-rgb), 0.04);
   }
 
   &.other-month {
@@ -91,10 +91,10 @@ $gold-light: rgba(212, 168, 67, 0.12);
 
   &.today {
     border: 2px solid $gold;
-    background-color: rgba(212, 168, 67, 0.04);
+    background-color: rgba(var(--brand-rgb), 0.04);
 
     .day-number {
-      background-color: $gold;
+      background-color: var(--brand-fill);
       color: #fff;
       border-radius: 50%;
       width: 24px;
@@ -106,7 +106,7 @@ $gold-light: rgba(212, 168, 67, 0.12);
   }
 
   &.has-exams {
-    background-color: rgba(212, 168, 67, 0.03);
+    background-color: rgba(var(--brand-rgb), 0.03);
   }
 
   .day-number {
@@ -270,7 +270,7 @@ $gold-light: rgba(212, 168, 67, 0.12);
 
     &.today {
       border-color: $gold;
-      background-color: rgba(212, 168, 67, 0.08);
+      background-color: rgba(var(--brand-rgb), 0.08);
     }
 
     .day-number {

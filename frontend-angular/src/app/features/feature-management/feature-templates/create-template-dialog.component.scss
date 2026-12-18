@@ -1,5 +1,5 @@
-$gold: #D4A843;
-$gold-dark: #b8922e;
+$gold: var(--brand);
+$gold-dark: var(--brand-mid);
 
 .form-section {
   padding: 8px 0 16px;
@@ -78,6 +78,6 @@ $gold-dark: #b8922e;
 }
 
 .save-button {
-  background-color: $gold !important;
+  background-color: var(--brand-fill) !important;
   color: #fff !important;
 }

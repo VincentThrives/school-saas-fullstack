@@ -1,8 +1,8 @@
-$gold:      #D4A843;
-$gold-dark: #B8860B;
+$gold:      var(--brand);
+$gold-dark: var(--brand-dark);
 $ink:       #1a1a1a;
 $muted:     #64748b;
-$hairline:  rgba(212, 168, 67, 0.20);
+$hairline:  rgba(var(--brand-rgb), 0.20);
 
 .tb-container { padding: 0 0 40px; }
 
@@ -59,7 +59,7 @@ $hairline:  rgba(212, 168, 67, 0.20);
   padding: 18px 22px !important;
   border-radius: 14px !important;
   border: 1px solid $hairline !important;
-  background: linear-gradient(135deg, rgba(212, 168, 67, 0.08) 0%, #ffffff 100%) !important;
+  background: linear-gradient(135deg, rgba(var(--brand-rgb), 0.08) 0%, #ffffff 100%) !important;
 
   @media (max-width: 720px) {
     grid-template-columns: 1fr;
@@ -97,7 +97,7 @@ $hairline:  rgba(212, 168, 67, 0.20);
     height: 15px;
   }
 
-  &--muted { background: rgba(212, 168, 67, 0.14); color: $gold-dark; }
+  &--muted { background: rgba(var(--brand-rgb), 0.14); color: $gold-dark; }
   &--ok    { background: rgba(76, 175, 80, 0.14); color: #2e7d32; }
   &--warn  { background: rgba(148, 163, 184, 0.14); color: $muted; }
 }
@@ -106,21 +106,21 @@ $hairline:  rgba(212, 168, 67, 0.20);
   height: 42px !important;
   padding: 0 22px !important;
   border-radius: 21px !important;
-  background: linear-gradient(135deg, $gold 0%, $gold-dark 100%) !important;
+  background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%) !important;
   color: #ffffff !important;
   font-weight: 600 !important;
-  box-shadow: 0 3px 10px rgba(199, 150, 47, 0.28) !important;
+  box-shadow: 0 3px 10px rgba(var(--brand-mid-rgb), 0.28) !important;
 
   mat-icon { margin-right: 6px; vertical-align: middle; }
-  &:hover { box-shadow: 0 5px 14px rgba(199, 150, 47, 0.38) !important; }
+  &:hover { box-shadow: 0 5px 14px rgba(var(--brand-mid-rgb), 0.38) !important; }
 }
 
 // ── Add form card ───────────────────────────────────────
 .add-card {
   padding: 20px 22px !important;
   border-radius: 14px !important;
-  border: 1px solid rgba(212, 168, 67, 0.35) !important;
-  background: #fbfaf5 !important;
+  border: 1px solid rgba(var(--brand-rgb), 0.35) !important;
+  background: var(--brand-paper) !important;
 }
 
 .add-card-head {
@@ -173,7 +173,7 @@ $hairline:  rgba(212, 168, 67, 0.20);
   height: 56px !important;
   padding: 0 22px !important;
   border-radius: 12px !important;
-  background: linear-gradient(135deg, $gold 0%, $gold-dark 100%) !important;
+  background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%) !important;
   color: #ffffff !important;
   font-weight: 600 !important;
 
@@ -277,7 +277,7 @@ $hairline:  rgba(212, 168, 67, 0.20);
   display: inline-block;
   padding: 4px 12px;
   border-radius: 8px;
-  background: rgba(212, 168, 67, 0.14);
+  background: rgba(var(--brand-rgb), 0.14);
   color: $gold-dark;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 13px;
@@ -329,7 +329,7 @@ $hairline:  rgba(212, 168, 67, 0.20);
   background: transparent !important;
 
   mat-icon { margin-right: 6px; vertical-align: middle; }
-  &:hover { background: rgba(212, 168, 67, 0.08) !important; }
+  &:hover { background: rgba(var(--brand-rgb), 0.08) !important; }
 }
 
 // ── Dark theme ──────────────────────────────────────────
@@ -342,20 +342,20 @@ $hairline:  rgba(212, 168, 67, 0.20);
   }
 
   .picker-card {
-    background: linear-gradient(135deg, rgba(212, 168, 67, 0.14) 0%, #1c1a15 100%) !important;
-    border-color: rgba(212, 168, 67, 0.30) !important;
+    background: linear-gradient(135deg, rgba(var(--brand-rgb), 0.14) 0%, var(--brand-night-1) 100%) !important;
+    border-color: rgba(var(--brand-rgb), 0.30) !important;
   }
 
   .add-card {
-    background: #22201a !important;
-    border-color: rgba(212, 168, 67, 0.35) !important;
+    background: var(--brand-night-2) !important;
+    border-color: rgba(var(--brand-rgb), 0.35) !important;
     h3 { color: #f5f5f5; }
     .add-card-hint { color: #94a3b8; }
   }
 
   .bindings-card {
-    background: #1c1a15 !important;
-    border-color: rgba(212, 168, 67, 0.30) !important;
+    background: var(--brand-night-1) !important;
+    border-color: rgba(var(--brand-rgb), 0.30) !important;
     .table-head h3 { color: #f5f5f5; }
     td.mat-mdc-cell { border-bottom-color: rgba(148, 163, 184, 0.14); }
     .cell-name { color: #f5f5f5; }
@@ -369,8 +369,8 @@ $hairline:  rgba(212, 168, 67, 0.20);
   }
 
   .punches-btn {
-    border-color: #F0C96A !important;
-    color: #F0C96A !important;
-    &:hover { background: rgba(212, 168, 67, 0.14) !important; }
+    border-color: var(--brand-bright) !important;
+    color: var(--brand-bright) !important;
+    &:hover { background: rgba(var(--brand-rgb), 0.14) !important; }
   }
 }

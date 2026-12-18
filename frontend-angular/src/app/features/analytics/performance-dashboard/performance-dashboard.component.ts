@@ -1,4 +1,5 @@
 import { Component, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
@@ -11,6 +12,7 @@ import { BaseChartDirective } from 'ng2-charts';
 import { ChartConfiguration, ChartData } from 'chart.js';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { ApiService } from '../../../core/services/api.service';
+import { ThemeService } from '../../../core/services/theme.service';
 import { SchoolClass, StudentPerformance } from '../../../core/models';
 
 @Component({
@@ -45,8 +47,6 @@ export class PerformanceDashboardComponent implements OnInit {
     datasets: [{
       data: [],
       label: 'Percentage',
-      borderColor: '#D4A843',
-      backgroundColor: 'rgba(212, 168, 67, 0.1)',
       fill: true,
       tension: 0.3,
     }],
@@ -67,8 +67,6 @@ export class PerformanceDashboardComponent implements OnInit {
     datasets: [{
       data: [],
       label: 'Average %',
-      backgroundColor: 'rgba(212, 168, 67, 0.7)',
-      borderColor: '#D4A843',
       borderWidth: 1,
     }],
   };
@@ -85,13 +83,7 @@ export class PerformanceDashboardComponent implements OnInit {
   // Doughnut chart - Grade Distribution
   doughnutChartData: ChartData<'doughnut'> = {
     labels: [],
-    datasets: [{
-      data: [],
-      backgroundColor: [
-        '#D4A843', '#B8860B', '#FFD700', '#DAA520',
-        '#F0E68C', '#BDB76B', '#808000', '#6B8E23',
-      ],
-    }],
+    datasets: [{ data: [] }],
   };
 
   doughnutChartOptions: ChartConfiguration<'doughnut'>['options'] = {
@@ -100,7 +92,9 @@ export class PerformanceDashboardComponent implements OnInit {
     plugins: { legend: { position: 'right' } },
   };
 
-  constructor(private api: ApiService) {}
+  constructor(private api: ApiService, private theme: ThemeService) {
+    this.theme.changes.pipe(takeUntilDestroyed()).subscribe(() => this.paintCharts());
+  }
 
   ngOnInit(): void {
     this.api.getClasses().subscribe((res) => {
@@ -132,6 +126,27 @@ export class PerformanceDashboardComponent implements OnInit {
         this.isLoading = false;
       },
     });
+  }
+
+  /** These charts draw on a canvas, which can't read the theme's variables itself. */
+  private paintCharts(): void {
+    const brand = this.theme.color('--brand');
+    const tint = (alpha: number) => `rgba(${this.theme.color('--brand-rgb')}, ${alpha})`;
+    this.lineChartData = {
+      ...this.lineChartData,
+      datasets: [{ ...this.lineChartData.datasets[0], borderColor: brand, backgroundColor: tint(0.1) }],
+    };
+    this.barChartData = {
+      ...this.barChartData,
+      datasets: [{ ...this.barChartData.datasets[0], borderColor: brand, backgroundColor: tint(0.7) }],
+    };
+    this.doughnutChartData = {
+      ...this.doughnutChartData,
+      datasets: [{
+        ...this.doughnutChartData.datasets[0],
+        backgroundColor: this.theme.color('--brand-shades').split(',').map((c) => c.trim()),
+      }],
+    };
   }
 
   private updateCharts(): void {

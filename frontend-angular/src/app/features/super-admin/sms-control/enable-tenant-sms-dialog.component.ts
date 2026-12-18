@@ -96,7 +96,7 @@ import { Tenant } from '../../../core/models';
       align-items: center;
       gap: 10px;
     }
-    .t-icon { color: #D4A843; }
+    .t-icon { color: var(--brand); }
     .t-sub {
       margin: 0 0 18px;
       color: #6b7280;

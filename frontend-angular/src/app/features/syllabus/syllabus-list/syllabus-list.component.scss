@@ -1,5 +1,5 @@
-$gold: #D4A843;
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-dark: var(--brand-dark);
 
 .syllabus-list-container {
   padding: 0;
@@ -35,7 +35,7 @@ $gold-dark: #B8860B;
   transition: box-shadow 0.2s, transform 0.2s;
 
   &:hover {
-    box-shadow: 0 4px 16px rgba(212, 168, 67, 0.2);
+    box-shadow: 0 4px 16px rgba(var(--brand-rgb), 0.2);
     transform: translateY(-2px);
   }
 }
@@ -103,7 +103,7 @@ $gold-dark: #B8860B;
     border-color: $gold !important;
   }
   ::ng-deep .mdc-linear-progress__buffer-bar {
-    background-color: rgba(212, 168, 67, 0.15) !important;
+    background-color: rgba(var(--brand-rgb), 0.15) !important;
   }
 }
 

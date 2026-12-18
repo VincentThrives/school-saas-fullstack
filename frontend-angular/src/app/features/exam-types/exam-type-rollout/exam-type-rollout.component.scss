@@ -19,7 +19,7 @@
 .scope-card .scope-row {
   display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
 
-  .ic { color: #c7962f; font-size: 20px; width: 20px; height: 20px; }
+  .ic { color: var(--brand-mid); font-size: 20px; width: 20px; height: 20px; }
   .k  { font-size: 13px; font-weight: 700; color: #1f2937; margin: 0 4px 0 2px; }
 
   .class-chip,
@@ -156,7 +156,7 @@
     border-radius: 8px;
     font-size: 12.5px;
     line-height: 1.4;
-    mat-icon { font-size: 18px; width: 18px; height: 18px; color: #c7962f; margin-top: 1px; }
+    mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--brand-mid); margin-top: 1px; }
   }
 
   .rp-actions {

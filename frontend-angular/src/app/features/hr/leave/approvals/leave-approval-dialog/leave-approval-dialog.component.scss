@@ -29,7 +29,7 @@ h2[mat-dialog-title] {
 }
 
 .type-chip {
-  background: #fff7db; color: #8a6a12;
+  background: var(--brand-tint); color: var(--brand-ink-2);
   font-weight: 700; font-size: 11px; letter-spacing: .4px;
   padding: 2px 8px; border-radius: 4px; margin-right: 4px;
 }

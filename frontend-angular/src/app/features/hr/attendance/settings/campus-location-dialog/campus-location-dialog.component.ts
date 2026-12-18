@@ -12,6 +12,7 @@ import {
   MAT_DIALOG_DATA, MatDialogModule, MatDialogRef,
 } from '@angular/material/dialog';
 import * as L from 'leaflet';
+import { ThemeService } from '../../../../../core/services/theme.service';
 import { fixLeafletDefaultIcon } from '../../../../../shared/util/leaflet-icon-fix';
 import { getCurrentPositionAsync, isGeolocationAvailable } from '../../../../../shared/util/geolocation';
 
@@ -73,6 +74,7 @@ export class CampusLocationDialogComponent implements AfterViewInit, OnDestroy {
 
   constructor(
     private snack: MatSnackBar,
+    private theme: ThemeService,
     private ref: MatDialogRef<CampusLocationDialogComponent,
       { lat: number; lng: number } | undefined>,
     @Inject(MAT_DIALOG_DATA) public data: {
@@ -142,9 +144,9 @@ export class CampusLocationDialogComponent implements AfterViewInit, OnDestroy {
     if (this.radiusCircle) this.radiusCircle.remove();
     this.radiusCircle = L.circle([this.pickedLat, this.pickedLng], {
       radius,
-      color: '#B8860B',
+      color: this.theme.color('--brand-dark'),
       weight: 2,
-      fillColor: '#D4A843',
+      fillColor: this.theme.color('--brand'),
       fillOpacity: 0.12,
     }).addTo(this.map);
   }

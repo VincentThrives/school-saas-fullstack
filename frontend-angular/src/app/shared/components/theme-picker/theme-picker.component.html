@@ -1,0 +1,14 @@
+<button mat-icon-button class="picker" [matMenuTriggerFor]="menu" matTooltip="Colour theme" aria-label="Colour theme">
+  <mat-icon>palette</mat-icon>
+</button>
+
+<mat-menu #menu="matMenu" xPosition="before">
+  <button mat-menu-item role="menuitemradio" *ngFor="let t of themes"
+          [attr.aria-checked]="t.id === theme.current" (click)="theme.select(t.id)">
+    <div class="row">
+      <div class="swatch" [attr.data-theme]="t.id" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="name">{{ t.name }}</div>
+      <mat-icon class="check" *ngIf="t.id === theme.current">check_circle</mat-icon>
+    </div>
+  </button>
+</mat-menu>

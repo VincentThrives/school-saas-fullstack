@@ -1,6 +1,6 @@
-$gold: #D4A843;
-$gold-light: rgba(212, 168, 67, 0.1);
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-light: rgba(var(--brand-rgb), 0.1);
+$gold-dark: var(--brand-dark);
 
 .tenants-list-container {
   padding: 24px;

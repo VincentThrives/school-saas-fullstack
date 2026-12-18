@@ -1,5 +1,5 @@
-$gold: #D4A843;
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-dark: var(--brand-dark);
 
 .stat-card {
   border-radius: 12px;
@@ -88,7 +88,7 @@ $gold-dark: #B8860B;
   }
 
   &--primary .stat-card__icon-wrapper {
-    background: linear-gradient(135deg, $gold, $gold-dark);
+    background: linear-gradient(135deg, var(--brand-fill), var(--brand-fill-end));
   }
 
   &--info .stat-card__icon-wrapper {

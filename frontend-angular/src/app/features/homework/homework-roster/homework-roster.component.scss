@@ -1,5 +1,5 @@
-$gold: #D4A843;
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-dark: var(--brand-dark);
 
 .homework-roster {
   padding: 24px;
@@ -135,7 +135,7 @@ $gold-dark: #B8860B;
     align-items: center;
     padding: 10px 14px;
     background: #fff;
-    border: 1px solid #f1ecd9;
+    border: 1px solid var(--brand-line);
     border-left: 4px solid transparent;
     border-radius: 10px;
     transition: background 0.12s ease;
@@ -145,7 +145,7 @@ $gold-dark: #B8860B;
     // borders / padding don't cause visual overflow past the card.
     > * { box-sizing: border-box; min-width: 0; }
 
-    &:hover { background: #fffaf0; }
+    &:hover { background: var(--brand-paper); }
 
     &--done {
       background: rgba(220, 252, 231, 0.35);

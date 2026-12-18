@@ -9,7 +9,7 @@
   padding: 20px 24px;
   border-radius: 14px;
   margin-bottom: 20px;
-  background: linear-gradient(135deg, #fff7e6 0%, #ffffff 100%);
+  background: linear-gradient(135deg, var(--brand-tint) 0%, #ffffff 100%);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
 }
 
@@ -31,14 +31,14 @@
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #c7962f 0%, #8d6516 100%);
+  background: linear-gradient(135deg, var(--brand-mid) 0%, var(--brand-ink-2) 100%);
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 22px;
   font-weight: 700;
-  box-shadow: 0 4px 10px rgba(199, 150, 47, 0.35);
+  box-shadow: 0 4px 10px rgba(var(--brand-mid-rgb), 0.35);
 }
 
 .teacher-meta {
@@ -63,11 +63,11 @@
   gap: 10px;
   padding: 10px 14px;
   background: #ffffff;
-  border: 1px solid #f0e7d3;
+  border: 1px solid var(--brand-line);
   border-radius: 10px;
   min-width: 130px;
 
-  mat-icon { color: #c7962f; }
+  mat-icon { color: var(--brand-mid); }
   .stat-num { font-size: 18px; font-weight: 700; color: #1f2937; line-height: 1; }
   .stat-label { font-size: 11px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.4px; }
 }
@@ -108,8 +108,8 @@
 
 .tt-cell.header {
   min-height: 44px;
-  background: #f5f0e2;
-  color: #8d6516;
+  background: var(--brand-warm);
+  color: var(--brand-ink-2);
   font-weight: 700;
   text-align: center;
   align-items: center;
@@ -142,7 +142,7 @@
     font-size: 10px;
     padding: 2px 8px;
     border-radius: 999px;
-    background: #c7962f;
+    background: var(--brand-mid);
     color: #fff;
     font-weight: 600;
     letter-spacing: 0.5px;
@@ -151,8 +151,8 @@
 }
 
 .day-cell.today {
-  background: #fff7e6;
-  border: 1px solid #e9d4a1;
+  background: var(--brand-tint);
+  border: 1px solid var(--brand-line-strong);
 }
 
 /* Period cells — 8 distinct palettes */
@@ -197,7 +197,7 @@
     font-size: 12px;
     color: #4b5563;
 
-    mat-icon { font-size: 15px; width: 15px; height: 15px; color: #8d6516; }
+    mat-icon { font-size: 15px; width: 15px; height: 15px; color: var(--brand-ink-2); }
   }
 
   .period-class-pill {
@@ -206,8 +206,8 @@
     align-items: center;
     gap: 4px;
     padding: 3px 8px;
-    background: rgba(141, 101, 22, 0.12);
-    color: #7a5a14;
+    background: rgba(var(--brand-ink-2-rgb), 0.12);
+    color: var(--brand-ink);
     border-radius: 999px;
     font-size: 12px;
     font-weight: 700;
@@ -215,7 +215,7 @@
     max-width: 100%;
     align-self: flex-start;
 
-    mat-icon { font-size: 14px; width: 14px; height: 14px; color: #8d6516; }
+    mat-icon { font-size: 14px; width: 14px; height: 14px; color: var(--brand-ink-2); }
 
     span {
       overflow: hidden;
@@ -272,7 +272,7 @@
     font-size: 56px;
     width: 56px;
     height: 56px;
-    color: #c7962f;
+    color: var(--brand-mid);
     margin-bottom: 12px;
   }
 

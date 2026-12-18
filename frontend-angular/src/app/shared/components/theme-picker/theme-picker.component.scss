@@ -1,0 +1,32 @@
+:host { display: inline-flex; }
+
+.picker {
+  color: var(--brand-dark);
+  &:hover { background-color: rgba(var(--brand-rgb), 0.12); }
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 190px;
+}
+
+// Each swatch carries its own `data-theme`, so it shows that theme's colours.
+.swatch {
+  flex: none;
+  display: flex;
+  overflow: hidden;
+  width: 48px;
+  height: 24px;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px rgba(128, 128, 128, 0.35);
+
+  i { flex: 1; }
+  i:nth-child(1) { background: var(--sidebar-bg); }
+  i:nth-child(2) { background: var(--brand-dark); }
+  i:nth-child(3) { background: var(--brand-light); }
+}
+
+.name { flex: 1; font-size: 0.875rem; font-weight: 500; }
+.row .check { margin: 0; color: var(--brand-dark); }

@@ -87,14 +87,14 @@
 // of the Balance tab. Different color so it reads as a mode switch,
 // not just another policy field.
 .per-cat-master {
-  background: linear-gradient(135deg, #fff8ec 0%, #fdf1d6 100%);
-  border: 1px solid #f0d9a6;
+  background: linear-gradient(135deg, var(--brand-tint) 0%, var(--brand-wash) 100%);
+  border: 1px solid var(--brand-line-strong);
   margin-top: 0;
   margin-bottom: 14px;
 
   .policy-hint {
     margin: 6px 0 0;
-    color: #6b5720;
+    color: var(--brand-ink);
     font-size: 12.5px;
     line-height: 1.55;
   }

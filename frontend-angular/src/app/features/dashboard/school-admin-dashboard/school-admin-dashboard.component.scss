@@ -1,5 +1,5 @@
-$gold: #D4A843;
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-dark: var(--brand-dark);
 
 // Inline greeting header — name in strong readable weight, followed by
 // a lighter-weight time-of-day tail and the current academic year.
@@ -82,7 +82,7 @@ $gold-dark: #B8860B;
     width: 36px;
     height: 36px;
     border-radius: 8px;
-    background-color: rgba($gold, 0.1);
+    background-color: rgba(var(--brand-rgb), 0.1);
     display: flex;
     align-items: center;
     justify-content: center;

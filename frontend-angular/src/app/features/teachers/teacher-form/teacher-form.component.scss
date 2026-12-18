@@ -1,6 +1,6 @@
-$gold: #D4A843;
-$gold-light: rgba(212, 168, 67, 0.1);
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-light: rgba(var(--brand-rgb), 0.1);
+$gold-dark: var(--brand-dark);
 
 .teacher-form-container {
   padding: 24px;
@@ -104,8 +104,8 @@ $gold-dark: #B8860B;
   align-items: flex-start;
   gap: 16px;
   padding: 18px 20px;
-  background: rgba(212, 168, 67, 0.08);
-  border: 1px solid rgba(212, 168, 67, 0.25);
+  background: rgba(var(--brand-rgb), 0.08);
+  border: 1px solid rgba(var(--brand-rgb), 0.25);
   border-radius: 12px;
 
   .info-icon {
@@ -145,7 +145,7 @@ mat-divider {
 }
 
 .save-button {
-  background: linear-gradient(135deg, $gold 0%, $gold-dark 100%) !important;
+  background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%) !important;
   color: white !important;
 
   mat-icon {

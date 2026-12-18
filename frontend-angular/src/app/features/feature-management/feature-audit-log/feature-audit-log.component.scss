@@ -1,6 +1,6 @@
-$gold: #D4A843;
-$gold-light: #f5ecd7;
-$gold-dark: #b8922e;
+$gold: var(--brand);
+$gold-light: var(--brand-wash);
+$gold-dark: var(--brand-mid);
 
 .audit-log-container {
   padding: 24px;

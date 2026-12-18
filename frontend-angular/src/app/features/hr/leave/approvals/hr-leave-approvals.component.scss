@@ -17,7 +17,7 @@
 
 .tab-badge {
   display: inline-block;
-  background: #B8860B; color: #fff;
+  background: var(--brand-dark); color: #fff;
   font-size: 10px; font-weight: 700;
   padding: 1px 7px; border-radius: 10px;
   margin-left: 6px;
@@ -65,7 +65,7 @@
     margin-bottom: 4px;
 
     .type-chip {
-      background: #fff7db; color: #8a6a12;
+      background: var(--brand-tint); color: var(--brand-ink-2);
       font-weight: 700; font-size: 11px; letter-spacing: .4px;
       padding: 2px 8px; border-radius: 4px;
     }

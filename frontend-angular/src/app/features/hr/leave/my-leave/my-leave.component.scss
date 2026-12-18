@@ -10,8 +10,8 @@
 
 // ── Balance strip ───────────────────────────────────────
 .balance-section {
-  background: linear-gradient(135deg, #fff8ec 0%, #fdf1d6 100%);
-  border: 1px solid #f0d9a6;
+  background: linear-gradient(135deg, var(--brand-tint) 0%, var(--brand-wash) 100%);
+  border: 1px solid var(--brand-line-strong);
   border-radius: 14px;
   padding: 18px;
   margin-bottom: 18px;
@@ -23,13 +23,13 @@
   align-items: flex-start;
   margin-bottom: 14px;
 
-  .balance-title { font-size: 16px; font-weight: 700; color: #4a3a10; display: block; }
+  .balance-title { font-size: 16px; font-weight: 700; color: var(--brand-ink-deep); display: block; }
   .balance-subtitle {
-    font-size: 12px; color: #8a7440; font-weight: 500;
+    font-size: 12px; color: var(--brand-ink-2); font-weight: 500;
     margin-top: 2px; display: block;
   }
   .balance-year  {
-    font-size: 13px; color: #7a6432; font-weight: 700;
+    font-size: 13px; color: var(--brand-ink); font-weight: 700;
     background: rgba(255, 255, 255, .6);
     padding: 4px 10px; border-radius: 6px;
   }
@@ -48,14 +48,14 @@
 
 .balance-tile {
   background: #fff;
-  border: 1px solid #efe0b8;
+  border: 1px solid var(--brand-line-strong);
   border-radius: 8px;
   padding: 8px 10px;
   transition: box-shadow .15s, border-color .12s, transform .12s;
 
   &:hover {
-    box-shadow: 0 4px 12px rgba(184, 134, 11, .14);
-    border-color: #d4a843;
+    box-shadow: 0 4px 12px rgba(var(--brand-dark-rgb), .14);
+    border-color: var(--brand);
     transform: translateY(-1px);
   }
 
@@ -84,14 +84,14 @@
     cursor: help;
   }
   .icon-accrual { color: #7c3aed; }
-  .icon-mandatory { color: #b58513; }
+  .icon-mandatory { color: var(--brand-dark); }
   .icon-mandatory-met { color: #059669; }
   .icon-carry { color: #7c3aed; }
 }
 
 .tile-progress {
   height: 5px; border-radius: 3px;
-  background: rgba(184, 134, 11, .15);
+  background: rgba(var(--brand-dark-rgb), .15);
   overflow: hidden;
   margin-bottom: 4px;
 
@@ -108,13 +108,13 @@
 
   .tile-rem { font-size: 15px; font-weight: 800; letter-spacing: -.01em; }
   .tile-total { font-size: 11px; color: #9ca3af; font-weight: 500; }
-  .tile-used { font-size: 10.5px; color: #8a7440; margin-left: auto; }
+  .tile-used { font-size: 10.5px; color: var(--brand-ink-2); margin-left: auto; }
 }
 
 .balance-empty {
   padding: 12px;
   font-size: 13px;
-  color: #7a6432;
+  color: var(--brand-ink);
   font-style: italic;
 }
 
@@ -167,7 +167,7 @@
     margin-bottom: 4px;
 
     .type-chip {
-      background: #fff7db; color: #8a6a12;
+      background: var(--brand-tint); color: var(--brand-ink-2);
       font-weight: 700; font-size: 11px; letter-spacing: .4px;
       padding: 2px 8px; border-radius: 4px;
     }

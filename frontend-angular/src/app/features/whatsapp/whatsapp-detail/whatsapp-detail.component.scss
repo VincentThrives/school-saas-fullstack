@@ -1,5 +1,5 @@
-$gold: #D4A843;
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-dark: var(--brand-dark);
 
 .detail-container {
   padding: 0;
@@ -128,7 +128,7 @@ $gold-dark: #B8860B;
 }
 
 .media-chip {
-  background-color: rgba(212, 168, 67, 0.12) !important;
+  background-color: rgba(var(--brand-rgb), 0.12) !important;
 
   a {
     color: $gold-dark !important;
@@ -184,7 +184,7 @@ $gold-dark: #B8860B;
 }
 
 .table-row:hover {
-  background-color: rgba(212, 168, 67, 0.04);
+  background-color: rgba(var(--brand-rgb), 0.04);
 }
 
 .empty-state {

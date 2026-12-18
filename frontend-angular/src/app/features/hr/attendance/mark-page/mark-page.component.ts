@@ -14,6 +14,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import * as L from 'leaflet';
 import { ApiService } from '../../../../core/services/api.service';
 import { AuthService } from '../../../../core/services/auth.service';
+import { ThemeService } from '../../../../core/services/theme.service';
 import {
   EmployeeAttendance, PublicAttendanceSettings, User,
 } from '../../../../core/models';
@@ -82,6 +83,7 @@ export class MarkPageComponent implements OnInit, AfterViewInit, OnDestroy {
     private router: Router,
     private location: Location,
     private auth: AuthService,
+    private theme: ThemeService,
   ) {}
 
   ngOnInit(): void {
@@ -165,9 +167,9 @@ export class MarkPageComponent implements OnInit, AfterViewInit, OnDestroy {
 
       this.campusCircle = L.circle([campusLat, campusLng], {
         radius: this.settings.allowedRadiusMeters,
-        color: '#B8860B',
+        color: this.theme.color('--brand-dark'),
         weight: 2,
-        fillColor: '#D4A843',
+        fillColor: this.theme.color('--brand'),
         fillOpacity: 0.10,
       }).addTo(this.map);
     }

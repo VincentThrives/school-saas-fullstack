@@ -1,5 +1,5 @@
-$gold: #D4A843;
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-dark: var(--brand-dark);
 
 .ptm-book-container {
   padding: 0;
@@ -70,8 +70,8 @@ $gold-dark: #B8860B;
 
   &.selected {
     border-color: $gold !important;
-    background-color: rgba(212, 168, 67, 0.12) !important;
-    box-shadow: 0 2px 8px rgba(212, 168, 67, 0.3);
+    background-color: rgba(var(--brand-rgb), 0.12) !important;
+    box-shadow: 0 2px 8px rgba(var(--brand-rgb), 0.3);
   }
 }
 
@@ -121,7 +121,7 @@ $gold-dark: #B8860B;
 }
 
 .confirm-btn {
-  background-color: $gold !important;
+  background-color: var(--brand-fill) !important;
   color: #fff !important;
   font-weight: 600;
 }

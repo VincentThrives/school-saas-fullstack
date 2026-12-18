@@ -1,6 +1,6 @@
-$gold: #D4A843;
-$gold-light: rgba(212, 168, 67, 0.1);
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-light: rgba(var(--brand-rgb), 0.1);
+$gold-dark: var(--brand-dark);
 
 // ── Multi-role picker (Grant additional roles) ─────────────
 // Full-width block that spans both columns of the form grid so the
@@ -10,8 +10,8 @@ $gold-dark: #B8860B;
 .roles-picker {
   grid-column: 1 / -1;
   padding: 12px 14px;
-  background: rgba(212, 168, 67, 0.05);
-  border: 1px solid rgba(212, 168, 67, 0.30);
+  background: rgba(var(--brand-rgb), 0.05);
+  border: 1px solid rgba(var(--brand-rgb), 0.30);
   border-radius: 10px;
 }
 
@@ -37,7 +37,7 @@ $gold-dark: #B8860B;
   gap: 6px;
   padding: 6px 12px;
   border-radius: 18px;
-  border: 1px solid #e5e2d7;
+  border: 1px solid var(--brand-line);
   background: #ffffff;
   font-size: 12.5px;
   font-weight: 500;
@@ -53,12 +53,12 @@ $gold-dark: #B8860B;
     cursor: pointer;
   }
 
-  &:hover { border-color: rgba(212, 168, 67, 0.50); }
+  &:hover { border-color: rgba(var(--brand-rgb), 0.50); }
 
   &--selected {
-    background: linear-gradient(135deg, rgba(212, 168, 67, 0.14) 0%, rgba(212, 168, 67, 0.06) 100%);
-    border-color: rgba(212, 168, 67, 0.60);
-    color: #7a5a14;
+    background: linear-gradient(135deg, rgba(var(--brand-rgb), 0.14) 0%, rgba(var(--brand-rgb), 0.06) 100%);
+    border-color: rgba(var(--brand-rgb), 0.60);
+    color: var(--brand-ink);
     font-weight: 600;
   }
 }
@@ -72,19 +72,19 @@ $gold-dark: #B8860B;
 
 :host-context(body.dark-theme) {
   .roles-picker {
-    background: rgba(212, 168, 67, 0.08);
-    border-color: rgba(212, 168, 67, 0.35);
+    background: rgba(var(--brand-rgb), 0.08);
+    border-color: rgba(var(--brand-rgb), 0.35);
   }
   .roles-picker-label { color: #cbd5e1; }
   .roles-picker-hint  { color: #94a3b8; }
   .role-chip {
-    background: #1c1a15;
-    border-color: #302c22;
+    background: var(--brand-night-1);
+    border-color: var(--brand-night-3);
     color: #cbd5e1;
     &--selected {
-      background: linear-gradient(135deg, rgba(212, 168, 67, 0.20) 0%, rgba(212, 168, 67, 0.10) 100%);
-      border-color: rgba(212, 168, 67, 0.55);
-      color: #F0C96A;
+      background: linear-gradient(135deg, rgba(var(--brand-rgb), 0.20) 0%, rgba(var(--brand-rgb), 0.10) 100%);
+      border-color: rgba(var(--brand-rgb), 0.55);
+      color: var(--brand-bright);
     }
   }
 }
@@ -128,7 +128,7 @@ $gold-dark: #B8860B;
 }
 
 .save-button {
-  background: linear-gradient(135deg, $gold 0%, $gold-dark 100%) !important;
+  background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%) !important;
   color: white !important;
 
   mat-icon {

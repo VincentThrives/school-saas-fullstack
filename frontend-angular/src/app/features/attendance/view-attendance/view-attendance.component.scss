@@ -1,5 +1,5 @@
-$gold: #D4A843;
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-dark: var(--brand-dark);
 $green-soft: #E8F5E9;
 $green-deep: #2E7D32;
 $amber-soft: #FFF7ED;
@@ -106,7 +106,7 @@ $amber-deep: #B45309;
 
   &:hover {
     box-shadow: 0 4px 16px rgba(0,0,0,0.08);
-    border-color: rgba($gold, 0.55);
+    border-color: rgba(var(--brand-rgb), 0.55);
     transform: translateY(-1px);
   }
 

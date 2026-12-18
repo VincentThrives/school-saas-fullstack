@@ -15,7 +15,7 @@
 
 .empty-state {
   text-align: center; padding: 36px 20px;
-  .empty-icon { font-size: 48px; width: 48px; height: 48px; color: #c7962f; margin-bottom: 8px; }
+  .empty-icon { font-size: 48px; width: 48px; height: 48px; color: var(--brand-mid); margin-bottom: 8px; }
   h3 { margin: 0 0 6px; font-weight: 700; color: #1f2937; }
   p  { margin: 0 0 12px; color: #6b7280; font-size: 13px; }
 }
@@ -62,7 +62,7 @@
     h3 {
       margin: 0; display: flex; align-items: center; gap: 6px;
       font-size: 16px; font-weight: 700;
-      mat-icon { color: #c7962f; }
+      mat-icon { color: var(--brand-mid); }
     }
   }
   .modal-body {

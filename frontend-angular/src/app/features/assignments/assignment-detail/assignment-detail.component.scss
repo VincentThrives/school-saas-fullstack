@@ -1,5 +1,5 @@
-$gold: #D4A843;
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-dark: var(--brand-dark);
 
 .assignment-detail-container {
   padding: 0;
@@ -125,7 +125,7 @@ $gold-dark: #B8860B;
 }
 
 .save-grade-btn {
-  background-color: $gold !important;
+  background-color: var(--brand-fill) !important;
   color: #fff !important;
   font-size: 0.8rem;
   margin-right: 4px;
@@ -159,7 +159,7 @@ $gold-dark: #B8860B;
 }
 
 .submit-btn {
-  background-color: $gold !important;
+  background-color: var(--brand-fill) !important;
   color: #fff !important;
   font-weight: 600;
 }

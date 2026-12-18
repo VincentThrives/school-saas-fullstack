@@ -44,7 +44,7 @@
 
 .emp-avatar {
   width: 32px; height: 32px; border-radius: 50%;
-  background: linear-gradient(135deg, #D4A843 0%, #B8860B 100%);
+  background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%);
   color: #fff; font-weight: 700; font-size: 14px;
   display: flex; align-items: center; justify-content: center;
   flex-shrink: 0;
@@ -137,7 +137,7 @@
     cursor: help;
   }
   .icon-accrual { color: #0284c7; }
-  .icon-mandatory { color: #b58513; }
+  .icon-mandatory { color: var(--brand-dark); }
   .icon-mandatory-met { color: #059669; }
   .icon-carry { color: #7c3aed; }
 }

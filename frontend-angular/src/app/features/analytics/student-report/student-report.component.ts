@@ -1,4 +1,5 @@
 import { Component, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
@@ -11,6 +12,7 @@ import { BaseChartDirective } from 'ng2-charts';
 import { ChartData, ChartConfiguration } from 'chart.js';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { ApiService } from '../../../core/services/api.service';
+import { ThemeService } from '../../../core/services/theme.service';
 import { StudentPerformance } from '../../../core/models';
 
 @Component({
@@ -40,8 +42,6 @@ export class StudentReportComponent implements OnInit {
     datasets: [{
       data: [],
       label: 'Percentage',
-      borderColor: '#D4A843',
-      backgroundColor: 'rgba(212, 168, 67, 0.1)',
       fill: true,
       tension: 0.3,
     }],
@@ -59,7 +59,10 @@ export class StudentReportComponent implements OnInit {
   constructor(
     private api: ApiService,
     private route: ActivatedRoute,
-  ) {}
+    private theme: ThemeService,
+  ) {
+    this.theme.changes.pipe(takeUntilDestroyed()).subscribe(() => this.paintChart());
+  }
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('studentId');
@@ -80,6 +83,18 @@ export class StudentReportComponent implements OnInit {
         this.isLoading = false;
       },
     });
+  }
+
+  /** The chart draws on a canvas, which can't read the theme's variables itself. */
+  private paintChart(): void {
+    this.trendChartData = {
+      ...this.trendChartData,
+      datasets: [{
+        ...this.trendChartData.datasets[0],
+        borderColor: this.theme.color('--brand'),
+        backgroundColor: `rgba(${this.theme.color('--brand-rgb')}, 0.1)`,
+      }],
+    };
   }
 
   private updateChart(): void {

@@ -124,7 +124,7 @@ export interface SmsConfirmData {
         width: 56px;
         height: 56px;
         font-size: 56px;
-        color: #D4A843;
+        color: var(--brand);
       }
     }
     .scd-title {
@@ -149,8 +149,8 @@ export interface SmsConfirmData {
       align-items: center;
       gap: 8px;
       padding: 10px 14px;
-      background: rgba(212, 168, 67, 0.10);
-      border-left: 3px solid #D4A843;
+      background: rgba(var(--brand-rgb), 0.10);
+      border-left: 3px solid var(--brand);
       border-radius: 6px;
       color: #1a1a1a;
       font-size: 0.92rem;
@@ -198,7 +198,7 @@ export interface SmsConfirmData {
       text-transform: uppercase;
       color: #6b7280;
     }
-    .scd-stat-total .scd-stat-num { color: #B8860B; }
+    .scd-stat-total .scd-stat-num { color: var(--brand-dark); }
     .scd-stat-sep {
       font-size: 1.1rem;
       color: #9ca3af;
@@ -214,7 +214,7 @@ export interface SmsConfirmData {
       border-radius: 8px;
       font-size: 0.92rem;
       color: #1a1a1a;
-      strong { color: #B8860B; font-weight: 700; }
+      strong { color: var(--brand-dark); font-weight: 700; }
     }
     .scd-footnote, .scd-warn {
       display: flex;
@@ -248,7 +248,7 @@ export interface SmsConfirmData {
     :host-context(body.dark-theme) {
       .scd-title { color: #f5f5f5; }
       .scd-audience {
-        background: rgba(212, 168, 67, 0.18);
+        background: rgba(var(--brand-rgb), 0.18);
         color: #f5f5f5;
       }
       .scd-preview {
@@ -262,16 +262,16 @@ export interface SmsConfirmData {
       }
       .scd-stat-num { color: #f5f5f5; }
       .scd-stat-lbl { color: rgba(255, 255, 255, 0.55); }
-      .scd-stat-total .scd-stat-num { color: #f6c969; }
+      .scd-stat-total .scd-stat-num { color: var(--brand-bright); }
       .scd-stat-sep { color: rgba(255, 255, 255, 0.45); }
       .scd-rate {
         background: rgba(255, 255, 255, 0.03);
         border-color: rgba(255, 255, 255, 0.18);
         color: #f5f5f5;
-        strong { color: #f6c969; }
+        strong { color: var(--brand-bright); }
       }
       .scd-footnote { color: rgba(255, 255, 255, 0.65); }
-      .scd-warn     { color: #f6c969; }
+      .scd-warn     { color: var(--brand-bright); }
     }
   `],
 })

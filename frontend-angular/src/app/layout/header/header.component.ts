@@ -17,6 +17,7 @@ import { NotificationBusService } from '../../core/services/notification-bus.ser
 import { User, UserRole } from '../../core/models';
 import { ChangePasswordDialogComponent } from '../../shared/components/change-password-dialog/change-password-dialog.component';
 import { SiblingSwitcherComponent } from '../../shared/components/sibling-switcher/sibling-switcher.component';
+import { ThemePickerComponent } from '../../shared/components/theme-picker/theme-picker.component';
 
 @Component({
   selector: 'app-header',
@@ -34,6 +35,7 @@ import { SiblingSwitcherComponent } from '../../shared/components/sibling-switch
     MatDialogModule,
     MatSnackBarModule,
     SiblingSwitcherComponent,
+    ThemePickerComponent,
   ],
   templateUrl: './header.component.html',
   styleUrl: './header.component.scss',

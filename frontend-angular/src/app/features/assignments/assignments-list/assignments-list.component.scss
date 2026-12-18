@@ -1,5 +1,5 @@
-$gold: #D4A843;
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-dark: var(--brand-dark);
 
 .assignments-list-container {
   padding: 0;
@@ -65,7 +65,7 @@ $gold-dark: #B8860B;
 }
 
 .table-row:hover {
-  background-color: rgba(212, 168, 67, 0.04);
+  background-color: rgba(var(--brand-rgb), 0.04);
 }
 
 .clickable-row {

@@ -1,6 +1,6 @@
-$gold: #D4A843;
-$gold-light: rgba(212, 168, 67, 0.1);
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-light: rgba(var(--brand-rgb), 0.1);
+$gold-dark: var(--brand-dark);
 
 .subjects-container {
   /* Match other list pages — breadcrumb hugs the page edge. */
@@ -16,8 +16,8 @@ $gold-dark: #B8860B;
   border-radius: 12px;
   margin-bottom: 24px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-  border: 1px solid rgba(212, 168, 67, 0.15);
-  background: linear-gradient(135deg, rgba(212, 168, 67, 0.03) 0%, white 100%);
+  border: 1px solid rgba(var(--brand-rgb), 0.15);
+  background: linear-gradient(135deg, rgba(var(--brand-rgb), 0.03) 0%, white 100%);
 
   .info-icon {
     width: 48px;
@@ -258,7 +258,7 @@ $gold-dark: #B8860B;
 }
 
 .create-button {
-  background: linear-gradient(135deg, $gold 0%, $gold-dark 100%) !important;
+  background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%) !important;
   color: white !important;
 
   &:disabled {

@@ -1,5 +1,6 @@
 // Custom Theming for Angular Material
 @use '@angular/material' as mat;
+@use './styles/themes';
 
 // Self-hosted Material Icons — guarantees icons render even when the browser
 // can't reach Google Fonts (offline, firewall, etc.). The <link> in index.html
@@ -15,6 +16,8 @@ $frontend-angular-theme: mat.define-theme((
     theme-type: light,
     primary: mat.$yellow-palette,
     tertiary: mat.$orange-palette,
+    // Components read `--sys-*`, which each theme in styles/_themes.scss replaces.
+    use-system-variables: true,
   ),
   density: (
     scale: 0,
@@ -23,15 +26,12 @@ $frontend-angular-theme: mat.define-theme((
 
 :root {
   @include mat.all-component-themes($frontend-angular-theme);
+  @include mat.system-level-colors($frontend-angular-theme);
 }
 
-// ── Gold Theme Variables (matching React theme/index.ts) ─────────────
+// ── App variables ────────────────────────────────────────────────────
+// Brand colours and page backgrounds are in styles/_themes.scss.
 :root {
-  // Gold palette
-  --gold: #D4A843;
-  --gold-light: #E8C97A;
-  --gold-dark: #B8860B;
-
   // Black palette
   --black: #1A1A1A;
   --black-light: #2D2D2D;
@@ -39,8 +39,6 @@ $frontend-angular-theme: mat.define-theme((
 
   // Whites / backgrounds
   --white: #FFFFFF;
-  --off-white: #FAF8F5;
-  --warm-gray: #F5F0E8;
 
   // Semantic colors
   --success: #2E7D32;
@@ -54,18 +52,16 @@ $frontend-angular-theme: mat.define-theme((
   --text-disabled: rgba(26, 26, 26, 0.38);
 
   // Borders / dividers
-  --divider: rgba(212, 168, 67, 0.15);
-  --border: rgba(212, 168, 67, 0.1);
+  --divider: rgba(var(--brand-rgb), 0.15);
+  --border: rgba(var(--brand-rgb), 0.1);
 
   // Shadows
-  --shadow-sm: 0px 1px 3px rgba(26, 26, 26, 0.08), 0px 1px 2px rgba(212, 168, 67, 0.04);
-  --shadow-md: 0px 4px 12px rgba(26, 26, 26, 0.08), 0px 3px 8px rgba(212, 168, 67, 0.06);
-  --shadow-lg: 0px 8px 24px rgba(26, 26, 26, 0.08), 0px 4px 12px rgba(212, 168, 67, 0.1);
+  --shadow-sm: 0px 1px 3px rgba(26, 26, 26, 0.08), 0px 1px 2px rgba(var(--brand-rgb), 0.04);
+  --shadow-md: 0px 4px 12px rgba(26, 26, 26, 0.08), 0px 3px 8px rgba(var(--brand-rgb), 0.06);
+  --shadow-lg: 0px 8px 24px rgba(26, 26, 26, 0.08), 0px 4px 12px rgba(var(--brand-rgb), 0.1);
 
   // Layout
-  --sidebar-bg: #0D0D0D;
   --header-bg: #FFFFFF;
-  --content-bg: #FAF8F5;
 
   // Typography
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -93,7 +89,7 @@ body {
 
 // Custom selection color
 ::selection {
-  background-color: rgba(212, 168, 67, 0.25);
+  background-color: rgba(var(--brand-rgb), 0.25);
   color: #1A1A1A;
 }
 
@@ -114,12 +110,12 @@ a, button, input, select, textarea {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(212, 168, 67, 0.4);
+  background: rgba(var(--brand-rgb), 0.4);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(212, 168, 67, 0.6);
+  background: rgba(var(--brand-rgb), 0.6);
 }
 
 // ── Angular Material Component Overrides ─────────────────────────────
@@ -134,18 +130,18 @@ a, button, input, select, textarea {
 .mat-mdc-unelevated-button.mat-primary,
 .mat-mdc-raised-button.mat-primary,
 .mat-mdc-flat-button.mat-primary {
-  --mdc-filled-button-container-color: #D4A843;
+  --mdc-filled-button-container-color: var(--brand);
   --mdc-filled-button-label-text-color: #FFFFFF;
-  background: linear-gradient(135deg, #D4A843 0%, #B8860B 100%) !important;
+  background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%) !important;
   color: #FFFFFF !important;
   border-radius: 10px !important;
   font-weight: 600;
-  box-shadow: 0px 2px 8px rgba(212, 168, 67, 0.3);
+  box-shadow: 0px 2px 8px rgba(var(--brand-rgb), 0.3);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 
   &:hover {
-    background: linear-gradient(135deg, #E8C97A 0%, #D4A843 100%) !important;
-    box-shadow: 0px 4px 16px rgba(212, 168, 67, 0.4);
+    background: linear-gradient(135deg, var(--brand-fill-hover) 0%, var(--brand-fill) 100%) !important;
+    box-shadow: 0px 4px 16px rgba(var(--brand-rgb), 0.4);
     transform: translateY(-1px);
   }
 
@@ -155,39 +151,39 @@ a, button, input, select, textarea {
 }
 
 .mat-mdc-outlined-button.mat-primary {
-  border-color: #D4A843 !important;
-  color: #B8860B !important;
+  border-color: var(--brand) !important;
+  color: var(--brand-dark) !important;
   border-width: 2px !important;
   border-radius: 10px !important;
   font-weight: 600;
 
   &:hover {
-    background-color: rgba(212, 168, 67, 0.06) !important;
-    border-color: #B8860B !important;
+    background-color: rgba(var(--brand-rgb), 0.06) !important;
+    border-color: var(--brand-dark) !important;
   }
 }
 
 .mat-mdc-fab.mat-primary,
 .mat-mdc-mini-fab.mat-primary {
-  --mdc-fab-container-color: #D4A843;
-  background: linear-gradient(135deg, #D4A843 0%, #B8860B 100%) !important;
+  --mdc-fab-container-color: var(--brand);
+  background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%) !important;
   color: #FFFFFF !important;
 
   &:hover {
-    background: linear-gradient(135deg, #E8C97A 0%, #D4A843 100%) !important;
+    background: linear-gradient(135deg, var(--brand-fill-hover) 0%, var(--brand-fill) 100%) !important;
   }
 }
 
 // Cards
 .mat-mdc-card {
   border-radius: 14px !important;
-  border: 1px solid rgba(212, 168, 67, 0.1);
-  box-shadow: 0px 2px 8px rgba(26, 26, 26, 0.04), 0px 1px 4px rgba(212, 168, 67, 0.06) !important;
+  border: 1px solid rgba(var(--brand-rgb), 0.1);
+  box-shadow: 0px 2px 8px rgba(26, 26, 26, 0.04), 0px 1px 4px rgba(var(--brand-rgb), 0.06) !important;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 
   &:hover {
-    box-shadow: 0px 8px 24px rgba(26, 26, 26, 0.08), 0px 4px 12px rgba(212, 168, 67, 0.1) !important;
-    border-color: rgba(212, 168, 67, 0.25);
+    box-shadow: 0px 8px 24px rgba(26, 26, 26, 0.08), 0px 4px 12px rgba(var(--brand-rgb), 0.1) !important;
+    border-color: rgba(var(--brand-rgb), 0.25);
   }
 }
 
@@ -202,7 +198,7 @@ a, button, input, select, textarea {
 // Paper / surfaces
 .mat-mdc-dialog-container .mdc-dialog__surface {
   border-radius: 18px !important;
-  border: 1px solid rgba(212, 168, 67, 0.15);
+  border: 1px solid rgba(var(--brand-rgb), 0.15);
 }
 
 // Form fields
@@ -217,50 +213,50 @@ a, button, input, select, textarea {
   &:hover .mdc-notched-outline__leading,
   &:hover .mdc-notched-outline__trailing,
   &:hover .mdc-notched-outline__notch {
-    border-color: #D4A843 !important;
+    border-color: var(--brand) !important;
   }
 
   &.mat-focused {
     .mdc-notched-outline__leading,
     .mdc-notched-outline__trailing,
     .mdc-notched-outline__notch {
-      border-color: #D4A843 !important;
+      border-color: var(--brand) !important;
       border-width: 2px !important;
     }
   }
 }
 
 .mat-mdc-form-field.mat-focused .mat-mdc-floating-label {
-  color: #B8860B !important;
+  color: var(--brand-dark) !important;
 }
 
 // Tables
 .mat-mdc-header-row {
   .mat-mdc-header-cell {
     font-weight: 600;
-    background-color: rgba(212, 168, 67, 0.06);
-    border-bottom: 2px solid rgba(212, 168, 67, 0.2);
+    background-color: rgba(var(--brand-rgb), 0.06);
+    border-bottom: 2px solid rgba(var(--brand-rgb), 0.2);
     color: var(--black);
   }
 }
 
 .mat-mdc-cell {
   padding: 12px 16px;
-  border-bottom: 1px solid rgba(212, 168, 67, 0.08);
+  border-bottom: 1px solid rgba(var(--brand-rgb), 0.08);
 }
 
 .mat-mdc-row {
   transition: background-color 0.2s ease;
 
   &:hover {
-    background-color: rgba(212, 168, 67, 0.04);
+    background-color: rgba(var(--brand-rgb), 0.04);
   }
 }
 
 // Chips
 .mat-mdc-chip.mat-primary {
-  --mdc-chip-elevated-container-color: rgba(212, 168, 67, 0.12);
-  --mdc-chip-label-text-color: #B8860B;
+  --mdc-chip-elevated-container-color: rgba(var(--brand-rgb), 0.12);
+  --mdc-chip-label-text-color: var(--brand-dark);
   font-weight: 500;
   border-radius: 8px !important;
 }
@@ -269,7 +265,7 @@ a, button, input, select, textarea {
 .mat-mdc-tab-group {
   .mat-mdc-tab-header {
     .mdc-tab-indicator__content--underline {
-      border-color: #D4A843 !important;
+      border-color: var(--brand) !important;
       border-width: 3px;
       border-top-left-radius: 3px;
       border-top-right-radius: 3px;
@@ -278,7 +274,7 @@ a, button, input, select, textarea {
 
   .mat-mdc-tab.mdc-tab--active {
     .mdc-tab__text-label {
-      color: #B8860B !important;
+      color: var(--brand-dark) !important;
       font-weight: 600;
     }
   }
@@ -296,25 +292,25 @@ a, button, input, select, textarea {
 
 // Progress bars
 .mat-mdc-progress-bar {
-  --mdc-linear-progress-active-indicator-color: #D4A843;
+  --mdc-linear-progress-active-indicator-color: var(--brand);
   border-radius: 4px;
   height: 6px;
 
   .mdc-linear-progress__bar-inner {
-    background: linear-gradient(90deg, #B8860B, #D4A843, #E8C97A) !important;
+    background: linear-gradient(90deg, var(--brand-dark), var(--brand), var(--brand-light)) !important;
     border-radius: 4px;
   }
 }
 
 .mat-mdc-progress-spinner {
-  --mdc-circular-progress-active-indicator-color: #D4A843;
+  --mdc-circular-progress-active-indicator-color: var(--brand);
 }
 
 // Tooltips
 .mat-mdc-tooltip {
   --mdc-plain-tooltip-container-color: #1A1A1A;
   border-radius: 8px !important;
-  border: 1px solid rgba(212, 168, 67, 0.2);
+  border: 1px solid rgba(var(--brand-rgb), 0.2);
   font-size: 0.75rem;
 }
 
@@ -347,15 +343,15 @@ a, button, input, select, textarea {
 
 // ── Active Sidebar Link ──────────────────────────────────────────────
 .active-link {
-  background-color: rgba(212, 168, 67, 0.15) !important;
-  color: #D4A843 !important;
+  background-color: rgba(var(--brand-rgb), 0.15) !important;
+  color: var(--brand) !important;
 
   .mat-icon {
-    color: #D4A843 !important;
+    color: var(--brand) !important;
   }
 
   .mdc-list-item__primary-text {
-    color: #D4A843 !important;
+    color: var(--brand) !important;
   }
 }
 
@@ -368,14 +364,14 @@ a, button, input, select, textarea {
 }
 
 .gold-gradient-text {
-  background: linear-gradient(135deg, #D4A843, #B8860B);
+  background: linear-gradient(135deg, var(--brand-fill), var(--brand-fill-end));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
 
 .gold-gradient-btn {
-  background: linear-gradient(135deg, #D4A843 0%, #B8860B 100%);
+  background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%);
   color: #FFFFFF;
   border: none;
   border-radius: 10px;
@@ -383,11 +379,11 @@ a, button, input, select, textarea {
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
-  box-shadow: 0px 2px 8px rgba(212, 168, 67, 0.3);
+  box-shadow: 0px 2px 8px rgba(var(--brand-rgb), 0.3);
 
   &:hover {
-    background: linear-gradient(135deg, #E8C97A 0%, #D4A843 100%);
-    box-shadow: 0px 4px 16px rgba(212, 168, 67, 0.4);
+    background: linear-gradient(135deg, var(--brand-fill-hover) 0%, var(--brand-fill) 100%);
+    box-shadow: 0px 4px 16px rgba(var(--brand-rgb), 0.4);
     transform: translateY(-1px);
   }
 }
@@ -420,8 +416,8 @@ a, button, input, select, textarea {
 }
 
 @keyframes goldGlow {
-  0%, 100% { box-shadow: 0 0 5px rgba(212, 168, 67, 0.3); }
-  50% { box-shadow: 0 0 20px rgba(212, 168, 67, 0.5), 0 0 40px rgba(212, 168, 67, 0.2); }
+  0%, 100% { box-shadow: 0 0 5px rgba(var(--brand-rgb), 0.3); }
+  50% { box-shadow: 0 0 20px rgba(var(--brand-rgb), 0.5), 0 0 40px rgba(var(--brand-rgb), 0.2); }
 }
 
 @keyframes pulse {
@@ -652,8 +648,8 @@ a, button, input, select, textarea {
     font-weight: 700;
     padding: 2px 10px;
     border-radius: 999px;
-    background: rgba(212, 168, 67, 0.12);
-    color: #B8860B;
+    background: rgba(var(--brand-rgb), 0.12);
+    color: var(--brand-dark);
     white-space: nowrap;
   }
   .r-card__big {
@@ -709,7 +705,7 @@ body.dark-theme .r-card {
   .r-card__rows .row label { color: rgba(255,255,255,0.5); }
   .r-card__rows .row .value { color: #f0f0f0; }
   .r-card__inline   { color: rgba(255,255,255,0.65); strong { color: #f0f0f0; } }
-  .r-card__pill     { background: rgba(212,168,67,0.18); color: #E8C97A; }
+  .r-card__pill     { background: rgba(var(--brand-rgb),0.18); color: var(--brand-light); }
 }
 
 // Tablet portrait — between phone and desktop. Loosen a bit.
@@ -743,8 +739,8 @@ body.dark-theme {
   --text-primary: #E0E0E0;
   --text-secondary: rgba(224, 224, 224, 0.7);
   --text-disabled: rgba(224, 224, 224, 0.45);
-  --divider: rgba(212, 168, 67, 0.25);
-  --border: rgba(212, 168, 67, 0.18);
+  --divider: rgba(var(--brand-rgb), 0.25);
+  --border: rgba(var(--brand-rgb), 0.18);
 
   // Page background (Angular CDK mat-sidenav-content).
   .mat-sidenav-content,
@@ -759,7 +755,7 @@ body.dark-theme {
     .page-title { color: #FFFFFF !important; }
     .page-subtitle { color: rgba(224, 224, 224, 0.75) !important; }
     .breadcrumb-link { color: rgba(224, 224, 224, 0.75) !important; }
-    .breadcrumb-link:hover { color: #D4A843 !important; }
+    .breadcrumb-link:hover { color: var(--brand) !important; }
     .breadcrumb-text { color: rgba(224, 224, 224, 0.75) !important; }
     .breadcrumb-current { color: #FFFFFF !important; }
     .breadcrumb-separator { color: rgba(224, 224, 224, 0.45) !important; }
@@ -802,7 +798,7 @@ body.dark-theme {
 
   .mat-mdc-header-cell {
     background-color: #1E1E1E !important;
-    color: #D4A843 !important;
+    color: var(--brand) !important;
   }
 
   .mat-mdc-cell {
@@ -859,7 +855,7 @@ body.dark-theme {
   }
 
   a:not(.mat-mdc-button-base):not(:where(.nv-btn)) {
-    color: #D4A843 !important;
+    color: var(--brand) !important;
   }
 
   .mat-mdc-snack-bar-container {
@@ -925,12 +921,12 @@ body.dark-theme {
   .inbox-item,
   .timetable-card { background-color: #1A1A1A !important; color: #E0E0E0 !important; border-color: #333 !important; }
   .event-date-badge,
-  .holiday-date-badge { background-color: rgba(212,168,67,0.12) !important; color: #E0E0E0 !important; }
+  .holiday-date-badge { background-color: rgba(var(--brand-rgb),0.12) !important; color: #E0E0E0 !important; }
   .holiday-title,
   .holiday-dates,
   .holiday-description { color: #E0E0E0 !important; }
-  .inbox-item-icon { background-color: rgba(212,168,67,0.12) !important; }
-  .inbox-item-icon mat-icon { color: #E8C97A !important; }
+  .inbox-item-icon { background-color: rgba(var(--brand-rgb),0.12) !important; }
+  .inbox-item-icon mat-icon { color: var(--brand-light) !important; }
   .inbox-item-icon .unread-dot { border-color: #1A1A1A !important; }
   .inbox-item-title,
   .inbox-item-text,
@@ -944,15 +940,15 @@ body.dark-theme {
     box-shadow: 0 4px 12px rgba(0,0,0,0.4) !important;
   }
   .inbox-item.unread {
-    background: linear-gradient(135deg, rgba(212,168,67,0.18) 0%, #1A1A1A 70%) !important;
-    border-color: rgba(212,168,67,0.5) !important;
+    background: linear-gradient(135deg, rgba(var(--brand-rgb),0.18) 0%, #1A1A1A 70%) !important;
+    border-color: rgba(var(--brand-rgb),0.5) !important;
   }
   .inbox-item.unread:hover {
-    background: linear-gradient(135deg, rgba(212,168,67,0.28) 0%, #222222 70%) !important;
+    background: linear-gradient(135deg, rgba(var(--brand-rgb),0.28) 0%, #222222 70%) !important;
   }
   .inbox-item-type-chip {
-    background-color: rgba(212,168,67,0.22) !important;
-    color: #E8C97A !important;
+    background-color: rgba(var(--brand-rgb),0.22) !important;
+    color: var(--brand-light) !important;
   }
 
   // ── Mat overlays (dropdowns, autocompletes, menus) ────────
@@ -963,11 +959,11 @@ body.dark-theme {
   .mat-mdc-menu-panel {
     background: linear-gradient(180deg, #1F1F1F 0%, #161616 100%) !important;
     color: #E0E0E0 !important;
-    border: 1px solid rgba(212, 168, 67, 0.25) !important;
+    border: 1px solid rgba(var(--brand-rgb), 0.25) !important;
     border-radius: 12px !important;
     box-shadow:
       0 12px 32px rgba(0, 0, 0, 0.55),
-      0 4px 12px rgba(212, 168, 67, 0.12),
+      0 4px 12px rgba(var(--brand-rgb), 0.12),
       0 0 0 1px rgba(255, 255, 255, 0.02) inset !important;
   }
   .mat-mdc-option,
@@ -975,11 +971,11 @@ body.dark-theme {
     color: #E0E0E0 !important;
   }
   .mat-mdc-option:hover:not(.mdc-list-item--disabled) {
-    background: linear-gradient(90deg, rgba(212,168,67,0.2) 0%, rgba(212,168,67,0.08) 100%) !important;
+    background: linear-gradient(90deg, rgba(var(--brand-rgb),0.2) 0%, rgba(var(--brand-rgb),0.08) 100%) !important;
   }
   .mat-mdc-option.mdc-list-item--selected:not(.mdc-list-item--disabled) {
-    background: linear-gradient(90deg, rgba(212,168,67,0.28) 0%, rgba(212,168,67,0.1) 100%) !important;
-    color: #E8C97A !important;
+    background: linear-gradient(90deg, rgba(var(--brand-rgb),0.28) 0%, rgba(var(--brand-rgb),0.1) 100%) !important;
+    color: var(--brand-light) !important;
   }
 
   // Tabs body content (e.g. Events page tabs)
@@ -989,16 +985,16 @@ body.dark-theme {
   .mat-datepicker-content {
     background: linear-gradient(180deg, #1F1F1F 0%, #161616 100%) !important;
     color: #E0E0E0 !important;
-    border: 1px solid rgba(212, 168, 67, 0.25) !important;
+    border: 1px solid rgba(var(--brand-rgb), 0.25) !important;
     border-radius: 12px !important;
     box-shadow:
       0 12px 32px rgba(0, 0, 0, 0.55),
-      0 4px 12px rgba(212, 168, 67, 0.12) !important;
+      0 4px 12px rgba(var(--brand-rgb), 0.12) !important;
   }
   .mat-calendar-body-cell-content { color: #E0E0E0 !important; }
   .mat-calendar-arrow { fill: #E0E0E0 !important; }
   .mat-calendar-body-selected {
-    background: linear-gradient(135deg, #D4A843 0%, #B8860B 100%) !important;
+    background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%) !important;
     color: #1A1A1A !important;
   }
 
@@ -1049,8 +1045,8 @@ body.dark-theme {
   // .notif-rail is the left-side nav strip; styled white in light theme.
   .notif-rail { background-color: #1A1A1A !important; border-color: #333 !important; }
   .notif-rail .rail-item { color: #C0C0C0 !important; }
-  .notif-rail .rail-item:hover { background-color: rgba(212,168,67,0.08) !important; color: #E0E0E0 !important; }
-  .notif-rail .rail-item.active { background: rgba(212,168,67,0.18) !important; color: #E8C97A !important; }
+  .notif-rail .rail-item:hover { background-color: rgba(var(--brand-rgb),0.08) !important; color: #E0E0E0 !important; }
+  .notif-rail .rail-item.active { background: rgba(var(--brand-rgb),0.18) !important; color: var(--brand-light) !important; }
 
   // ── Report Cards: "Showing: <type>" chip row + Download button ──
   // Material chips style their interior via the MDC text-label class, so a
@@ -1058,35 +1054,35 @@ body.dark-theme {
   // surface var so the gold tint actually shows.
   .context-chip-row .ctx-chip,
   .context-chip-row mat-chip {
-    --mdc-chip-elevated-container-color: rgba(212,168,67,0.22) !important;
-    --mdc-chip-label-text-color: #E8C97A !important;
-    background-color: rgba(212,168,67,0.22) !important;
-    color: #E8C97A !important;
-    border: 1px solid rgba(212,168,67,0.5) !important;
+    --mdc-chip-elevated-container-color: rgba(var(--brand-rgb),0.22) !important;
+    --mdc-chip-label-text-color: var(--brand-light) !important;
+    background-color: rgba(var(--brand-rgb),0.22) !important;
+    color: var(--brand-light) !important;
+    border: 1px solid rgba(var(--brand-rgb),0.5) !important;
   }
   .context-chip-row .ctx-chip .mdc-evolution-chip__text-label,
   .context-chip-row mat-chip .mdc-evolution-chip__text-label,
   .context-chip-row .ctx-chip mat-icon,
-  .context-chip-row mat-chip mat-icon { color: #E8C97A !important; }
+  .context-chip-row mat-chip mat-icon { color: var(--brand-light) !important; }
 
   // Download All PDFs raised button (color="accent") — flat dark fill in
   // light mode is white-ish; force a visible gold-on-dark treatment.
   .header-actions .mat-mdc-raised-button {
-    background-color: rgba(212,168,67,0.22) !important;
-    color: #E8C97A !important;
-    border: 1px solid rgba(212,168,67,0.5) !important;
+    background-color: rgba(var(--brand-rgb),0.22) !important;
+    color: var(--brand-light) !important;
+    border: 1px solid rgba(var(--brand-rgb),0.5) !important;
   }
   .header-actions .mat-mdc-raised-button:not([disabled]):hover {
-    background-color: rgba(212,168,67,0.32) !important;
+    background-color: rgba(var(--brand-rgb),0.32) !important;
   }
   .header-actions .mat-mdc-raised-button[disabled] {
-    background-color: rgba(212,168,67,0.10) !important;
-    color: rgba(232,201,122,0.5) !important;
+    background-color: rgba(var(--brand-rgb),0.10) !important;
+    color: rgba(var(--brand-light-rgb),0.5) !important;
   }
   // Outlined "Download All PDFs" button in light mode is a white pill.
   .mat-mdc-outlined-button {
-    color: #E8C97A !important;
-    border-color: rgba(232, 201, 122, 0.4) !important;
+    color: var(--brand-light) !important;
+    border-color: rgba(var(--brand-light-rgb), 0.4) !important;
   }
 
   // ── Exam Results: Top Performers list ─────────────────────
@@ -1115,14 +1111,14 @@ body.dark-theme {
   .calendar-day,
   .weekday-header { background-color: #1A1A1A !important; color: #E0E0E0 !important; border-color: #2A2A2A !important; }
   .calendar-day .day-num, .calendar-day { color: #C0C0C0 !important; }
-  .calendar-day.today { background: rgba(212,168,67,0.18) !important; }
-  .calendar-day.has-exam { background: rgba(212,168,67,0.10) !important; }
+  .calendar-day.today { background: rgba(var(--brand-rgb),0.18) !important; }
+  .calendar-day.has-exam { background: rgba(var(--brand-rgb),0.10) !important; }
 
   // ── Fees: Admission # badge / mat-chip variant ────────────
   // Admission chips inherit a near-white bg from light mode. Tone them down.
   td .mat-mdc-chip:not([class*="status-"]):not([class*="chip-"]) {
-    background-color: rgba(212,168,67,0.18) !important;
-    color: #E8C97A !important;
+    background-color: rgba(var(--brand-rgb),0.18) !important;
+    color: var(--brand-light) !important;
   }
 
   // ── Timetable Builder (custom <table>, not mat-table) ─────
@@ -1149,12 +1145,12 @@ body.dark-theme {
   .timetable-table .period-time { background: #141414 !important; color: #C0C0C0 !important; }
   // Period number column: keep the gold accent so the row index pops on dark.
   .timetable-table .period-number {
-    background: rgba(212,168,67,0.18) !important;
-    color: #E8C97A !important;
+    background: rgba(var(--brand-rgb),0.18) !important;
+    color: var(--brand-light) !important;
     font-weight: 700 !important;
   }
-  .timetable-table .lunch-break-row { background: rgba(212,168,67,0.10) !important; }
-  .timetable-table .lunch-cell { color: #E8C97A !important; }
+  .timetable-table .lunch-break-row { background: rgba(var(--brand-rgb),0.10) !important; }
+  .timetable-table .lunch-cell { color: var(--brand-light) !important; }
 
   // ── Events & Holidays dashboard card ──────────────────────
   .events-holidays-card {
@@ -1189,8 +1185,8 @@ body.dark-theme {
   // The active-year banner uses a `linear-gradient(..., rgba(gold,0.03), white)`
   // that ends in white — invisible label on dark mode. Override surface + text.
   .info-banner {
-    background: linear-gradient(135deg, rgba(212,168,67,0.18) 0%, #1A1A1A 100%) !important;
-    border-color: rgba(212,168,67,0.35) !important;
+    background: linear-gradient(135deg, rgba(var(--brand-rgb),0.18) 0%, #1A1A1A 100%) !important;
+    border-color: rgba(var(--brand-rgb),0.35) !important;
   }
   .info-banner .info-content strong { color: #F5F5F5 !important; }
   .info-banner .info-content p { color: rgba(224,224,224,0.7) !important; }

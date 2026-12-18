@@ -1,5 +1,5 @@
-$gold: #d4a843;
-$gold-dark: #b8860b;
+$gold: var(--brand);
+$gold-dark: var(--brand-dark);
 
 .my-oa {
   padding: 24px;
@@ -82,7 +82,7 @@ $gold-dark: #b8860b;
   font-size: 13px;
   font-weight: 600;
   padding: 4px 10px;
-  background: rgba($gold, 0.08);
+  background: rgba(var(--brand-rgb), 0.08);
   border-radius: 999px;
 
   mat-icon {
@@ -107,7 +107,7 @@ $gold-dark: #b8860b;
   width: 100%;
   padding: 14px 16px;
   background: #fff;
-  border: 1px solid #f1ecd9;
+  border: 1px solid var(--brand-line);
   border-left: 4px solid $gold;
   border-radius: 12px;
   text-align: left;
@@ -118,7 +118,7 @@ $gold-dark: #b8860b;
 
   &:hover,
   &:focus-visible {
-    background: rgba($gold, 0.06);
+    background: rgba(var(--brand-rgb), 0.06);
     transform: translateY(-1px);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
     outline: none;
@@ -149,7 +149,7 @@ $gold-dark: #b8860b;
 
 .my-oa-item-type {
   padding: 2px 8px;
-  background: rgba($gold, 0.18);
+  background: rgba(var(--brand-rgb), 0.18);
   color: $gold-dark;
   border-radius: 999px;
   font-size: 10.5px;
@@ -213,7 +213,7 @@ $gold-dark: #b8860b;
   gap: 3px;
   margin-top: 4px;
   padding: 2px 8px;
-  background: rgba($gold, 0.14);
+  background: rgba(var(--brand-rgb), 0.14);
   color: $gold-dark;
   border-radius: 999px;
   font-size: 11px;
@@ -242,12 +242,12 @@ $gold-dark: #b8860b;
   margin: 18px 0 8px;
 
   button {
-    background: rgba($gold, 0.08);
+    background: rgba(var(--brand-rgb), 0.08);
     color: $gold-dark;
     transition: background 0.12s ease;
 
     &:hover:not([disabled]) {
-      background: rgba($gold, 0.2);
+      background: rgba(var(--brand-rgb), 0.2);
     }
 
     &[disabled] {
@@ -333,7 +333,7 @@ $gold-dark: #b8860b;
   justify-content: space-between;
   gap: 12px;
   padding: 14px 16px;
-  background: linear-gradient(135deg, rgba($gold, 0.1), rgba($gold, 0.02));
+  background: linear-gradient(135deg, rgba(var(--brand-rgb), 0.1), rgba(var(--brand-rgb), 0.02));
   border-radius: 10px;
   margin-bottom: 12px;
 }
@@ -343,7 +343,7 @@ $gold-dark: #b8860b;
   align-items: center;
   gap: 10px;
   padding: 12px 14px;
-  background: linear-gradient(135deg, rgba($gold-dark, 0.14), rgba($gold, 0.05));
+  background: linear-gradient(135deg, rgba(var(--brand-dark-rgb), 0.14), rgba(var(--brand-rgb), 0.05));
   border-left: 4px solid $gold-dark;
   border-radius: 10px;
   margin-bottom: 12px;
@@ -391,7 +391,7 @@ $gold-dark: #b8860b;
 
 .my-oa-type {
   padding: 2px 10px;
-  background: rgba($gold, 0.18);
+  background: rgba(var(--brand-rgb), 0.18);
   color: $gold-dark;
   border-radius: 999px;
   font-size: 11px;

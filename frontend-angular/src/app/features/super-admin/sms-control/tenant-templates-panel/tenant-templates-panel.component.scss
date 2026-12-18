@@ -1,6 +1,6 @@
-$gold: #c19c2c;
-$gold-soft: rgba(193, 156, 44, 0.12);
-$gold-dark: #8a6f1d;
+$gold: var(--brand-mid);
+$gold-soft: rgba(var(--brand-mid-rgb), 0.12);
+$gold-dark: var(--brand-ink-2);
 $ready-green: #2e7d32;
 $ready-green-soft: #e6f4ea;
 $panel-bg: #ffffff;
@@ -73,7 +73,7 @@ $border: #e5e7eb;
 
   &--editing {
     border-color: $gold;
-    box-shadow: 0 0 0 3px rgba(193, 156, 44, 0.15);
+    box-shadow: 0 0 0 3px rgba(var(--brand-mid-rgb), 0.15);
   }
 }
 .ttp-section__head {
@@ -221,7 +221,7 @@ $border: #e5e7eb;
 }
 .ttp-var-legend {
   background: #fafaf6;
-  border: 1px dashed #e2d9b9;
+  border: 1px dashed var(--brand-line-strong);
   border-radius: 8px;
   padding: 10px 14px;
   margin: 0 0 8px;
@@ -287,8 +287,8 @@ $border: #e5e7eb;
     color: rgba(255, 255, 255, 0.6);
   }
   .ttp-var-legend {
-    background: rgba(193, 156, 44, 0.08);
-    border-color: rgba(193, 156, 44, 0.4);
+    background: rgba(var(--brand-mid-rgb), 0.08);
+    border-color: rgba(var(--brand-mid-rgb), 0.4);
     ol { color: rgba(255, 255, 255, 0.75); }
   }
 }

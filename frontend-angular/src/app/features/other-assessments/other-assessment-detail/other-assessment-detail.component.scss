@@ -1,5 +1,5 @@
-$gold: #d4a843;
-$gold-dark: #b8860b;
+$gold: var(--brand);
+$gold-dark: var(--brand-dark);
 
 .oa-detail {
   padding: 24px;
@@ -62,7 +62,7 @@ $gold-dark: #b8860b;
   overflow-x: auto;
   border-radius: 12px;
   background: #fff;
-  border: 1px solid #f1ecd9;
+  border: 1px solid var(--brand-line);
 }
 
 .oa-table {
@@ -77,21 +77,21 @@ $gold-dark: #b8860b;
   }
 
   thead th {
-    background: rgba($gold, 0.08);
+    background: rgba(var(--brand-rgb), 0.08);
     color: #1f2937;
     text-align: left;
     font-weight: 700;
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    border-bottom: 1px solid rgba($gold, 0.22);
+    border-bottom: 1px solid rgba(var(--brand-rgb), 0.22);
   }
 
   tbody tr {
     border-bottom: 1px solid rgba(0, 0, 0, 0.05);
     transition: background 0.12s ease;
 
-    &:hover { background: rgba($gold, 0.05); }
+    &:hover { background: rgba(var(--brand-rgb), 0.05); }
     &:last-child { border-bottom: none; }
   }
 
@@ -129,7 +129,7 @@ $gold-dark: #b8860b;
 .oa-rank-chip {
   display: inline-block;
   padding: 2px 10px;
-  background: rgba($gold, 0.18);
+  background: rgba(var(--brand-rgb), 0.18);
   color: $gold-dark;
   border-radius: 999px;
   font-size: 12px;
@@ -202,10 +202,10 @@ $gold-dark: #b8860b;
 .oa-notify-btn {
   min-width: 130px;
   color: $gold-dark;
-  border-color: rgba($gold-dark, 0.55);
+  border-color: rgba(var(--brand-dark-rgb), 0.55);
 
   &:not([disabled]):hover {
-    background: rgba($gold, 0.1);
+    background: rgba(var(--brand-rgb), 0.1);
   }
 
   &[disabled] {
@@ -233,7 +233,7 @@ $gold-dark: #b8860b;
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  background: rgba($gold, 0.08);
+  background: rgba(var(--brand-rgb), 0.08);
   border-radius: 10px;
 
   mat-icon {
@@ -244,7 +244,7 @@ $gold-dark: #b8860b;
   }
 
   &.total {
-    background: linear-gradient(135deg, rgba($gold-dark, 0.14), rgba($gold, 0.06));
+    background: linear-gradient(135deg, rgba(var(--brand-dark-rgb), 0.14), rgba(var(--brand-rgb), 0.06));
     border-left: 4px solid $gold-dark;
   }
 }
@@ -382,8 +382,8 @@ $gold-dark: #b8860b;
   align-items: center;
   gap: 14px;
   padding: 14px 16px;
-  background: rgba($gold, 0.06);
-  border: 1px solid rgba($gold, 0.24);
+  background: rgba(var(--brand-rgb), 0.06);
+  border: 1px solid rgba(var(--brand-rgb), 0.24);
   border-left: 4px solid $gold-dark;
   border-radius: 12px;
   color: inherit;
@@ -394,7 +394,7 @@ $gold-dark: #b8860b;
 
   &:hover,
   &:focus-visible {
-    background: rgba($gold, 0.14);
+    background: rgba(var(--brand-rgb), 0.14);
     transform: translateY(-1px);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
     outline: none;
@@ -443,7 +443,7 @@ $gold-dark: #b8860b;
   margin-top: 12px;
   padding: 12px;
   background: #fff;
-  border: 1px solid rgba($gold, 0.35);
+  border: 1px solid rgba(var(--brand-rgb), 0.35);
   border-radius: 10px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
 }

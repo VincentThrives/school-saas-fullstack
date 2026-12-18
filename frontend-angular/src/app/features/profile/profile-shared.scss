@@ -3,9 +3,9 @@
 // per-role differences (parent contact, qualification, etc.) are swapped in
 // at the template level only.
 
-$gold:        #D4A843;
-$gold-dark:   #B8860B;
-$gold-light:  rgba(212, 168, 67, 0.08);
+$gold:        var(--brand);
+$gold-dark:   var(--brand-dark);
+$gold-light:  rgba(var(--brand-rgb), 0.08);
 
 .profile-page {
   display: flex;
@@ -80,14 +80,14 @@ $gold-light:  rgba(212, 168, 67, 0.08);
   width: 84px;
   height: 84px;
   border-radius: 50%;
-  background: linear-gradient(135deg, $gold, $gold-dark);
+  background: linear-gradient(135deg, var(--brand-fill), var(--brand-fill-end));
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 700;
   font-size: 2rem;
-  box-shadow: 0 4px 12px rgba(212, 168, 67, 0.3);
+  box-shadow: 0 4px 12px rgba(var(--brand-rgb), 0.3);
   overflow: hidden;
   flex-shrink: 0;
 
@@ -169,7 +169,7 @@ $gold-light:  rgba(212, 168, 67, 0.08);
   gap: 8px;
   padding: 10px 14px;
   border-radius: 8px;
-  background: rgba(212, 168, 67, 0.08);
+  background: rgba(var(--brand-rgb), 0.08);
   color: rgba(0, 0, 0, 0.6);
   font-size: 0.82rem;
 
@@ -238,9 +238,9 @@ $gold-light:  rgba(212, 168, 67, 0.08);
     }
   }
   .readonly-hint {
-    background: rgba(212, 168, 67, 0.12);
+    background: rgba(var(--brand-rgb), 0.12);
     color: rgba(255, 255, 255, 0.65);
-    mat-icon { color: #E8C97A; }
+    mat-icon { color: var(--brand-light); }
   }
   .security-row {
     .security-info {

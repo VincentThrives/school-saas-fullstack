@@ -1,6 +1,6 @@
 h2[mat-dialog-title] {
   display: flex; align-items: center; gap: 8px;
-  mat-icon { color: #B8860B; }
+  mat-icon { color: var(--brand-dark); }
 }
 
 .apply-content {
@@ -39,19 +39,19 @@ h2[mat-dialog-title] {
 }
 
 .preview {
-  background: #fff7db;
-  border: 1px solid #f0d9a6;
+  background: var(--brand-tint);
+  border: 1px solid var(--brand-line-strong);
   border-radius: 8px;
   padding: 10px 12px;
   margin-top: 4px;
   font-size: 13px;
-  color: #4a3a10;
+  color: var(--brand-ink-deep);
 
   .preview-line {
     display: flex; align-items: center; gap: 8px;
     &:not(:first-child) { margin-top: 4px; }
   }
-  .preview-icon { color: #B8860B; font-size: 18px; width: 18px; height: 18px; }
+  .preview-icon { color: var(--brand-dark); font-size: 18px; width: 18px; height: 18px; }
   .warn { color: #b91c1c; }
   .warn-text { font-weight: 500; }
 }

@@ -1,5 +1,5 @@
-$gold:      #D4A843;
-$gold-dark: #B8860B;
+$gold:      var(--brand);
+$gold-dark: var(--brand-dark);
 $ink:       #1a1a1a;
 $muted:     #64748b;
 
@@ -90,7 +90,7 @@ $muted:     #64748b;
   align-items: center;
   padding: 8px 12px;
   border-radius: 10px;
-  background: #fbfaf5;
+  background: var(--brand-paper);
   border: 1px solid rgba(148, 163, 184, 0.14);
 
   > mat-icon {
@@ -98,7 +98,7 @@ $muted:     #64748b;
     height: 26px;
     font-size: 16px;
     border-radius: 6px;
-    background: linear-gradient(135deg, $gold 0%, $gold-dark 100%);
+    background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%);
     color: #ffffff;
     display: flex;
     align-items: center;
@@ -151,13 +151,13 @@ $muted:     #64748b;
   align-items: center;
   padding: 8px 12px;
   border-radius: 10px;
-  background: #fbfaf5;
+  background: var(--brand-paper);
   border: 1px solid rgba(148, 163, 184, 0.14);
 
   > mat-icon {
     width: 26px; height: 26px; font-size: 16px;
     border-radius: 6px;
-    background: linear-gradient(135deg, $gold 0%, $gold-dark 100%);
+    background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%);
     color: #ffffff;
     display: flex; align-items: center; justify-content: center;
     flex-shrink: 0;
@@ -349,7 +349,7 @@ $muted:     #64748b;
   .dd-date { color: #f5f5f5; }
   .dd-cell-value, .dd-reg-title { color: #f5f5f5; }
   .dd-cell, .dd-source, .dd-remarks {
-    background: #22201a;
+    background: var(--brand-night-2);
     border-color: rgba(148, 163, 184, 0.20);
   }
   .dd-remarks .dd-cell-value { color: #cbd5e1; }

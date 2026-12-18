@@ -1,4 +1,4 @@
-$gold: #D4A843;
+$gold: var(--brand);
 
 .hr-daily-container { padding: 0; }
 
@@ -30,13 +30,13 @@ $gold: #D4A843;
   height: 42px !important;
   padding: 0 20px !important;
   border-radius: 21px !important;
-  background: linear-gradient(135deg, #D4A843 0%, #B8860B 100%) !important;
+  background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%) !important;
   color: #ffffff !important;
   font-weight: 600 !important;
-  box-shadow: 0 3px 10px rgba(199, 150, 47, 0.28) !important;
+  box-shadow: 0 3px 10px rgba(var(--brand-mid-rgb), 0.28) !important;
 
   mat-icon { margin-right: 6px; vertical-align: middle; }
-  &:hover { box-shadow: 0 5px 14px rgba(199, 150, 47, 0.38) !important; }
+  &:hover { box-shadow: 0 5px 14px rgba(var(--brand-mid-rgb), 0.38) !important; }
 }
 
 .col-actions {

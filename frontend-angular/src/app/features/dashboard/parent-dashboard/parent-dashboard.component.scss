@@ -1,5 +1,5 @@
-$gold: #D4A843;
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-dark: var(--brand-dark);
 
 .parent-dashboard {
   &__header {
@@ -147,7 +147,7 @@ $gold-dark: #B8860B;
   &__pay-btn {
     width: 100%;
     margin-top: 8px;
-    background: linear-gradient(135deg, $gold 0%, $gold-dark 100%) !important;
+    background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%) !important;
     color: white !important;
     border-radius: 8px;
   }
@@ -217,7 +217,7 @@ $gold-dark: #B8860B;
     }
 
     &--primary {
-      background-color: rgba($gold, 0.1);
+      background-color: rgba(var(--brand-rgb), 0.1);
       color: $gold-dark;
     }
   }

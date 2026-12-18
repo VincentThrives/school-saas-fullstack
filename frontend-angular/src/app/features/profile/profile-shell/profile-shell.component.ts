@@ -67,7 +67,7 @@ import { RouterLink } from '@angular/router';
       h3 { margin: 0 0 8px; font-size: 1.1rem; color: #1a1a1a; }
       p  { margin: 0 0 16px; font-size: 0.9rem; }
       .link {
-        color: #B8860B;
+        color: var(--brand-dark);
         text-decoration: none;
         font-weight: 600;
         &:hover { text-decoration: underline; }
@@ -78,7 +78,7 @@ import { RouterLink } from '@angular/router';
       color: rgba(255,255,255,0.6);
       mat-icon { color: rgba(255,255,255,0.25); }
       h3 { color: #f0f0f0; }
-      .link { color: #E8C97A; }
+      .link { color: var(--brand-light); }
     }
   `],
 })

@@ -1,5 +1,5 @@
-$gold: #D4A843;
-$gold-dark: #B8860B;
+$gold: var(--brand);
+$gold-dark: var(--brand-dark);
 
 .school-selector {
   padding: 0;
@@ -67,8 +67,8 @@ $gold-dark: #B8860B;
 
   &:hover {
     transform: translateY(-4px);
-    box-shadow: 0 8px 24px rgba(212, 168, 67, 0.2);
-    border-color: rgba(212, 168, 67, 0.3);
+    box-shadow: 0 8px 24px rgba(var(--brand-rgb), 0.2);
+    border-color: rgba(var(--brand-rgb), 0.3);
   }
 
   &:focus {
@@ -163,7 +163,7 @@ $gold-dark: #B8860B;
 }
 
 .plan-standard {
-  background: rgba(212, 168, 67, 0.15);
+  background: rgba(var(--brand-rgb), 0.15);
   color: $gold-dark;
 }
 
@@ -237,7 +237,7 @@ $gold-dark: #B8860B;
   }
 
   &:hover {
-    background: rgba(212, 168, 67, 0.08) !important;
+    background: rgba(var(--brand-rgb), 0.08) !important;
   }
 }
 
@@ -268,7 +268,7 @@ $gold-dark: #B8860B;
   .school-name { color: #E0E0E0; }
   .school-card {
     border-color: #333;
-    &:hover { border-color: rgba(212, 168, 67, 0.4); }
+    &:hover { border-color: rgba(var(--brand-rgb), 0.4); }
   }
 }
 
