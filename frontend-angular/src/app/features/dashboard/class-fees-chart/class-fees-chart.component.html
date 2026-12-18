@@ -1,0 +1,69 @@
+<section class="nv-card" aria-labelledby="class-fees-title">
+  <header class="head">
+    <div class="head__icon"><mat-icon>payments</mat-icon></div>
+    <h3 id="class-fees-title">Class-wise Fees</h3>
+    <b class="nv-pill nv-pill--gold">{{ yearLabel || 'Current year' }}</b>
+    <div class="legend" *ngIf="total.due">
+      <div><i class="is-collected"></i>Collected <b>{{ total.paid | inr }}</b> ({{ total.percent }}%)</div>
+      <div><i class="is-pending"></i>Pending <b>{{ total.pending | inr }}</b></div>
+    </div>
+    <a class="nv-btn nv-btn--soft nv-btn--sm" routerLink="/fees/payments" *ngIf="canOpenFees">
+      View all <mat-icon>arrow_forward</mat-icon>
+    </a>
+  </header>
+
+  <div class="nv-loading" *ngIf="state === 'loading'"><mat-spinner diameter="28"></mat-spinner></div>
+
+  <div class="message" *ngIf="state === 'failed'">
+    <mat-icon>cloud_off</mat-icon> Fees could not be loaded.
+    <button type="button" class="nv-btn nv-btn--outline nv-btn--sm" (click)="load()">Try again</button>
+  </div>
+
+  <div class="message" *ngIf="state === 'ready' && !columns.length">
+    <mat-icon>info</mat-icon> No students in this academic year yet.
+  </div>
+
+  <div class="area" #area *ngIf="state === 'ready' && columns.length" (mouseleave)="tip = null">
+    <ng-container *ngIf="total.due">
+      <div class="line" aria-hidden="true" *ngFor="let t of ticks" [style.--at]="t.at"><b>{{ t.label }}</b></div>
+    </ng-container>
+
+    <div class="columns" (scroll)="tip = null">
+      <a class="column" *ngFor="let c of columns; trackBy: trackById"
+         [class.column--link]="c.link"
+         [routerLink]="c.link?.path" [queryParams]="c.link?.query"
+         [attr.role]="c.link ? null : 'img'" [attr.tabindex]="c.link ? null : 0"
+         [attr.aria-label]="c.summary"
+         (mouseenter)="showTip(c, $event)" (focus)="showTip(c, $event)" (blur)="tip = null">
+        <div class="column__plot">
+          <ng-container *ngIf="c.hasFees; else noFees">
+            <b class="column__value">{{ c.percent }}%</b>
+            <div class="bar" [style.--height]="c.height">
+              <i class="is-pending" *ngIf="c.filled < 1"></i>
+              <i class="is-collected" *ngIf="c.filled" [style.flex-basis.%]="c.filled * 100"></i>
+            </div>
+          </ng-container>
+          <ng-template #noFees>
+            <b class="column__value column__value--none">No fees</b>
+            <div class="bar bar--none"></div>
+          </ng-template>
+        </div>
+        <div class="column__name">{{ c.name }}</div>
+      </a>
+    </div>
+
+    <div class="nv-tip tip" aria-hidden="true" *ngIf="tip?.column as c" [style.left.px]="tip!.left">
+      <strong>{{ c.name }}</strong>
+      <div>Students <b>{{ c.students | number }}</b></div>
+      <ng-container *ngIf="c.hasFees">
+        <div>Total fee <b>{{ c.due | inr }}</b></div>
+        <div><i class="is-collected"></i>Collected <b>{{ c.paid | inr }}</b></div>
+        <div><i class="is-pending"></i>Pending <b>{{ c.pending | inr }}</b></div>
+        <div>Not paid <b>{{ c.notPaid | number }}</b></div>
+        <div>Partly paid <b>{{ c.partial | number }}</b></div>
+      </ng-container>
+      <div class="tip__hint" *ngIf="c.link">{{ c.hasFees ? 'Click to open this class' : 'Click to set fees' }}</div>
+      <div class="tip__hint" *ngIf="!c.link && !c.hasFees">No fees set</div>
+    </div>
+  </div>
+</section>

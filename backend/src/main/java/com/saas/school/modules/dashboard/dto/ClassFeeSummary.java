@@ -15,6 +15,7 @@ public class ClassFeeSummary {
     private String className;
     private long studentCount;          // total roster size in the class for this year
     private long pendingStudents;       // students with balance > 0
+    private long partialStudents;       // of those, the ones who have paid something
     private double totalDue;            // sum of fee structure × students (ledger snapshot if present)
     private double totalPaid;           // sum of ledger.totalPaid
     private double totalPending;        // sum of what each student still owes
@@ -32,6 +33,9 @@ public class ClassFeeSummary {
 
     public long getPendingStudents() { return pendingStudents; }
     public void setPendingStudents(long pendingStudents) { this.pendingStudents = pendingStudents; }
+
+    public long getPartialStudents() { return partialStudents; }
+    public void setPartialStudents(long partialStudents) { this.partialStudents = partialStudents; }
 
     public double getTotalDue() { return totalDue; }
     public void setTotalDue(double totalDue) { this.totalDue = totalDue; }

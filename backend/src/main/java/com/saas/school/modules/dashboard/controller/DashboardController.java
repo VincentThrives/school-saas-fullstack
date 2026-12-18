@@ -193,6 +193,7 @@ public class DashboardController {
             if (studentDue - studentPaid > 0.0001) {
                 row.setPendingStudents(row.getPendingStudents() + 1);
                 row.setTotalPending(row.getTotalPending() + studentDue - studentPaid);
+                if (studentPaid > 0) row.setPartialStudents(row.getPartialStudents() + 1);
             }
             if (s.getStudentId() != null) studentsCovered.add(s.getStudentId());
         }
@@ -211,6 +212,7 @@ public class DashboardController {
             if (l.getBalance() > 0.0001) {
                 row.setPendingStudents(row.getPendingStudents() + 1);
                 row.setTotalPending(row.getTotalPending() + l.getBalance());
+                if (l.getTotalPaid() > 0) row.setPartialStudents(row.getPartialStudents() + 1);
             }
         }
 

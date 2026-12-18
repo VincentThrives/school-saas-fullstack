@@ -9,6 +9,7 @@ import { StatCardComponent } from '../../../shared/components/stat-card/stat-car
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { ClassFeesChartComponent } from '../class-fees-chart/class-fees-chart.component';
 
 interface UpcomingExamRow {
   name: string;
@@ -22,16 +23,6 @@ interface UpcomingEventRow {
   type: string;
 }
 
-interface ClassFeeRow {
-  classId: string;
-  className: string;
-  studentCount: number;
-  pendingStudents: number;
-  totalDue: number;
-  totalPaid: number;
-  totalPending: number;
-}
-
 @Component({
   selector: 'app-school-admin-dashboard',
   standalone: true,
@@ -43,6 +34,7 @@ interface ClassFeeRow {
     MatChipsModule,
     MatProgressSpinnerModule,
     StatCardComponent,
+    ClassFeesChartComponent,
     PageHeaderComponent,
   ],
   templateUrl: './school-admin-dashboard.component.html',
@@ -63,8 +55,8 @@ export class SchoolAdminDashboardComponent implements OnInit {
   upcomingEvents: UpcomingEventRow[] = [];
   isLoadingEvents = false;
 
-  feesByClass: ClassFeeRow[] = [];
-  isLoadingFees = false;
+  /** Null until the current year is known; the class-wise fees chart then loads. */
+  feesYearId: string | null = null;
 
   /** Current academic year scoping the dashboard data. */
   currentYearId = '';
@@ -103,48 +95,16 @@ export class SchoolAdminDashboardComponent implements OnInit {
         this.loadStats();
         this.loadUpcomingExams();
         this.loadUpcomingEvents();
-        this.loadFeesByClass();
+        this.feesYearId = this.currentYearId;
       },
       error: () => {
         // Even if years fail, still try to load; backend falls back to current year.
         this.loadStats();
         this.loadUpcomingExams();
         this.loadUpcomingEvents();
-        this.loadFeesByClass();
+        this.feesYearId = this.currentYearId;
       },
     });
-  }
-
-  // ── Class-wise fees ─────────────────────────────────────────
-  private loadFeesByClass(): void {
-    this.isLoadingFees = true;
-    this.apiService.getFeesByClass(this.currentYearId || undefined).subscribe({
-      next: (res) => {
-        this.feesByClass = (res?.data || []) as ClassFeeRow[];
-        this.isLoadingFees = false;
-      },
-      error: () => {
-        this.feesByClass = [];
-        this.isLoadingFees = false;
-      },
-    });
-  }
-
-  // ── Footer totals (computed from feesByClass for the table footer row) ──
-  get totalStudents(): number {
-    return this.feesByClass.reduce((sum, r) => sum + (r.studentCount || 0), 0);
-  }
-  get totalPendingStudents(): number {
-    return this.feesByClass.reduce((sum, r) => sum + (r.pendingStudents || 0), 0);
-  }
-  get totalDueAll(): number {
-    return this.feesByClass.reduce((sum, r) => sum + (r.totalDue || 0), 0);
-  }
-  get totalPaidAll(): number {
-    return this.feesByClass.reduce((sum, r) => sum + (r.totalPaid || 0), 0);
-  }
-  get totalPendingAll(): number {
-    return this.feesByClass.reduce((sum, r) => sum + (r.totalPending || 0), 0);
   }
 
   // ── Stat cards ──────────────────────────────────────────────
@@ -226,16 +186,6 @@ export class SchoolAdminDashboardComponent implements OnInit {
     if (!dateStr) return '-';
     return new Date(dateStr).toLocaleDateString(undefined, {
       day: '2-digit', month: 'short', year: 'numeric',
-    });
-  }
-
-  /** ₹ formatter — Indian grouping (1,23,456) with no decimals when round. */
-  formatMoney(amount: number): string {
-    const n = Number(amount) || 0;
-    const hasFraction = Math.round(n) !== n;
-    return '₹' + n.toLocaleString('en-IN', {
-      minimumFractionDigits: hasFraction ? 2 : 0,
-      maximumFractionDigits: 2,
     });
   }
 }

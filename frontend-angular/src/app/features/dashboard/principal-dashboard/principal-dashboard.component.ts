@@ -8,6 +8,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { StatCardComponent } from '../../../shared/components/stat-card/stat-card.component';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { ClassFeesChartComponent } from '../class-fees-chart/class-fees-chart.component';
 
 interface UpcomingExamRow {
   name: string;
@@ -19,16 +20,6 @@ interface UpcomingEventRow {
   title: string;
   startDate: string;
   type: string;
-}
-
-interface ClassFeeRow {
-  classId: string;
-  className: string;
-  studentCount: number;
-  pendingStudents: number;
-  totalDue: number;
-  totalPaid: number;
-  totalPending: number;
 }
 
 /**
@@ -48,6 +39,7 @@ interface ClassFeeRow {
     MatChipsModule,
     MatProgressSpinnerModule,
     StatCardComponent,
+    ClassFeesChartComponent,
   ],
   templateUrl: './principal-dashboard.component.html',
   styleUrl: './principal-dashboard.component.scss',
@@ -67,8 +59,8 @@ export class PrincipalDashboardComponent implements OnInit {
   upcomingEvents: UpcomingEventRow[] = [];
   isLoadingEvents = false;
 
-  feesByClass: ClassFeeRow[] = [];
-  isLoadingFees = false;
+  /** Null until the current year is known; the class-wise fees chart then loads. */
+  feesYearId: string | null = null;
 
   currentYearId = '';
   currentYearLabel = '';
@@ -102,45 +94,15 @@ export class PrincipalDashboardComponent implements OnInit {
         this.loadStats();
         this.loadUpcomingExams();
         this.loadUpcomingEvents();
-        this.loadFeesByClass();
+        this.feesYearId = this.currentYearId;
       },
       error: () => {
         this.loadStats();
         this.loadUpcomingExams();
         this.loadUpcomingEvents();
-        this.loadFeesByClass();
+        this.feesYearId = this.currentYearId;
       },
     });
-  }
-
-  private loadFeesByClass(): void {
-    this.isLoadingFees = true;
-    this.apiService.getFeesByClass(this.currentYearId || undefined).subscribe({
-      next: (res) => {
-        this.feesByClass = (res?.data || []) as ClassFeeRow[];
-        this.isLoadingFees = false;
-      },
-      error: () => {
-        this.feesByClass = [];
-        this.isLoadingFees = false;
-      },
-    });
-  }
-
-  get totalStudents(): number {
-    return this.feesByClass.reduce((sum, r) => sum + (r.studentCount || 0), 0);
-  }
-  get totalPendingStudents(): number {
-    return this.feesByClass.reduce((sum, r) => sum + (r.pendingStudents || 0), 0);
-  }
-  get totalDueAll(): number {
-    return this.feesByClass.reduce((sum, r) => sum + (r.totalDue || 0), 0);
-  }
-  get totalPaidAll(): number {
-    return this.feesByClass.reduce((sum, r) => sum + (r.totalPaid || 0), 0);
-  }
-  get totalPendingAll(): number {
-    return this.feesByClass.reduce((sum, r) => sum + (r.totalPending || 0), 0);
   }
 
   private loadStats(): void {
@@ -214,15 +176,6 @@ export class PrincipalDashboardComponent implements OnInit {
     if (!dateStr) return '-';
     return new Date(dateStr).toLocaleDateString(undefined, {
       day: '2-digit', month: 'short', year: 'numeric',
-    });
-  }
-
-  formatMoney(amount: number): string {
-    const n = Number(amount) || 0;
-    const hasFraction = Math.round(n) !== n;
-    return '₹' + n.toLocaleString('en-IN', {
-      minimumFractionDigits: hasFraction ? 2 : 0,
-      maximumFractionDigits: 2,
     });
   }
 }

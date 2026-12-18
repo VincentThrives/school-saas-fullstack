@@ -1,0 +1,177 @@
+// Colours come from the `nv-` kit (styles/_ui-kit.scss): gold and charcoal mean collected
+// and pending, as in the yearly chart on the Fees Payment page. The dashboard is not an
+// `.nv-page`, where dark mode repaints every <span>, <p> and link, so text here sits in
+// <b> and <div> with its own colour.
+
+:host { display: block; margin-bottom: 24px; }
+
+.nv-card { padding: 14px 16px 10px; color: var(--nv-ink); }
+
+.is-collected { background: var(--nv-chart-1); }
+.is-pending { background: var(--nv-chart-muted); }
+
+// ── Heading and legend ──────────────────────────────────────────────────
+
+.head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-bottom: 10px;
+
+  h3 { margin: 0; font-size: 1.0625rem; font-weight: 700; line-height: 1.3; }
+}
+.head__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--nv-on-primary);
+  background: var(--nv-primary-fill);
+  mat-icon { width: 20px; height: 20px; font-size: 20px; }
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin-left: auto;
+  font-size: 0.8125rem;
+  color: var(--nv-ink-2);
+
+  i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; }
+  b { font-weight: 700; color: var(--nv-ink); }
+}
+
+.nv-loading { padding: 84px 0; }
+.message {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 20px 12px;
+  font-size: 0.875rem;
+  color: var(--nv-ink-2);
+  mat-icon { color: var(--nv-primary); }
+}
+
+// ── Chart ───────────────────────────────────────────────────────────────
+
+.area {
+  --plot: 140px; // the axis, from zero to the top line
+  --cap: 20px;   // room above it for the percentage
+  --foot: 26px;  // class names
+
+  position: relative;
+  margin-left: 46px;
+}
+
+.line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--cap) + var(--plot) * (1 - var(--at)));
+  border-top: 1px solid var(--nv-chart-grid);
+
+  &:first-child { border-color: var(--nv-field-line); }
+  b {
+    position: absolute;
+    right: 100%;
+    margin-right: 8px;
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--nv-ink-3);
+    transform: translateY(-55%);
+  }
+}
+
+.columns { position: relative; display: flex; overflow-x: auto; }
+
+.column {
+  flex: 1 0 46px;
+  min-width: 0;
+  border-radius: 10px;
+  text-align: center;
+  text-decoration: none;
+  cursor: default;
+
+  &--link { cursor: pointer; }
+  // Light enough to let the grid lines through.
+  &:hover, &:focus-visible { background: var(--nv-primary-soft); }
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: -2px; }
+  &:hover .column__name, &:focus-visible .column__name { color: var(--nv-primary-ink); }
+}
+.column__plot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: calc(var(--cap) + var(--plot));
+}
+.column__value {
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+  color: var(--nv-ink);
+  font-variant-numeric: tabular-nums;
+  &--none { font-size: 0.6875rem; font-weight: 500; color: var(--nv-ink-3); }
+}
+.column__name {
+  overflow: hidden;
+  padding: 0 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: var(--foot);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--nv-ink-2);
+}
+
+.bar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 24px;
+  height: calc(var(--plot) * var(--height));
+  transform-origin: bottom;
+  animation: grow 0.4s ease-out;
+
+  i { flex: 0 1 auto; border-radius: 0; &:first-child { border-radius: 4px 4px 0 0; } }
+  .is-pending { flex: 1 1 0; min-height: 0; }
+  // A class that has collected something always shows it.
+  .is-collected { flex-shrink: 0; min-height: 3px; }
+  .is-collected:only-child { flex: 1; }
+
+  &--none {
+    height: 22px;
+    border: 1px dashed var(--nv-ink-3);
+    border-bottom: 0;
+    border-radius: 4px 4px 0 0;
+    opacity: 0.6;
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+@keyframes grow { from { transform: scaleY(0); } }
+
+.tip {
+  box-sizing: border-box;
+  width: 212px;
+  border-color: var(--nv-field-line);
+  transform: none;
+  strong { display: block; font-size: 0.8125rem; }
+}
+.tip__hint { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--nv-line); color: var(--nv-primary-ink); font-weight: 600; }
+
+@media (max-width: 599px) {
+  .nv-card { padding: 12px 12px 8px; }
+  .head h3 { flex: 1; white-space: nowrap; }
+  // The year is already in the greeting at the top of the page.
+  .head .nv-pill { display: none; }
+  .legend { order: 1; width: 100%; margin-left: 0; }
+}
