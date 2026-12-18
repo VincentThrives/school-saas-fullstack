@@ -31,8 +31,10 @@ interface Totals {
   students: number;
   billed: number;
   paid: number;
+  /** Paid some of the fee. */
   partial: number;
-  unpaid: number;
+  /** Paid nothing yet. */
+  notPaid: number;
   overdue: number;
 }
 
@@ -43,7 +45,8 @@ interface ClassRow {
 }
 
 const COLLECTED = 'var(--nv-chart-1)';
-const PENDING = 'var(--nv-amber)';
+// Gold against a neutral: orange would sit too close to gold here.
+const PENDING = 'var(--nv-chart-muted)';
 
 /** Fees Payment: collection summary, then a class's students, then one student in a side panel. */
 @Component({
@@ -61,6 +64,9 @@ export class StudentFeesComponent implements OnInit {
   academicYears: AcademicYear[] = [];
   yearId = '';
   classId = '';
+  /** Narrows the class's student list. The figures above it stay for the whole class. */
+  sectionId = '';
+  sections: { sectionId: string; name: string }[] = [];
   /** yyyy-MM, or empty for the whole year. Only changes the collected amounts. */
   month = '';
   period: 'monthly' | 'yearly' = 'monthly';
@@ -117,6 +123,8 @@ export class StudentFeesComponent implements OnInit {
 
   get className(): string { return this.overview?.classes.find(c => c.classId === this.classId)?.className ?? ''; }
 
+  get sectionName(): string { return this.sections.find(s => s.sectionId === this.sectionId)?.name ?? ''; }
+
   get classesWithoutFee(): number { return this.classRows.filter(r => !r.summary.billedStudents && r.summary.students).length; }
 
   /** First few classes that have fees, for the side chart. The table below lists all of them. */
@@ -124,6 +132,7 @@ export class StudentFeesComponent implements OnInit {
 
   onYearChange(): void {
     this.classId = '';
+    this.sectionId = '';
     this.month = '';
     this.overview = null;
     this.load();
@@ -131,6 +140,8 @@ export class StudentFeesComponent implements OnInit {
 
   onClassChange(): void {
     this.roster = null;
+    this.sectionId = '';
+    this.listSections();
     this.summarise();
     if (this.classId) this.loadRoster();
     this.refreshChart();
@@ -167,6 +178,8 @@ export class StudentFeesComponent implements OnInit {
         this.overview = overview;
         this.classes = classes;
         if (!overview.classes.some(c => c.classId === this.classId)) this.classId = '';
+        this.listSections();
+        if (!this.sections.some(s => s.sectionId === this.sectionId)) this.sectionId = '';
         this.summarise();
         this.refreshChart();
         if (this.classId) this.loadRoster();
@@ -184,6 +197,13 @@ export class StudentFeesComponent implements OnInit {
   private fail(err: any): void {
     this.loading = false;
     this.loadError = err?.error?.message || 'Check your connection and try again.';
+  }
+
+  private listSections(): void {
+    const sections = this.classes.find(c => c.classId === this.classId)?.sections ?? [];
+    this.sections = sections
+      .map(s => ({ sectionId: s.sectionId, name: s.name }))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   }
 
   private loadRoster(): void {
@@ -218,7 +238,7 @@ export class StudentFeesComponent implements OnInit {
       billed: sum(c => c.billedStudents),
       paid: sum(c => c.paidStudents),
       partial: sum(c => c.partialStudents),
-      unpaid: sum(c => c.pendingStudents),
+      notPaid: sum(c => c.pendingStudents - c.partialStudents),
       overdue: sum(c => c.overdueStudents),
     };
     this.classRows = scope.map(c => ({ summary: c, collected: this.collectedIn(c), percent: percent(c.collected, c.due) }));
@@ -229,7 +249,8 @@ export class StudentFeesComponent implements OnInit {
 
     this.statusSegments = [
       { label: 'Paid', value: this.totals.paid, color: 'var(--nv-green)' },
-      { label: 'Pending', value: this.totals.unpaid, color: 'var(--nv-amber)' },
+      { label: 'Partly paid', value: this.totals.partial, color: 'var(--nv-amber)' },
+      { label: 'Not paid', value: this.totals.notPaid, color: 'var(--nv-unpaid)' },
     ];
   }
 

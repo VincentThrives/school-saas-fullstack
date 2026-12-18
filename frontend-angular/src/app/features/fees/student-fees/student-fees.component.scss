@@ -1,9 +1,39 @@
 .year { width: 125px; }
 .class { width: 140px; }
+.section { width: 135px; }
 .month { width: 135px; }
 @media (max-width: 599px) {
   .nv-head__actions { width: 100%; }
-  .year, .class, .month { flex: 1 1 100px; width: auto; }
+  .year, .class, .section, .month { flex: 1 1 100px; width: auto; }
+}
+
+// Pending card: not paid (charcoal) and partly paid (orange), the same colours as the status chart.
+.nv-meter--split {
+  .not-paid { background: var(--nv-unpaid); }
+  .partly { background: var(--nv-amber); }
+}
+// The partly paid count sits beside the number. A narrow tile drops the percentage to
+// make room for it; the bar below still shows the share.
+.owing {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 5px;
+
+  @container (max-width: 275px) { &--split small { display: none; } }
+}
+.partly-note {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--nv-ink-2);
+  white-space: nowrap;
+  i { display: inline-block; width: 7px; height: 7px; margin: 0 4px 1px 0; border-radius: 50%; background: var(--nv-amber); }
+
+  @container (max-width: 250px) {
+    font-size: 0.6875rem;
+    letter-spacing: -0.01em;
+    i { width: 6px; height: 6px; margin-right: 3px; }
+  }
 }
 
 .charts {
@@ -36,6 +66,7 @@
   i { width: 10px; height: 10px; border-radius: 50%; }
   .green { background: var(--nv-green); }
   .amber { background: var(--nv-amber); }
+  .unpaid { background: var(--nv-unpaid); }
   b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
   .sub { padding-left: 18px; font-size: 0.8125rem; color: var(--nv-ink-2); }
 }

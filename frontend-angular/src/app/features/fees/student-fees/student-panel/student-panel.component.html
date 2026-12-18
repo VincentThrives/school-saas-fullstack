@@ -73,7 +73,7 @@
     <button type="button" class="nv-btn nv-btn--outline" [disabled]="l.balance <= 0" (click)="recordPayment()">
       <mat-icon>add</mat-icon> Record Payment
     </button>
-    <button type="button" class="nv-btn nv-btn--violet" [disabled]="!latestPayment" (click)="openReceipt(latestPayment!)"
+    <button type="button" class="nv-btn nv-btn--primary" [disabled]="!latestPayment" (click)="openReceipt(latestPayment!)"
             [matTooltip]="latestPayment ? 'Receipt for the latest payment' : ''">
       <mat-icon>download</mat-icon> Download Receipt
     </button>

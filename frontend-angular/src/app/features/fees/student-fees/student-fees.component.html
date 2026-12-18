@@ -14,6 +14,11 @@
         <mat-option value="">All Classes</mat-option>
         <mat-option *ngFor="let c of overview?.classes" [value]="c.classId">{{ c.className }}</mat-option>
       </mat-select>
+      <mat-select class="nv-select section" panelClass="nv-select-panel" aria-label="Section" [(ngModel)]="sectionId" [disabled]="!classId"
+                  [matTooltip]="classId ? '' : 'Pick a class first'">
+        <mat-option value="">All Sections</mat-option>
+        <mat-option *ngFor="let s of sections" [value]="s.sectionId">{{ s.name }}</mat-option>
+      </mat-select>
       <mat-select class="nv-select month" panelClass="nv-select-panel" aria-label="Month" [(ngModel)]="month" (selectionChange)="summarise()">
         <mat-option value="">All Months</mat-option>
         <mat-option *ngFor="let m of overview?.months" [value]="m.key">{{ m.label }}</mat-option>
@@ -46,14 +51,14 @@
           <div class="nv-kpi__note">
             <ng-container *ngIf="growth !== null; else outOf">
               <span class="nv-delta" [class.nv-delta--up]="growth >= 0" [class.nv-delta--down]="growth < 0">{{ growth >= 0 ? '↑' : '↓' }} {{ growth < 0 ? -growth : growth }}%</span>
-              vs same time last year
+              <span matTooltip="Compared with the same time last year">vs last year</span>
             </ng-container>
-            <ng-template #outOf>of {{ t.due | inr }} for the year</ng-template>
+            <ng-template #outOf><span matTooltip="Total fees for the year">of {{ t.due | inr }} total</span></ng-template>
           </div>
         </div>
       </div>
       <div class="nv-card nv-kpi">
-        <span class="nv-kpi__icon nv-kpi__icon--violet"><mat-icon>groups</mat-icon></span>
+        <span class="nv-kpi__icon nv-kpi__icon--dark"><mat-icon>groups</mat-icon></span>
         <div>
           <div class="nv-kpi__label">Total students</div>
           <div class="nv-kpi__value">{{ t.students | number }}</div>
@@ -73,9 +78,16 @@
         <span class="nv-kpi__icon nv-kpi__icon--amber"><mat-icon>schedule</mat-icon></span>
         <div>
           <div class="nv-kpi__label">Pending students</div>
-          <div class="nv-kpi__value">{{ t.unpaid | number }} <small>({{ t.billed ? 100 - percent(t.paid, t.billed) : 0 }}%)</small></div>
+          <div class="nv-kpi__value owing" [class.owing--split]="t.partial">
+            {{ t.notPaid | number }} <small>({{ percent(t.notPaid, t.billed) }}%)</small>
+            <span class="partly-note" *ngIf="t.partial"><i></i>{{ t.partial | number }} partly paid</span>
+          </div>
           <div class="nv-kpi__note">{{ t.pending | inr }} to collect</div>
-          <div class="nv-meter nv-meter--amber nv-meter--thin"><span [style.width.%]="t.billed ? 100 - percent(t.paid, t.billed) : 0"></span></div>
+          <div class="nv-meter nv-meter--split nv-meter--thin"
+               [matTooltip]="(t.notPaid | number) + ' not paid, ' + (t.partial | number) + ' partly paid'">
+            <span class="not-paid" *ngIf="t.notPaid" [style.width.%]="percent(t.notPaid, t.billed)"></span>
+            <span class="partly" *ngIf="t.partial" [style.width.%]="percent(t.partial, t.billed)"></span>
+          </div>
         </div>
       </div>
     </section>
@@ -101,9 +113,9 @@
           <app-donut-chart [segments]="statusSegments" [centerValue]="percent(t.paid, t.billed) + '%'" centerLabel="Paid" [format]="count"></app-donut-chart>
           <ul>
             <li><i class="green"></i>Paid <b>{{ t.paid | number }}</b></li>
-            <li><i class="amber"></i>Pending <b>{{ t.unpaid | number }}</b></li>
-            <li class="sub">Partly paid <b>{{ t.partial | number }}</b></li>
-            <li class="sub">Overdue <b>{{ t.overdue | number }}</b></li>
+            <li><i class="amber"></i>Partly paid <b>{{ t.partial | number }}</b></li>
+            <li><i class="unpaid"></i>Not paid <b>{{ t.notPaid | number }}</b></li>
+            <li class="sub" matTooltip="Past the due date, partly paid or not paid">Overdue <b>{{ t.overdue | number }}</b></li>
           </ul>
         </div>
       </section>
@@ -175,6 +187,7 @@
       <ng-container *ngIf="classId">
         <app-class-roster *ngIf="roster; else rosterLoading"
                           [academicYearId]="yearId" [classId]="classId" [className]="className"
+                          [sectionId]="sectionId" [sectionName]="sectionName"
                           [rows]="roster" [hostelOffered]="hostelOffered"
                           (back)="selectClass('')" (view)="openStudent($event)" (changed)="load()">
         </app-class-roster>

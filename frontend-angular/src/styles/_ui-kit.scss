@@ -1,91 +1,109 @@
 // ── NV UI kit ───────────────────────────────────────────────────────────
 // Shared look for redesigned pages. Wrap a page in `.nv-page` and build it
-// from the classes below. Everything is prefixed `nv-`, so pages that still
-// use the gold theme are not affected.
+// from the classes below. Everything is prefixed `nv-`. The colours follow
+// the app's black and gold, and read the app's own variables where it has
+// them, so a later app-wide theme carries through.
 
 :root {
-  --nv-primary: #2563eb;
-  --nv-primary-strong: #1d4ed8;
-  --nv-primary-soft: #e8f0fe;
-  --nv-violet: #6d3ee8;
-  --nv-violet-strong: #5b2fd0;
-  --nv-violet-soft: #f0eafe;
-  --nv-green: #16a34a;
-  --nv-green-ink: #11703a;
-  --nv-green-soft: #e4f7eb;
-  --nv-amber: #f2a600;
-  --nv-amber-ink: #8a5300;
-  --nv-amber-soft: #fef3db;
-  --nv-red: #dc3c3d;
-  --nv-red-ink: #b02525;
-  --nv-red-soft: #fdebeb;
+  // Gold. `--nv-primary` is for icons, borders and fills; small text on a
+  // light surface uses the darker `--nv-primary-ink` so it stays readable.
+  --nv-primary: var(--gold-dark, #B8860B);
+  --nv-primary-strong: #9A700A;
+  --nv-primary-ink: #8B6508;
+  --nv-primary-soft: #FAF1DC;
+  --nv-primary-fill: linear-gradient(135deg, var(--gold, #D4A843) 0%, var(--gold-dark, #B8860B) 100%);
+  --nv-primary-fill-hover: linear-gradient(135deg, var(--gold-light, #E8C97A) 0%, var(--gold, #D4A843) 100%);
+  --nv-primary-glow: 0 2px 8px rgba(212, 168, 67, 0.3);
+  --nv-on-primary: #FFFFFF;
 
-  --nv-ink: #101b3b;
-  --nv-ink-2: #4b5878;
-  --nv-ink-3: #6b7793;
-  --nv-line: #e4eaf5;
-  --nv-field-line: #cdd7ea;
-  --nv-surface: #ffffff;
-  --nv-surface-2: #f5f8ff;
-  --nv-page: linear-gradient(160deg, #eef4ff 0%, #f7f9fe 45%, #f3f1ff 100%);
-  --nv-shadow: 0 1px 2px rgba(16, 27, 59, 0.04), 0 8px 24px rgba(37, 99, 235, 0.06);
-  --nv-shadow-lg: 0 24px 60px rgba(16, 27, 59, 0.22);
+  // Black, for the second accent (icons and pills that sit beside gold).
+  --nv-dark: var(--black, #1A1A1A);
+  --nv-dark-ink: var(--gold, #D4A843);
 
-  // Chart series, in fixed order (checked for colour-blind separation).
-  --nv-chart-1: #2563eb;
-  --nv-chart-2: #f47230;
-  --nv-chart-3: #00b894;
-  --nv-chart-4: #f2a600;
-  --nv-chart-5: #ee7fac;
-  --nv-chart-6: #008a17;
-  --nv-chart-7: #6a4ce2;
-  --nv-chart-8: #ec4647;
-  --nv-chart-rest: #94a3b8;
-  --nv-chart-grid: #e8edf7;
+  // Status: paid, pending, overdue.
+  --nv-green: var(--success, #2E7D32);
+  --nv-green-ink: #1E5E22;
+  --nv-green-soft: #E8F3E9;
+  --nv-amber: #F08C1E;
+  --nv-amber-ink: #8F4A00;
+  --nv-amber-soft: #FDF0E1;
+  // Nothing paid yet: neutral, like the "Not paid" tag.
+  --nv-unpaid: #4A4540;
+  --nv-red: var(--error, #D32F2F);
+  --nv-red-strong: #B71C1C;
+  --nv-red-ink: #B71C1C;
+  --nv-red-soft: #FDECEC;
+
+  --nv-ink: var(--text-primary, #1A1A1A);
+  --nv-ink-2: #5E5A55;
+  --nv-ink-3: #7A746C;
+  --nv-line: #EEE6D5;
+  --nv-field-line: #DCCFB4;
+  --nv-surface: #FFFFFF;
+  --nv-surface-2: #FAF6EE;
+  --nv-page: var(--content-bg, #FAF8F5);
+  --nv-shadow: 0 1px 2px rgba(26, 26, 26, 0.04), 0 8px 24px rgba(184, 134, 11, 0.07);
+  --nv-shadow-lg: 0 24px 60px rgba(13, 13, 13, 0.22);
+
+  // Chart series, in fixed order, gold first (checked for colour-blind
+  // separation in light and dark).
+  --nv-chart-1: #B8860B;
+  --nv-chart-2: #35B4A7;
+  --nv-chart-3: #8A3D2B;
+  --nv-chart-4: #5096DF;
+  --nv-chart-5: #884391;
+  --nv-chart-6: #77A246;
+  --nv-chart-7: #BD687B;
+  --nv-chart-8: #9991EB;
+  --nv-chart-rest: #A8A29A;
+  // A neutral partner for gold when a chart shows only two things.
+  --nv-chart-muted: #4A4540;
+  --nv-chart-grid: #F0EADF;
 }
 
 body.dark-theme {
-  --nv-primary: #3b82f6;
-  --nv-primary-strong: #2563eb;
-  --nv-primary-soft: rgba(59, 130, 246, 0.18);
-  --nv-violet: #7c5cf0;
-  --nv-violet-strong: #6a4ce2;
-  --nv-violet-soft: rgba(124, 92, 240, 0.2);
-  --nv-green: #22b455;
-  --nv-green-ink: #7be3a0;
-  --nv-green-soft: rgba(34, 180, 85, 0.16);
-  --nv-amber: #d28e05;
-  --nv-amber-ink: #ffcf70;
-  --nv-amber-soft: rgba(242, 166, 0, 0.16);
-  --nv-red: #eb6263;
-  --nv-red-ink: #ffa8a8;
-  --nv-red-soft: rgba(235, 98, 99, 0.16);
+  --nv-primary: var(--gold, #D4A843);
+  --nv-primary-strong: var(--gold-light, #E8C97A);
+  --nv-primary-ink: var(--gold, #D4A843);
+  --nv-primary-soft: rgba(212, 168, 67, 0.14);
+  --nv-primary-glow: 0 2px 8px rgba(212, 168, 67, 0.2);
 
-  --nv-ink: #eef2fb;
-  --nv-ink-2: #b4bfd6;
-  --nv-ink-3: #93a0bb;
-  --nv-line: #26304a;
-  --nv-field-line: #3a4767;
-  --nv-surface: #151b2c;
-  --nv-surface-2: #1b2338;
-  --nv-page: #0d1220;
-  --nv-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --nv-dark: #0D0D0D;
 
-  --nv-chart-1: #338ced;
-  --nv-chart-2: #e76624;
-  --nv-chart-3: #00a888;
-  --nv-chart-4: #d28e05;
-  --nv-chart-5: #e24d8b;
-  --nv-chart-6: #0aac23;
-  --nv-chart-7: #9887ef;
-  --nv-chart-8: #eb6263;
-  --nv-chart-rest: #64748b;
-  --nv-chart-grid: #26304a;
-}
+  --nv-green: #2F8F45;
+  --nv-green-ink: #81C784;
+  --nv-green-soft: rgba(47, 143, 69, 0.2);
+  --nv-amber: #E39A2E;
+  --nv-amber-ink: #FFB74D;
+  --nv-amber-soft: rgba(227, 154, 46, 0.16);
+  --nv-unpaid: #D0CCC6;
+  --nv-red: #C62828;
+  --nv-red-strong: #A31F1F;
+  --nv-red-ink: #FF8A80;
+  --nv-red-soft: rgba(239, 83, 80, 0.16);
 
-// The app-wide scrollbars are gold.
-.nv-page, .nv-page *, .nv-dialog-panel *, .nv-drawer-panel *, .nv-select-panel {
-  scrollbar-color: var(--nv-field-line) transparent;
+  --nv-ink: #ECECEC;
+  --nv-ink-2: #B5B0A8;
+  --nv-ink-3: #9A958D;
+  --nv-line: #2E2E2E;
+  --nv-field-line: #444444;
+  --nv-surface: #1A1A1A;
+  --nv-surface-2: #222222;
+  --nv-page: var(--content-bg, #0D0D0D);
+  --nv-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --nv-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.6);
+
+  --nv-chart-1: #B8860B;
+  --nv-chart-2: #35B4A7;
+  --nv-chart-3: #98452A;
+  --nv-chart-4: #5096DF;
+  --nv-chart-5: #7E4FA6;
+  --nv-chart-6: #77A246;
+  --nv-chart-7: #BF6B88;
+  --nv-chart-8: #958DE6;
+  --nv-chart-rest: #6B665F;
+  --nv-chart-muted: #8F8A82;
+  --nv-chart-grid: #2A2A2A;
 }
 
 // ── Page ────────────────────────────────────────────────────────────────
@@ -122,9 +140,9 @@ body.dark-theme {
   width: 46px;
   height: 46px;
   border-radius: 12px;
-  color: #fff;
-  background: linear-gradient(140deg, #8b5cf6 0%, #6d3ee8 60%, #4f46e5 100%);
-  box-shadow: 0 8px 18px rgba(109, 62, 232, 0.28);
+  color: var(--nv-on-primary);
+  background: var(--nv-primary-fill);
+  box-shadow: 0 8px 18px rgba(184, 134, 11, 0.28);
 }
 
 .nv-head__text {
@@ -180,10 +198,12 @@ body.dark-theme {
 }
 
 .nv-kpi {
+  // Lets the icon and figure shrink with the tile, so long amounts stay inside it.
+  container-type: inline-size;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 16px 18px;
+  gap: 12px;
+  padding: 12px 14px;
 
   > div:last-child { flex: 1; min-width: 0; }
 
@@ -191,8 +211,8 @@ body.dark-theme {
   @media (max-width: 599px) {
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
-    padding: 14px;
+    gap: 6px;
+    padding: 12px;
     > div:last-child { width: 100%; }
   }
 }
@@ -207,22 +227,23 @@ body.dark-theme {
   color: var(--nv-primary);
   background: var(--nv-primary-soft);
 
+  @container (max-width: 250px) { width: 36px; height: 36px; mat-icon { width: 20px; height: 20px; font-size: 20px; } }
   @media (max-width: 599px) { width: 36px; height: 36px; mat-icon { width: 20px; height: 20px; font-size: 20px; } }
 
   &--green  { color: var(--nv-green); background: var(--nv-green-soft); }
-  &--violet { color: var(--nv-violet); background: var(--nv-violet-soft); }
+  &--dark   { color: var(--nv-dark-ink); background: var(--nv-dark); }
   &--amber  { color: var(--nv-amber-ink); background: var(--nv-amber-soft); }
 }
 
-.nv-kpi__label { font-size: 0.8125rem; color: var(--nv-ink-2); }
+.nv-kpi__label { font-size: 0.8125rem; line-height: 1.35; color: var(--nv-ink-2); }
 .nv-kpi__value {
-  font-size: 1.375rem;
+  font-size: clamp(1rem, 10cqi, 1.375rem);
   font-weight: 700;
-  line-height: 1.3;
-  @media (max-width: 599px) { font-size: 1.125rem; }
+  line-height: 1.25;
+  @media (max-width: 599px) { font-size: clamp(0.9375rem, 14cqi, 1.125rem); }
   small { font-size: 0.9375rem; font-weight: 600; color: var(--nv-ink-2); }
 }
-.nv-kpi__note { font-size: 0.75rem; color: var(--nv-ink-3); + .nv-meter { margin-top: 4px; } }
+.nv-kpi__note { font-size: 0.75rem; line-height: 1.35; color: var(--nv-ink-3); + .nv-meter { margin-top: 4px; } }
 
 .nv-delta {
   font-weight: 700;
@@ -250,22 +271,21 @@ body.dark-theme {
 
   mat-icon { width: 18px; height: 18px; font-size: 18px; line-height: 18px; }
 
-  &:hover:not(:disabled) { border-color: var(--nv-primary); color: var(--nv-primary); }
+  &:hover:not(:disabled) { border-color: var(--nv-primary); color: var(--nv-primary-ink); }
   &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 
-  &--primary, &--violet, &--danger { border-color: transparent; color: #fff; }
-  &--primary { background: var(--nv-primary); }
-  &--violet { background: var(--nv-violet); }
-  &--danger { background: #c93334; }
-  &--primary:hover:not(:disabled) { background: var(--nv-primary-strong); color: #fff; }
-  &--violet:hover:not(:disabled) { background: var(--nv-violet-strong); color: #fff; }
-  &--danger:hover:not(:disabled) { background: #a92728; color: #fff; }
+  // Gold like the app's main buttons.
+  &--primary, &--danger { border-color: transparent; color: var(--nv-on-primary); }
+  &--primary { background: var(--nv-primary-fill); box-shadow: var(--nv-primary-glow); }
+  &--danger { background: var(--nv-red); }
+  &--primary:hover:not(:disabled) { background: var(--nv-primary-fill-hover); color: var(--nv-on-primary); }
+  &--danger:hover:not(:disabled) { background: var(--nv-red-strong); color: var(--nv-on-primary); }
 
-  &--outline { border-color: var(--nv-primary); color: var(--nv-primary); background: transparent; }
+  &--outline { border-color: var(--nv-primary); color: var(--nv-primary-ink); background: transparent; }
   &--outline:hover:not(:disabled) { background: var(--nv-primary-soft); }
 
-  &--soft { border-color: transparent; color: var(--nv-primary); background: var(--nv-primary-soft); }
+  &--soft { border-color: transparent; color: var(--nv-primary-ink); background: var(--nv-primary-soft); }
   &--sm { min-height: 32px; padding: 0 12px; font-size: 0.8125rem; border-radius: 8px; }
 
   &--link {
@@ -273,7 +293,7 @@ body.dark-theme {
     padding: 4px 2px;
     border: 0;
     background: none;
-    color: var(--nv-primary);
+    color: var(--nv-primary-ink);
     font-size: 0.8125rem;
     &:hover:not(:disabled) { text-decoration: underline; }
   }
@@ -294,7 +314,7 @@ body.dark-theme {
 
   mat-icon { width: 20px; height: 20px; font-size: 20px; line-height: 20px; }
 
-  &:hover:not(:disabled) { background: var(--nv-primary-soft); color: var(--nv-primary); }
+  &:hover:not(:disabled) { background: var(--nv-primary-soft); color: var(--nv-primary-ink); }
   &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
   &:disabled { opacity: 0.35; cursor: not-allowed; }
   &--danger:hover:not(:disabled) { background: var(--nv-red-soft); color: var(--nv-red-ink); }
@@ -321,9 +341,9 @@ body.dark-theme {
     white-space: nowrap;
     cursor: pointer;
 
-    &:hover { color: var(--nv-primary); }
+    &:hover { color: var(--nv-primary-ink); }
     &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
-    &[aria-pressed='true'] { background: var(--nv-primary); color: #fff; }
+    &[aria-pressed='true'] { background: var(--nv-primary-fill); color: var(--nv-on-primary); }
   }
 }
 
@@ -424,7 +444,7 @@ body.dark-theme {
 
     &:hover, &.mat-mdc-option-active { background: var(--nv-surface-2) !important; }
     &.mdc-list-item--selected { background: var(--nv-primary-soft) !important; }
-    &.mdc-list-item--selected .mdc-list-item__primary-text { color: var(--nv-primary) !important; font-weight: 600; }
+    &.mdc-list-item--selected .mdc-list-item__primary-text { color: var(--nv-primary-ink) !important; font-weight: 600; }
     .mat-pseudo-checkbox { color: var(--nv-primary); }
   }
 }
@@ -444,8 +464,8 @@ body.dark-theme {
   line-height: 1.4;
   white-space: nowrap;
 
-  &--blue   { background: var(--nv-primary-soft); color: var(--nv-primary); }
-  &--violet { background: var(--nv-violet-soft); color: var(--nv-violet); }
+  &--gold   { background: var(--nv-primary-soft); color: var(--nv-primary-ink); }
+  &--dark   { background: var(--nv-dark); color: var(--nv-dark-ink); }
   &--green  { background: var(--nv-green-soft); color: var(--nv-green-ink); }
   &--amber  { background: var(--nv-amber-soft); color: var(--nv-amber-ink); }
   &--red    { background: var(--nv-red-soft); color: var(--nv-red-ink); }
@@ -467,12 +487,12 @@ body.dark-theme {
   small { font-size: 0.75rem; font-weight: 500; color: var(--nv-ink-3); }
   mat-icon { width: 16px; height: 16px; font-size: 16px; line-height: 16px; }
 
-  &:hover { border-color: var(--nv-primary); color: var(--nv-primary); }
+  &:hover { border-color: var(--nv-primary); color: var(--nv-primary-ink); }
   &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
   &[aria-pressed='true'] {
     border-color: var(--nv-primary);
     background: var(--nv-primary-soft);
-    color: var(--nv-primary);
+    color: var(--nv-primary-ink);
   }
 }
 
@@ -486,6 +506,9 @@ body.dark-theme {
   &--green { background: var(--nv-green-soft); > span { background: var(--nv-green); } }
   &--amber { background: var(--nv-amber-soft); > span { background: var(--nv-amber); } }
   &--thin { height: 5px; }
+  // Several parts side by side; each part sets its own colour.
+  // A small part keeps a visible sliver, and the others give up the space for it.
+  &--split { display: flex; gap: 2px; background: var(--nv-line); > span { flex: 0 1 auto; min-width: 4px; border-radius: 0; } }
 }
 
 .nv-avatar {
@@ -496,7 +519,7 @@ body.dark-theme {
   height: 36px;
   border-radius: 50%;
   background: var(--nv-primary-soft);
-  color: var(--nv-primary);
+  color: var(--nv-primary-ink);
   font-size: 0.8125rem;
   font-weight: 700;
 }
@@ -638,10 +661,10 @@ body.dark-theme {
   --mdc-switch-selected-hover-track-color: var(--nv-primary);
   --mdc-switch-selected-focus-track-color: var(--nv-primary);
   --mdc-switch-selected-pressed-track-color: var(--nv-primary);
-  --mdc-switch-selected-handle-color: #fff;
-  --mdc-switch-selected-hover-handle-color: #fff;
-  --mdc-switch-selected-focus-handle-color: #fff;
-  --mdc-switch-selected-pressed-handle-color: #fff;
+  --mdc-switch-selected-handle-color: var(--nv-on-primary);
+  --mdc-switch-selected-hover-handle-color: var(--nv-on-primary);
+  --mdc-switch-selected-focus-handle-color: var(--nv-on-primary);
+  --mdc-switch-selected-pressed-handle-color: var(--nv-on-primary);
   --mdc-switch-selected-icon-color: var(--nv-primary);
   --mat-switch-label-text-color: var(--nv-ink);
 
@@ -670,7 +693,7 @@ body.dark-theme {
   border-radius: 10px;
   background: var(--nv-surface);
   color: var(--nv-ink-2);
-  box-shadow: 0 8px 24px rgba(16, 27, 59, 0.16);
+  box-shadow: 0 8px 24px rgba(13, 13, 13, 0.16);
   font-size: 0.75rem;
   line-height: 1.6;
   transform: translateX(-50%);

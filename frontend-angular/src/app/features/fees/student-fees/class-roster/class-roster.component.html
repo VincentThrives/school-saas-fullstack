@@ -1,7 +1,7 @@
 <section class="nv-card">
   <div class="nv-card__head">
     <button type="button" class="nv-icon-btn" matTooltip="Back to all classes" aria-label="Back to all classes" (click)="back.emit()"><mat-icon>arrow_back</mat-icon></button>
-    <h2>{{ className }} – Students <span class="nv-pill nv-pill--blue">{{ shown.length }}{{ shown.length !== rows.length ? ' of ' + rows.length : '' }}</span></h2>
+    <h2>{{ className }}{{ sectionName ? ' ' + sectionName : '' }} – Students <span class="nv-pill nv-pill--gold">{{ shown.length }}{{ shown.length !== rows.length ? ' of ' + rows.length : '' }}</span></h2>
     <div class="nv-search find">
       <mat-icon>search</mat-icon>
       <input type="search" class="nv-input" placeholder="Name, roll or adm. no." aria-label="Search in this class"
@@ -13,20 +13,13 @@
     </mat-select>
   </div>
 
-  <div class="sections" *ngIf="sections.length > 1" role="group" aria-label="Section">
-    <button type="button" class="nv-chip" [attr.aria-pressed]="!section" (click)="section = ''; filter()">All sections</button>
-    <button type="button" class="nv-chip" *ngFor="let s of sections" [attr.aria-pressed]="section === s.name" (click)="section = s.name; filter()">
-      {{ s.name }} <small>{{ s.count }}</small>
-    </button>
-  </div>
-
   <div class="nv-table-wrap" *ngIf="shown.length; else none">
     <table class="nv-table">
       <thead>
         <tr>
           <th>Student</th>
           <th class="nv-wide">Roll no.</th>
-          <th class="nv-wide" *ngIf="sections.length > 1">Section</th>
+          <th class="nv-wide" *ngIf="showSection">Section</th>
           <th class="nv-num nv-wide">Total fees</th>
           <th class="nv-num nv-wide">Paid</th>
           <th class="nv-num">Pending</th>
@@ -47,7 +40,7 @@
             </div>
           </td>
           <td class="nv-wide">{{ r.rollNumber || '—' }}</td>
-          <td class="nv-wide" *ngIf="sections.length > 1">{{ r.sectionName || '—' }}</td>
+          <td class="nv-wide" *ngIf="showSection">{{ r.sectionName || '—' }}</td>
           <td class="nv-num nv-wide">{{ r.due | inr }}</td>
           <td class="nv-num nv-wide">{{ r.paid | inr }}</td>
           <td class="nv-num nv-strong">{{ (r.balance > 0 ? r.balance : 0) | inr }}</td>
@@ -69,7 +62,7 @@
   <ng-template #none>
     <div class="nv-empty">
       <mat-icon>person_search</mat-icon>
-      <p>{{ rows.length ? 'No students match these filters.' : 'There are no students in this class yet.' }}</p>
+      <p>{{ emptyMessage }}</p>
     </div>
   </ng-template>
 </section>

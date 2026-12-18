@@ -30,6 +30,9 @@ export class ClassRosterComponent implements OnChanges {
   @Input({ required: true }) academicYearId = '';
   @Input() classId = '';
   @Input() className = '';
+  /** Section picked on the page; empty shows the whole class. */
+  @Input() sectionId = '';
+  @Input() sectionName = '';
   @Input({ required: true }) rows: FeeRosterRow[] = [];
   /** Whether this class offers a hostel. The hostel column is hidden otherwise. */
   @Input() hostelOffered = false;
@@ -38,8 +41,8 @@ export class ClassRosterComponent implements OnChanges {
   @Output() view = new EventEmitter<string>();
   @Output() changed = new EventEmitter<void>();
 
-  sections: { name: string; count: number }[] = [];
-  section = '';
+  /** The section column, only useful for a whole class that has more than one section. */
+  showSection = false;
   status: FeeStatus | '' = '';
   search = '';
   shown: FeeRosterRow[] = [];
@@ -54,22 +57,25 @@ export class ClassRosterComponent implements OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['classId']) {
-      this.section = '';
       this.status = '';
       this.search = '';
     }
-    const counts = new Map<string, number>();
-    this.rows.forEach(r => r.sectionName && counts.set(r.sectionName, (counts.get(r.sectionName) ?? 0) + 1));
-    this.sections = [...counts].map(([name, count]) => ({ name, count }));
+    this.showSection = !this.sectionId && new Set(this.rows.map(r => r.sectionId).filter(Boolean)).size > 1;
     this.filter();
   }
 
   filter(): void {
     const q = this.search.trim().toLowerCase();
     this.shown = this.rows.filter(r =>
-      (!this.section || r.sectionName === this.section)
+      (!this.sectionId || r.sectionId === this.sectionId)
       && (!this.status || r.status === this.status)
       && (!q || [r.studentName, r.admissionNumber, r.rollNumber].some(v => v?.toLowerCase().includes(q))));
+  }
+
+  get emptyMessage(): string {
+    if (!this.rows.length) return 'There are no students in this class yet.';
+    if (this.sectionId && !this.search.trim() && !this.status) return 'There are no students in this section.';
+    return 'No students match these filters.';
   }
 
   trackById(_: number, row: FeeRosterRow): string { return row.studentId; }
