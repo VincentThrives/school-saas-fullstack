@@ -32,7 +32,7 @@ $gold-dark: var(--brand-dark);
 .time-text {
   font-size: 0.85rem;
   font-weight: 600;
-  color: rgba(0, 0, 0, 0.7);
+  color: var(--ink-soft, rgba(0, 0, 0, 0.7));
 }
 
 .time-dash {
@@ -107,7 +107,7 @@ $gold-dark: var(--brand-dark);
 
 .student-name {
   font-size: 0.8rem;
-  color: rgba(0, 0, 0, 0.54);
+  color: var(--ink-soft, rgba(0, 0, 0, 0.54));
 }
 
 .available-text {
@@ -138,7 +138,7 @@ $gold-dark: var(--brand-dark);
 
 .status-booked {
   background-color: rgba(212, 168, 67, 0.12) !important;
-  color: $gold-dark !important;
+  color: var(--brand-text, $gold-dark) !important;
 }
 
 .status-completed {
@@ -166,7 +166,7 @@ $gold-dark: var(--brand-dark);
 .empty-state {
   text-align: center;
   padding: 48px;
-  color: rgba(0, 0, 0, 0.5);
+  color: var(--ink-muted, rgba(0, 0, 0, 0.5));
 
   p {
     margin: 8px 0 0;

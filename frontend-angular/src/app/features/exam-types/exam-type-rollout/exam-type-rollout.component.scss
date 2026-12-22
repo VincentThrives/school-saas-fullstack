@@ -12,15 +12,15 @@
 .etr-card {
   padding: 18px 20px;
   border-radius: 14px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--card-shadow, 0 4px 14px rgba(0, 0, 0, 0.04));
   margin-bottom: 14px;
 }
 
 .scope-card .scope-row {
   display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
 
-  .ic { color: var(--brand-mid); font-size: 20px; width: 20px; height: 20px; }
-  .k  { font-size: 13px; font-weight: 700; color: #1f2937; margin: 0 4px 0 2px; }
+  .ic { color: var(--brand-text, var(--brand-mid)); font-size: 20px; width: 20px; height: 20px; }
+  .k  { font-size: 13px; font-weight: 700; color: var(--ink, #1f2937); margin: 0 4px 0 2px; }
 
   .class-chip,
   mat-chip {
@@ -34,7 +34,7 @@
   }
 }
 .scope-card .desc {
-  color: #6b7280;
+  color: var(--ink-soft, #6b7280);
   font-size: 12.5px;
   margin: 8px 0 0;
 }
@@ -55,14 +55,14 @@
 
 .section-hd {
   margin: 0 0 12px;
-  font-size: 13px; font-weight: 700; color: #374151;
+  font-size: 13px; font-weight: 700; color: var(--ink, #374151);
   text-transform: uppercase; letter-spacing: .4px;
 }
 
 .empty {
   text-align: center;
   padding: 24px;
-  color: #6b7280;
+  color: var(--ink-soft, #6b7280);
   background: #f9fafb;
   border: 1px dashed #e5e7eb;
   border-radius: 10px;
@@ -91,7 +91,7 @@
     border-radius: 999px;
     font-size: 10px; font-weight: 800; letter-spacing: .3px;
   }
-  .slot-label { font-weight: 700; color: #111827; font-size: 14px; }
+  .slot-label { font-weight: 700; color: var(--ink, #111827); font-size: 14px; }
   .slot-marks {
     background: #f3f4f6; color: #4b5563;
     padding: 2px 8px; border-radius: 6px;
@@ -143,8 +143,8 @@
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
   display: flex; flex-direction: column; gap: 10px;
 
-  h3 { margin: 0; font-size: 17px; font-weight: 700; color: #111827; }
-  .rp-sub { margin: 0; font-size: 13px; color: #6b7280; line-height: 1.5; }
+  h3 { margin: 0; font-size: 17px; font-weight: 700; color: var(--ink, #111827); }
+  .rp-sub { margin: 0; font-size: 13px; color: var(--ink-soft, #6b7280); line-height: 1.5; }
   .rp-input { width: 100%; margin-top: 6px; }
 
   .rp-note {

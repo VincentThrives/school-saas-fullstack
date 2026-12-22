@@ -12,7 +12,7 @@
     <mat-spinner diameter="36"></mat-spinner>
   </div>
 
-  <div class="empty" *ngIf="!isLoading && (notFound || !summary)" style="padding:24px;text-align:center;color:#888;">
+  <div class="empty" *ngIf="!isLoading && (notFound || !summary)" style="padding:24px;text-align:center;color:var(--ink-muted, #888);">
     <mat-icon>info</mat-icon>
     <p>No attendance data found.</p>
   </div>
@@ -32,7 +32,7 @@
           <div><strong>{{ summary.attendance.overall.total || 0 }}</strong> Total Days</div>
         </div>
       </div>
-      <div style="margin-top:8px;color:#888;font-size:12px;">
+      <div style="margin-top:8px;color:var(--ink-muted, #888);font-size:12px;">
         Mode: {{ attendanceMode === 'SUBJECT_WISE' ? 'Subject-wise' : 'Day-wise' }}
       </div>
     </mat-card>
@@ -99,7 +99,7 @@
 
 
     <mat-card *ngIf="attendanceMode === 'SUBJECT_WISE' && !summary.attendance.bySubject?.length"
-              style="padding:16px;color:#888;">
+              style="padding:16px;color:var(--ink-muted, #888);">
       No subject-wise records yet.
     </mat-card>
   </ng-container>

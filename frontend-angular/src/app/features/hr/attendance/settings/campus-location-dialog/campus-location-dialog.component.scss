@@ -1,7 +1,7 @@
 $gold:      var(--brand);
 $gold-dark: var(--brand-dark);
-$ink:       #1a1a1a;
-$muted:     #64748b;
+$ink:       var(--ink, #1a1a1a);
+$muted:     var(--ink-soft, #64748b);
 
 .clg-container {
   // 3-row grid: header banner | map (flexible) | info + actions.
@@ -68,7 +68,7 @@ $muted:     #64748b;
   bottom: 14px;
   z-index: 500;
   background: #ffffff !important;
-  color: $gold-dark !important;
+  color: var(--brand-text, $gold-dark) !important;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
 
   &:hover:not([disabled]) {

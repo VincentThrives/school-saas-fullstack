@@ -75,7 +75,7 @@ $amber-deep: #B45309;
     font-size: 12px;
     font-weight: 600;
     line-height: 20px;
-    color: rgba(0,0,0,0.65);
+    color: var(--ink-soft, rgba(0,0,0,0.65));
   }
 }
 
@@ -128,10 +128,10 @@ $amber-deep: #B45309;
     .card-class {
       font-weight: 600;
       font-size: 15px;
-      color: #1f2937;
+      color: var(--ink, #1f2937);
     }
     .card-arrow {
-      color: rgba(0,0,0,0.4);
+      color: var(--ink-muted, rgba(0,0,0,0.4));
       transition: transform 120ms ease;
     }
     .card-check {
@@ -149,7 +149,7 @@ $amber-deep: #B45309;
     flex-wrap: wrap;
     gap: 10px;
     font-size: 13px;
-    color: rgba(0,0,0,0.65);
+    color: var(--ink-soft, rgba(0,0,0,0.65));
     .meta-item {
       display: inline-flex;
       align-items: center;
@@ -241,14 +241,14 @@ $amber-deep: #B45309;
 
   .card-foot {
     font-size: 11px;
-    color: rgba(0,0,0,0.5);
+    color: var(--ink-muted, rgba(0,0,0,0.5));
   }
 
   .card-cta {
     margin-top: 2px;
     font-size: 12px;
     font-weight: 600;
-    color: $gold-dark;
+    color: var(--brand-text, $gold-dark);
     letter-spacing: 0.04em;
     text-transform: uppercase;
     &--edit { color: $green-deep; }
@@ -262,7 +262,7 @@ $amber-deep: #B45309;
   justify-content: center;
   gap: 8px;
   padding: 48px 24px;
-  color: rgba(0,0,0,0.55);
+  color: var(--ink-soft, rgba(0,0,0,0.55));
   text-align: center;
   mat-icon {
     font-size: 48px;
@@ -270,7 +270,7 @@ $amber-deep: #B45309;
     height: 48px;
     color: rgba(0,0,0,0.25);
   }
-  strong { color: rgba(0,0,0,0.7); }
+  strong { color: var(--ink-soft, rgba(0,0,0,0.7)); }
 }
 
 .loading-row {

@@ -111,7 +111,7 @@
           <ng-container *ngIf="student.parentName || student.parentPhone; else noParent">
             <span *ngIf="student.parentName">{{ student.parentName }}</span>
             <br *ngIf="student.parentName && student.parentPhone">
-            <span *ngIf="student.parentPhone" style="color: #888; font-size: 0.8rem;">
+            <span *ngIf="student.parentPhone" style="color: var(--ink-muted, #888); font-size: 0.8rem;">
               {{ student.parentPhone }}
             </span>
           </ng-container>

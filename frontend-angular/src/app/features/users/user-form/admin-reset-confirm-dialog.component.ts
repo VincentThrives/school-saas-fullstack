@@ -56,7 +56,7 @@ import { MatIconModule } from '@angular/material/icon';
       line-height: 1.55;
     }
     .hint {
-      color: #6b7280;
+      color: var(--ink-soft, #6b7280);
       font-size: 0.875rem;
     }
     code {

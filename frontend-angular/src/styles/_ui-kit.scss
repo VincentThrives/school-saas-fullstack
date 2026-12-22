@@ -26,22 +26,27 @@
   --nv-amber: #F08C1E;
   --nv-amber-ink: #8F4A00;
   --nv-amber-soft: #FDF0E1;
-  // Nothing paid yet: neutral, like the "Not paid" tag.
-  --nv-unpaid: #4A4540;
   --nv-red: var(--error, #D32F2F);
   --nv-red-strong: #B71C1C;
   --nv-red-ink: #B71C1C;
   --nv-red-soft: #FDECEC;
+  // Payment charts, the same in every theme: paid (money collected) green, partly
+  // paid orange, not paid (money pending) red. Checked for colour-blind separation;
+  // every such chart also has labels or a legend. Repeated in dark mode below so
+  // they pick up the dark shades.
+  --nv-paid: var(--nv-green);
+  --nv-partly: var(--nv-amber);
+  --nv-unpaid: var(--nv-red);
 
-  --nv-ink: var(--text-primary, #1A1A1A);
-  --nv-ink-2: #5E5A55;
-  --nv-ink-3: #7A746C;
+  --nv-ink: var(--text-primary);
+  --nv-ink-2: var(--text-secondary);
+  --nv-ink-3: var(--text-muted);
   --nv-line: var(--brand-hairline);
   --nv-field-line: var(--brand-field-line);
   --nv-surface: #FFFFFF;
   --nv-surface-2: var(--brand-surface);
   --nv-page: var(--content-bg);
-  --nv-shadow: 0 1px 2px rgba(26, 26, 26, 0.04), 0 8px 24px rgba(var(--brand-dark-rgb), 0.07);
+  --nv-shadow: var(--shadow-card);
   --nv-shadow-lg: 0 24px 60px rgba(13, 13, 13, 0.22);
 
   // Chart series, in fixed order, brand colour first (checked for colour-blind
@@ -55,13 +60,13 @@
   --nv-chart-7: #BD687B;
   --nv-chart-8: #9991EB;
   --nv-chart-rest: #A8A29A;
-  // A neutral partner for the brand colour when a chart shows only two things.
-  --nv-chart-muted: #4A4540;
   --nv-chart-grid: var(--brand-grid);
 }
 
 body.dark-theme {
   --nv-primary: var(--brand);
+  // Text on the theme fill: dark on gold, white on the other themes.
+  --nv-on-primary: var(--brand-on-fill);
   --nv-primary-strong: var(--brand-light);
   --nv-primary-ink: var(--brand);
   --nv-primary-soft: rgba(var(--brand-rgb), 0.14);
@@ -69,17 +74,19 @@ body.dark-theme {
 
   --nv-dark: #0D0D0D;
 
-  --nv-green: #2F8F45;
+  --nv-green: #57B36B;
   --nv-green-ink: #81C784;
   --nv-green-soft: rgba(47, 143, 69, 0.2);
-  --nv-amber: #E39A2E;
+  --nv-amber: #D98A1F;
   --nv-amber-ink: #FFB74D;
   --nv-amber-soft: rgba(227, 154, 46, 0.16);
-  --nv-unpaid: #D0CCC6;
   --nv-red: #C62828;
   --nv-red-strong: #A31F1F;
   --nv-red-ink: #FF8A80;
   --nv-red-soft: rgba(239, 83, 80, 0.16);
+  --nv-paid: var(--nv-green);
+  --nv-partly: var(--nv-amber);
+  --nv-unpaid: var(--nv-red);
 
   --nv-ink: #ECECEC;
   --nv-ink-2: #B5B0A8;
@@ -101,7 +108,6 @@ body.dark-theme {
   --nv-chart-7: #BF6B88;
   --nv-chart-8: #958DE6;
   --nv-chart-rest: #6B665F;
-  --nv-chart-muted: #8F8A82;
   --nv-chart-grid: #2A2A2A;
 }
 

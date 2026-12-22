@@ -26,11 +26,19 @@ $frontend-angular-theme: mat.define-theme((
 
 :root {
   @include mat.all-component-themes($frontend-angular-theme);
-  @include mat.system-level-colors($frontend-angular-theme);
+  // Cards, menus and dialogs: white on the tinted page, as in every theme.
+  @include mat.system-level-colors($frontend-angular-theme, (
+    surface: #FFFFFF,
+    surface-container-low: #FFFFFF,
+    surface-container: #FFFFFF,
+    surface-container-high: #FFFFFF,
+    on-surface: #1C1710,
+    on-surface-variant: #544B3B,
+  ));
 }
 
 // ── App variables ────────────────────────────────────────────────────
-// Brand colours and page backgrounds are in styles/_themes.scss.
+// Brand colours, text colours and page backgrounds are in styles/_themes.scss.
 :root {
   // Black palette
   --black: #1A1A1A;
@@ -47,8 +55,6 @@ $frontend-angular-theme: mat.define-theme((
   --info: #0288D1;
 
   // Text
-  --text-primary: #1A1A1A;
-  --text-secondary: rgba(26, 26, 26, 0.65);
   --text-disabled: rgba(26, 26, 26, 0.38);
 
   // Borders / dividers
@@ -56,9 +62,7 @@ $frontend-angular-theme: mat.define-theme((
   --border: rgba(var(--brand-rgb), 0.1);
 
   // Shadows
-  --shadow-sm: 0px 1px 3px rgba(26, 26, 26, 0.08), 0px 1px 2px rgba(var(--brand-rgb), 0.04);
-  --shadow-md: 0px 4px 12px rgba(26, 26, 26, 0.08), 0px 3px 8px rgba(var(--brand-rgb), 0.06);
-  --shadow-lg: 0px 8px 24px rgba(26, 26, 26, 0.08), 0px 4px 12px rgba(var(--brand-rgb), 0.1);
+  --shadow-card: 0 1px 2px rgba(var(--brand-ink-rgb), 0.06), 0 8px 24px rgba(var(--brand-ink-rgb), 0.1);
 
   // Layout
   --header-bg: #FFFFFF;
@@ -152,7 +156,7 @@ a, button, input, select, textarea {
 
 .mat-mdc-outlined-button.mat-primary {
   border-color: var(--brand) !important;
-  color: var(--brand-dark) !important;
+  color: var(--brand-text, var(--brand-dark)) !important;
   border-width: 2px !important;
   border-radius: 10px !important;
   font-weight: 600;
@@ -177,8 +181,8 @@ a, button, input, select, textarea {
 // Cards
 .mat-mdc-card {
   border-radius: 14px !important;
-  border: 1px solid rgba(var(--brand-rgb), 0.1);
-  box-shadow: 0px 2px 8px rgba(26, 26, 26, 0.04), 0px 1px 4px rgba(var(--brand-rgb), 0.06) !important;
+  border: 1px solid var(--card-line, rgba(var(--brand-rgb), 0.1));
+  box-shadow: var(--card-shadow, 0px 2px 8px rgba(26, 26, 26, 0.04), 0px 1px 4px rgba(var(--brand-rgb), 0.06)) !important;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 
   &:hover {
@@ -227,7 +231,7 @@ a, button, input, select, textarea {
 }
 
 .mat-mdc-form-field.mat-focused .mat-mdc-floating-label {
-  color: var(--brand-dark) !important;
+  color: var(--brand-text, var(--brand-dark)) !important;
 }
 
 // Tables
@@ -256,7 +260,7 @@ a, button, input, select, textarea {
 // Chips
 .mat-mdc-chip.mat-primary {
   --mdc-chip-elevated-container-color: rgba(var(--brand-rgb), 0.12);
-  --mdc-chip-label-text-color: var(--brand-dark);
+  --mdc-chip-label-text-color: var(--brand-text, var(--brand-dark));
   font-weight: 500;
   border-radius: 8px !important;
 }
@@ -274,7 +278,7 @@ a, button, input, select, textarea {
 
   .mat-mdc-tab.mdc-tab--active {
     .mdc-tab__text-label {
-      color: var(--brand-dark) !important;
+      color: var(--brand-text, var(--brand-dark)) !important;
       font-weight: 600;
     }
   }
@@ -639,7 +643,7 @@ a, button, input, select, textarea {
   .r-card__title {
     font-weight: 700;
     font-size: 0.95rem;
-    color: #1a1a1a;
+    color: var(--ink, #1a1a1a);
     flex: 1;
     word-break: break-word;
   }
@@ -649,7 +653,7 @@ a, button, input, select, textarea {
     padding: 2px 10px;
     border-radius: 999px;
     background: rgba(var(--brand-rgb), 0.12);
-    color: var(--brand-dark);
+    color: var(--brand-text, var(--brand-dark));
     white-space: nowrap;
   }
   .r-card__big {
@@ -661,7 +665,7 @@ a, button, input, select, textarea {
     flex-direction: column;
     gap: 4px;
     font-size: 0.82rem;
-    color: rgba(0, 0, 0, 0.65);
+    color: var(--ink-soft, rgba(0, 0, 0, 0.65));
 
     .row {
       display: flex;
@@ -670,13 +674,13 @@ a, button, input, select, textarea {
       align-items: baseline;
 
       label {
-        color: rgba(0, 0, 0, 0.5);
+        color: var(--ink-muted, rgba(0, 0, 0, 0.5));
         font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.04em;
         font-size: 0.7rem;
       }
-      .value { color: #1a1a1a; font-weight: 600; word-break: break-word; }
+      .value { color: var(--ink, #1a1a1a); font-weight: 600; word-break: break-word; }
     }
   }
   .r-card__inline {
@@ -684,8 +688,8 @@ a, button, input, select, textarea {
     flex-wrap: wrap;
     gap: 12px;
     font-size: 0.82rem;
-    color: rgba(0, 0, 0, 0.65);
-    strong { color: #1a1a1a; font-weight: 700; }
+    color: var(--ink-soft, rgba(0, 0, 0, 0.65));
+    strong { color: var(--ink, #1a1a1a); font-weight: 700; }
   }
   .r-card__actions {
     display: flex;
@@ -738,7 +742,13 @@ body.dark-theme {
   --warm-gray: #1A1A1A;
   --text-primary: #E0E0E0;
   --text-secondary: rgba(224, 224, 224, 0.7);
+  --text-muted: rgba(224, 224, 224, 0.6);
   --text-disabled: rgba(224, 224, 224, 0.45);
+  // Page text. Light mode sets these in _themes.scss; without them here, pages
+  // fall back to their old dark greys, which vanish on a dark card.
+  --ink: #E0E0E0;
+  --ink-soft: #B8B8B8;
+  --ink-muted: #8C8C8C;
   --divider: rgba(var(--brand-rgb), 0.25);
   --border: rgba(var(--brand-rgb), 0.18);
 
@@ -837,6 +847,26 @@ body.dark-theme {
   h1, h2, h3, h4, h5, h6, p, span, label {
     &:not(:where(.nv-page *, .nv-dialog-panel *, .nv-drawer-panel *)) { color: #E0E0E0 !important; }
   }
+
+  // Text on filled theme buttons: the rule above would turn it light grey,
+  // which disappears on gold. Use the theme's own text-on-fill colour.
+  .mat-mdc-unelevated-button.mat-primary,
+  .mat-mdc-raised-button.mat-primary,
+  .mat-mdc-flat-button.mat-primary,
+  .mat-mdc-fab.mat-primary,
+  .mat-mdc-mini-fab.mat-primary {
+    &:not(:disabled):not(.mat-mdc-button-disabled) {
+      &, span, .mat-icon { color: var(--brand-on-fill) !important; }
+    }
+  }
+  .save-button, .save-btn, .gold-btn, .gold-button, .start-btn, .create-btn,
+  .rep-apply-btn, .parent-dashboard__pay-btn {
+    &:not(:disabled):not(.mat-mdc-button-disabled) {
+      &, span, .mat-icon { color: var(--brand-on-fill) !important; }
+    }
+  }
+  // The HR "Start workday" button is always blue, so its text stays white.
+  .hero-cta { &, span, .mat-icon { color: #FFFFFF !important; } }
 
   .page-header__title {
     color: #FFFFFF !important;
@@ -1041,12 +1071,17 @@ body.dark-theme {
   .selected-student-name,
   .selected-student-meta { color: #E0E0E0 !important; }
 
-  // ── Notifications: left rail ──────────────────────────────
-  // .notif-rail is the left-side nav strip; styled white in light theme.
-  .notif-rail { background-color: #1A1A1A !important; border-color: #333 !important; }
-  .notif-rail .rail-item { color: #C0C0C0 !important; }
-  .notif-rail .rail-item:hover { background-color: rgba(var(--brand-rgb),0.08) !important; color: #E0E0E0 !important; }
-  .notif-rail .rail-item.active { background: rgba(var(--brand-rgb),0.18) !important; color: var(--brand-light) !important; }
+  // ── Notifications and Settings: left rail ─────────────────
+  // The left-side nav strip on both pages; styled white in light theme.
+  .notif-rail, .settings-rail {
+    background-color: #1A1A1A !important;
+    border-color: #333 !important;
+
+    .rail-btn .mat-icon { color: var(--brand-light) !important; }
+    .rail-btn:hover { background: rgba(var(--brand-rgb),0.08) !important; }
+    .rail-btn.active { background: rgba(var(--brand-rgb),0.22) !important; }
+    .rail-btn.active .rail-label { color: var(--brand-light) !important; }
+  }
 
   // ── Report Cards: "Showing: <type>" chip row + Download button ──
   // Material chips style their interior via the MDC text-label class, so a
@@ -1287,7 +1322,7 @@ body.dark-theme .cdk-overlay-container,
     margin: 0 0 10px;
     font-size: 20px;
     font-weight: 700;
-    color: #111827;
+    color: var(--ink, #111827);
     letter-spacing: -0.01em;
     padding-top: 82px;
 
@@ -1317,13 +1352,13 @@ body.dark-theme .cdk-overlay-container,
     margin: 0 0 18px;
     font-size: 14px;
     line-height: 1.55;
-    color: #4b5563;
+    color: var(--ink-soft, #4b5563);
     max-width: 400px;
     margin-left: auto;
     margin-right: auto;
 
     strong {
-      color: #111827;
+      color: var(--ink, #111827);
       font-weight: 700;
     }
   }
@@ -1465,7 +1500,7 @@ body.dark-theme {
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 
     .select-search__icon {
-      color: #9ca3af;
+      color: var(--ink-muted, #9ca3af);
       font-size: 18px;
       width: 18px;
       height: 18px;
@@ -1478,7 +1513,7 @@ body.dark-theme {
       background: transparent;
       font-size: 13.5px;
       font-family: inherit;
-      color: #1f2937;
+      color: var(--ink, #1f2937);
       padding: 4px 0;
       &::placeholder { color: #9ca3af; }
     }
@@ -1488,7 +1523,7 @@ body.dark-theme {
       cursor: pointer;
       padding: 2px;
       border-radius: 4px;
-      color: #9ca3af;
+      color: var(--ink-muted, #9ca3af);
       display: inline-flex;
       align-items: center;
       justify-content: center;

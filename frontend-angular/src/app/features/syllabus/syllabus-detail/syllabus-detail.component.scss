@@ -26,13 +26,13 @@ $gold-dark: var(--brand-dark);
 
 .progress-subtitle {
   font-size: 0.85rem;
-  color: rgba(0, 0, 0, 0.54);
+  color: var(--ink-soft, rgba(0, 0, 0, 0.54));
 }
 
 .progress-percentage {
   font-size: 2rem;
   font-weight: 700;
-  color: $gold-dark;
+  color: var(--brand-text, $gold-dark);
 }
 
 .overall-progress-bar {
@@ -62,7 +62,7 @@ $gold-dark: var(--brand-dark);
 
 .topic-desc {
   font-size: 0.8rem;
-  color: rgba(0, 0, 0, 0.54);
+  color: var(--ink-soft, rgba(0, 0, 0, 0.54));
   margin-top: 2px;
 }
 

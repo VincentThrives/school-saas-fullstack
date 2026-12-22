@@ -177,7 +177,7 @@
           <tr mat-header-row *matHeaderRowDef="scheduleColumns"></tr>
           <tr mat-row *matRowDef="let row; columns: scheduleColumns;"></tr>
         </table>
-        <div *ngIf="todaySchedule.length === 0" style="padding:24px;text-align:center;color:#888;">
+        <div *ngIf="todaySchedule.length === 0" style="padding:24px;text-align:center;color:var(--ink-muted, #888);">
           No periods scheduled for today.
         </div>
       </mat-card-content>
@@ -231,7 +231,7 @@
               </div>
             </mat-list-item>
           </mat-list>
-          <div *ngIf="upcomingExams.length === 0" style="padding:12px 16px;color:#888;">
+          <div *ngIf="upcomingExams.length === 0" style="padding:12px 16px;color:var(--ink-muted, #888);">
             No upcoming exams.
           </div>
         </mat-card-content>

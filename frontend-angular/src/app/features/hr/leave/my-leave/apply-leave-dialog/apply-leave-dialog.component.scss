@@ -35,7 +35,7 @@ h2[mat-dialog-title] {
 }
 
 .option-remaining {
-  color: #6b7280; font-size: 12px; margin-left: 4px;
+  color: var(--ink-soft, #6b7280); font-size: 12px; margin-left: 4px;
 }
 
 .preview {

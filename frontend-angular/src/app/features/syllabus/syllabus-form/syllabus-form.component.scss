@@ -40,7 +40,7 @@ $gold-dark: var(--brand-dark);
 }
 
 .add-topic-btn {
-  color: $gold-dark !important;
+  color: var(--brand-text, $gold-dark) !important;
   border-color: $gold !important;
 }
 

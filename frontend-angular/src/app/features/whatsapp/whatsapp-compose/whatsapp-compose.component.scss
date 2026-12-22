@@ -13,7 +13,7 @@ $gold-dark: var(--brand-dark);
 .section-title {
   font-size: 1.125rem;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--ink, #1a1a1a);
   margin: 0 0 16px;
 }
 
@@ -31,7 +31,7 @@ $gold-dark: var(--brand-dark);
 
 .preview-btn {
   border-color: $gold !important;
-  color: $gold-dark !important;
+  color: var(--brand-text, $gold-dark) !important;
   border-radius: 10px !important;
   font-weight: 600;
 
@@ -46,7 +46,7 @@ $gold-dark: var(--brand-dark);
 
 .recipients-count {
   font-size: 0.875rem;
-  color: rgba(0, 0, 0, 0.6);
+  color: var(--ink-soft, rgba(0, 0, 0, 0.6));
   margin: 0 0 8px;
 }
 
@@ -75,7 +75,7 @@ $gold-dark: var(--brand-dark);
 
 .file-chip {
   background-color: rgba(var(--brand-rgb), 0.12) !important;
-  color: $gold-dark !important;
+  color: var(--brand-text, $gold-dark) !important;
 }
 
 .send-section {

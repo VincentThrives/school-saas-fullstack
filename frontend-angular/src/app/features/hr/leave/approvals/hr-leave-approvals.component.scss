@@ -27,7 +27,7 @@
 .tab-body { padding: 16px; min-height: 200px; }
 
 .empty-state {
-  text-align: center; padding: 40px 20px; color: #9ca3af;
+  text-align: center; padding: 40px 20px; color: var(--ink-muted, #9ca3af);
   mat-icon { font-size: 44px; height: 44px; width: 44px; opacity: .55; }
   p { margin: 8px 0 0; font-size: 13px; }
 }
@@ -54,7 +54,7 @@
     display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
     margin-bottom: 6px;
 
-    .emp-name { font-weight: 600; color: #111827; font-size: 14px; }
+    .emp-name { font-weight: 600; color: var(--ink, #111827); font-size: 14px; }
     .emp-desig {
       background: #f3f4f6; color: #6b7280;
       font-size: 11px; padding: 1px 8px; border-radius: 4px;
@@ -69,13 +69,13 @@
       font-weight: 700; font-size: 11px; letter-spacing: .4px;
       padding: 2px 8px; border-radius: 4px;
     }
-    .range { font-weight: 500; color: #1f2937; font-size: 13px; }
-    .days { color: #6b7280; font-size: 12px; }
+    .range { font-weight: 500; color: var(--ink, #1f2937); font-size: 13px; }
+    .days { color: var(--ink-soft, #6b7280); font-size: 12px; }
   }
-  .row-reason { color: #4b5563; font-size: 13px; margin-bottom: 4px; }
+  .row-reason { color: var(--ink-soft, #4b5563); font-size: 13px; margin-bottom: 4px; }
   .row-meta {
     display: flex; align-items: center; gap: 6px;
-    color: #6b7280; font-size: 12px; margin-top: 4px;
+    color: var(--ink-soft, #6b7280); font-size: 12px; margin-top: 4px;
 
     .meta-icon { font-size: 14px; width: 14px; height: 14px; }
     &:not(:first-of-type) { font-style: italic; }
@@ -106,4 +106,18 @@ mat-chip {
   .lapp-container { padding: 12px; }
   .review-row { flex-direction: column; align-items: stretch; }
   .row-actions { flex-direction: row; justify-content: flex-end; }
+}
+
+/* Dark mode: the white and pastel boxes above would stay light on a dark page. */
+:host-context(body.dark-theme) {
+  .lapp-tabs, .review-row { background: #1f1f1f; border-color: #333333; }
+  .review-row:hover { background: #242424; }
+  .review-row.history { background: #1c1c1c; }
+  .row-main .row-line1 .emp-desig { background: rgba(255, 255, 255, 0.08); color: #d1d5db !important; }
+  .row-main .row-line2 .type-chip { background: rgba(var(--brand-rgb), 0.18); color: var(--brand-light) !important; }
+
+  mat-chip.chip-pending { background: rgba(245, 158, 11, 0.2) !important; }
+  mat-chip.chip-approved { background: rgba(34, 197, 94, 0.18) !important; }
+  mat-chip.chip-rejected { background: rgba(239, 68, 68, 0.2) !important; }
+  mat-chip.chip-cancelled { background: rgba(255, 255, 255, 0.1) !important; }
 }

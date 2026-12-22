@@ -4,7 +4,7 @@ $gold-dark: var(--brand-ink-2);
 $ready-green: #2e7d32;
 $ready-green-soft: #e6f4ea;
 $panel-bg: #ffffff;
-$muted: #6b7280;
+$muted: var(--ink-soft, #6b7280);
 $border: #e5e7eb;
 
 :host {
@@ -16,7 +16,7 @@ $border: #e5e7eb;
   border: 1px solid $border;
   border-radius: 12px;
   padding: 20px 22px 22px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--card-shadow, 0 1px 3px rgba(0, 0, 0, 0.04));
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -35,7 +35,7 @@ $border: #e5e7eb;
     margin: 0;
     font-size: 1.05rem;
     font-weight: 700;
-    color: #1a1a1a;
+    color: var(--ink, #1a1a1a);
   }
   p {
     margin: 4px 0 0;
@@ -96,7 +96,7 @@ $border: #e5e7eb;
     margin: 0;
     font-size: 0.98rem;
     font-weight: 600;
-    color: #1a1a1a;
+    color: var(--ink, #1a1a1a);
   }
   p {
     margin: 2px 0 0;
@@ -156,7 +156,7 @@ $border: #e5e7eb;
   dd {
     margin: 0;
     font-size: 0.9rem;
-    color: #1a1a1a;
+    color: var(--ink, #1a1a1a);
   }
   code {
     font-family: 'JetBrains Mono', monospace;
@@ -178,7 +178,7 @@ $border: #e5e7eb;
     line-height: 1.45;
     white-space: pre-wrap;
     word-break: break-word;
-    color: #1a1a1a;
+    color: var(--ink, #1a1a1a);
   }
 }
 
@@ -239,7 +239,7 @@ $border: #e5e7eb;
     margin: 0;
     padding-left: 18px;
     font-size: 0.82rem;
-    color: #4b5563;
+    color: var(--ink-soft, #4b5563);
 
     li { margin: 2px 0; }
   }

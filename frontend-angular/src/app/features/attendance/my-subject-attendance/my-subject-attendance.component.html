@@ -19,23 +19,23 @@
       <h3 style="margin:0 0 12px;">Summary</h3>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px;">
         <div>
-          <div style="color:#888;font-size:12px;">Present</div>
+          <div style="color:var(--ink-muted, #888);font-size:12px;">Present</div>
           <div style="font-size:24px;font-weight:600;">{{ detail.present }}</div>
         </div>
         <div>
-          <div style="color:#888;font-size:12px;">Absent</div>
+          <div style="color:var(--ink-muted, #888);font-size:12px;">Absent</div>
           <div style="font-size:24px;font-weight:600;">{{ detail.absent }}</div>
         </div>
         <div>
-          <div style="color:#888;font-size:12px;">Late / Half-day</div>
+          <div style="color:var(--ink-muted, #888);font-size:12px;">Late / Half-day</div>
           <div style="font-size:24px;font-weight:600;">{{ detail.late }}</div>
         </div>
         <div>
-          <div style="color:#888;font-size:12px;">Total Days</div>
+          <div style="color:var(--ink-muted, #888);font-size:12px;">Total Days</div>
           <div style="font-size:24px;font-weight:600;">{{ detail.total }}</div>
         </div>
         <div>
-          <div style="color:#888;font-size:12px;">Percentage</div>
+          <div style="color:var(--ink-muted, #888);font-size:12px;">Percentage</div>
           <div style="font-size:24px;font-weight:600;" [ngClass]="percentClass(detail.percentage)">
             {{ detail.percentage }}%
           </div>
@@ -82,7 +82,7 @@
         <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
         <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
       </table>
-      <div *ngIf="detail.entries.length === 0" style="padding:16px;text-align:center;color:#888;">
+      <div *ngIf="detail.entries.length === 0" style="padding:16px;text-align:center;color:var(--ink-muted, #888);">
         No attendance records found for this subject yet.
       </div>
     </mat-card>
@@ -95,7 +95,7 @@
     </div>
   </ng-container>
 
-  <mat-card *ngIf="!isLoading && (notFound || !detail)" style="padding:24px;text-align:center;color:#888;">
+  <mat-card *ngIf="!isLoading && (notFound || !detail)" style="padding:24px;text-align:center;color:var(--ink-muted, #888);">
     <mat-icon>info</mat-icon>
     <p>No attendance details found for this subject.</p>
   </mat-card>

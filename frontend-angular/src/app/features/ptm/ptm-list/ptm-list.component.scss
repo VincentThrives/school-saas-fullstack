@@ -16,7 +16,7 @@ $gold-dark: var(--brand-dark);
 
 .slots-count {
   font-weight: 600;
-  color: $gold-dark;
+  color: var(--brand-text, $gold-dark);
 }
 
 .status-chip {
@@ -45,7 +45,7 @@ $gold-dark: var(--brand-dark);
 }
 
 .action-btn {
-  color: $gold-dark !important;
+  color: var(--brand-text, $gold-dark) !important;
   border-color: $gold !important;
   font-size: 0.8rem;
 }
@@ -68,7 +68,7 @@ $gold-dark: var(--brand-dark);
 .empty-state {
   text-align: center;
   padding: 48px;
-  color: rgba(0, 0, 0, 0.5);
+  color: var(--ink-muted, rgba(0, 0, 0, 0.5));
 
   p {
     margin: 8px 0 0;

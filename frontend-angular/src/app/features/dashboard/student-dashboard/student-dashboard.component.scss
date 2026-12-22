@@ -15,18 +15,18 @@ $gold-dark: var(--brand-dark);
 .student-dashboard__greeting-name {
   font-size: 1.15rem;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--ink, #1f2937);
 }
 
 .student-dashboard__greeting-sep {
-  color: rgba(0, 0, 0, 0.35);
+  color: var(--ink-muted, rgba(0, 0, 0, 0.35));
   font-weight: 400;
 }
 
 .student-dashboard__greeting-tail {
   font-size: 0.95rem;
   font-weight: 500;
-  color: $gold-dark;
+  color: var(--brand-text, $gold-dark);
 }
 
 // Clickable stat-card wrapper — makes the card behave like a
@@ -160,13 +160,13 @@ $eh-holiday-2:#d94c2b;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.6px;
-    color: #4a4a4a;
+    color: var(--ink-soft, #4a4a4a);
     flex: 1;
   }
 
   .eh-col-count {
     background: rgba(0,0,0,0.06);
-    color: #555;
+    color: var(--ink-soft, #555);
     border-radius: 10px;
     padding: 1px 8px;
     font-size: 11px;
@@ -222,14 +222,14 @@ $eh-holiday-2:#d94c2b;
   .eh-row-title {
     font-size: 13px;
     font-weight: 600;
-    color: #1a1a1a;
+    color: var(--ink, #1a1a1a);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .eh-row-meta {
     font-size: 11px;
-    color: #777;
+    color: var(--ink-muted, #777);
     margin-top: 2px;
   }
 
@@ -238,7 +238,7 @@ $eh-holiday-2:#d94c2b;
     align-items: center;
     gap: 8px;
     padding: 14px 4px;
-    color: #888;
+    color: var(--ink-muted, #888);
     font-size: 13px;
     mat-icon { color: #b0b0b0; font-size: 20px; width: 20px; height: 20px; }
   }
@@ -320,7 +320,7 @@ $eh-holiday-2:#d94c2b;
 
   &__attendance-label {
     font-size: 0.875rem;
-    color: rgba(0, 0, 0, 0.6);
+    color: var(--ink-soft, rgba(0, 0, 0, 0.6));
   }
 
   &__list-item {
@@ -371,7 +371,7 @@ $eh-holiday-2:#d94c2b;
 
   &__item-meta {
     font-size: 0.75rem;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--ink-muted, rgba(0, 0, 0, 0.5));
   }
 
   &__chip {
@@ -389,7 +389,7 @@ $eh-holiday-2:#d94c2b;
 
     &--primary {
       background-color: rgba(var(--brand-rgb), 0.1);
-      color: $gold-dark;
+      color: var(--brand-text, $gold-dark);
     }
   }
 }

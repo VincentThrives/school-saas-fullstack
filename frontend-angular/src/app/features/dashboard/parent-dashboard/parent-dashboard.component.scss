@@ -192,7 +192,7 @@ $gold-dark: var(--brand-dark);
 
   &__item-meta {
     font-size: 0.75rem;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--ink-muted, rgba(0, 0, 0, 0.5));
   }
 
   &__item-badge {
@@ -200,7 +200,7 @@ $gold-dark: var(--brand-dark);
     padding: 4px 12px;
     border-radius: 16px;
     border: 1px solid rgba(0, 0, 0, 0.12);
-    color: rgba(0, 0, 0, 0.6);
+    color: var(--ink-soft, rgba(0, 0, 0, 0.6));
     white-space: nowrap;
   }
 
@@ -218,7 +218,15 @@ $gold-dark: var(--brand-dark);
 
     &--primary {
       background-color: rgba(var(--brand-rgb), 0.1);
-      color: $gold-dark;
+      color: var(--brand-text, $gold-dark);
     }
   }
+}
+
+/* Dark mode: the white and pastel boxes above would stay light on a dark page. */
+:host-context(body.dark-theme) {
+  .parent-dashboard__alert { background: rgba(249, 115, 22, 0.12); border-color: rgba(249, 115, 22, 0.35); }
+  .parent-dashboard__alert-action,
+  .parent-dashboard__alert-action ::ng-deep span { color: #fdba74 !important; }
+  .parent-dashboard__chip--success { background: rgba(34, 197, 94, 0.16); color: #86efac !important; }
 }

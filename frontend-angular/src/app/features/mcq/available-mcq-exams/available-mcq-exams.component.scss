@@ -22,12 +22,12 @@ $gold-dark: var(--brand-dark);
   h3 {
     font-size: 1.25rem;
     font-weight: 600;
-    color: rgba(0, 0, 0, 0.6);
+    color: var(--ink-soft, rgba(0, 0, 0, 0.6));
     margin: 16px 0 8px;
   }
 
   p {
-    color: rgba(0, 0, 0, 0.45);
+    color: var(--ink-muted, rgba(0, 0, 0, 0.45));
     margin: 0;
   }
 }
@@ -71,7 +71,7 @@ $gold-dark: var(--brand-dark);
 .exam-title {
   font-size: 1.125rem;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--ink, #1a1a1a);
   margin: 0 0 12px;
 }
 
@@ -97,12 +97,12 @@ $gold-dark: var(--brand-dark);
     font-size: 18px;
     width: 18px;
     height: 18px;
-    color: rgba(0, 0, 0, 0.4);
+    color: var(--ink-muted, rgba(0, 0, 0, 0.4));
   }
 
   span {
     font-size: 0.875rem;
-    color: rgba(0, 0, 0, 0.6);
+    color: var(--ink-soft, rgba(0, 0, 0, 0.6));
   }
 }
 

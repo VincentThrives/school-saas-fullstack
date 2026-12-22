@@ -51,7 +51,7 @@ import { MatIconModule } from '@angular/material/icon';
     }
     .dialog-message {
       margin-bottom: 16px;
-      color: #555;
+      color: var(--ink-soft, #555);
       line-height: 1.5;
     }
     .reason-field {

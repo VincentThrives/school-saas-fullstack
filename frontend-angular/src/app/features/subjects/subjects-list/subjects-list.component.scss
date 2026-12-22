@@ -15,7 +15,7 @@ $gold-dark: var(--brand-dark);
   padding: 16px 20px;
   border-radius: 12px;
   margin-bottom: 24px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--card-shadow, 0 1px 3px rgba(0, 0, 0, 0.08));
   border: 1px solid rgba(var(--brand-rgb), 0.15);
   background: linear-gradient(135deg, rgba(var(--brand-rgb), 0.03) 0%, white 100%);
 
@@ -40,13 +40,13 @@ $gold-dark: var(--brand-dark);
 
     strong {
       font-size: 14px;
-      color: #333;
+      color: var(--ink, #333);
     }
 
     p {
       margin: 4px 0 0;
       font-size: 12px;
-      color: #888;
+      color: var(--ink-muted, #888);
     }
   }
 }
@@ -61,7 +61,7 @@ $gold-dark: var(--brand-dark);
   background: white;
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--card-shadow, 0 1px 3px rgba(0, 0, 0, 0.08));
 }
 
 .subjects-table {
@@ -112,14 +112,14 @@ $gold-dark: var(--brand-dark);
   border-radius: 10px;
   font-size: 11px;
   font-weight: 500;
-  color: rgba(0, 0, 0, 0.6);
+  color: var(--ink-soft, rgba(0, 0, 0, 0.6));
   background: rgba(0, 0, 0, 0.04);
 
   .subparts-icon {
     font-size: 13px;
     width: 13px;
     height: 13px;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--ink-muted, rgba(0, 0, 0, 0.5));
   }
 }
 
@@ -130,7 +130,7 @@ $gold-dark: var(--brand-dark);
   font-size: 12px;
   font-weight: 600;
   background: rgba(0, 0, 0, 0.04);
-  color: #555;
+  color: var(--ink-soft, #555);
   font-family: monospace;
 }
 
@@ -180,7 +180,7 @@ $gold-dark: var(--brand-dark);
 .no-data-cell {
   text-align: center;
   padding: 48px 0;
-  color: #888;
+  color: var(--ink-muted, #888);
 }
 
 // Dialog styles
@@ -222,14 +222,14 @@ $gold-dark: var(--brand-dark);
   }
 
   .dialog-description {
-    color: #666;
+    color: var(--ink-soft, #666);
     font-size: 14px;
     margin: 0 0 20px;
     line-height: 1.5;
   }
 
   p {
-    color: #555;
+    color: var(--ink-soft, #555);
     margin: 0 0 20px;
     line-height: 1.5;
   }
@@ -297,12 +297,12 @@ $gold-dark: var(--brand-dark);
   }
 
   .dialog-description {
-    color: rgba(0,0,0,0.6);
+    color: var(--ink-soft, rgba(0,0,0,0.6));
     font-size: 13px;
     margin: 0;
     padding: 0 24px 16px;
     flex: 0 0 auto;
-    em { color: rgba(0,0,0,0.75); font-style: normal; font-weight: 600; }
+    em { color: var(--ink, rgba(0,0,0,0.75)); font-style: normal; font-weight: 600; }
   }
 
   // Scrollable body — wraps the reactive form.
@@ -328,7 +328,7 @@ $gold-dark: var(--brand-dark);
     display: block;
     font-size: 12px;
     font-weight: 600;
-    color: rgba(0,0,0,0.6);
+    color: var(--ink-soft, rgba(0,0,0,0.6));
     text-transform: uppercase;
     letter-spacing: 0.6px;
     margin-bottom: 8px;
@@ -356,12 +356,12 @@ $gold-dark: var(--brand-dark);
       background: white;
       border: 1px solid rgba(0,0,0,0.12);
       font-size: 13px;
-      mat-icon { font-size: 16px; height: 16px; width: 16px; color: rgba(0,0,0,0.55); }
-      .chip-meta { color: rgba(0,0,0,0.55); font-size: 12px; }
+      mat-icon { font-size: 16px; height: 16px; width: 16px; color: var(--ink-soft, rgba(0,0,0,0.55)); }
+      .chip-meta { color: var(--ink-soft, rgba(0,0,0,0.55)); font-size: 12px; }
     }
     .customise-btn {
       margin-left: -8px;
-      color: rgba(0,0,0,0.65);
+      color: var(--ink-soft, rgba(0,0,0,0.65));
       mat-icon { font-size: 18px; height: 18px; width: 18px; }
     }
   }
@@ -395,7 +395,7 @@ $gold-dark: var(--brand-dark);
       .component-index {
         font-size: 12px;
         font-weight: 600;
-        color: rgba(0,0,0,0.6);
+        color: var(--ink-soft, rgba(0,0,0,0.6));
         text-transform: uppercase;
         letter-spacing: 0.5px;
       }
@@ -407,7 +407,7 @@ $gold-dark: var(--brand-dark);
       margin-top: 4px;
       .toggle-hint {
         font-size: 12px;
-        color: rgba(0,0,0,0.55);
+        color: var(--ink-soft, rgba(0,0,0,0.55));
       }
     }
   }
@@ -428,7 +428,7 @@ $gold-dark: var(--brand-dark);
       flex-wrap: wrap;
       .toggle-hint {
         font-size: 12px;
-        color: rgba(0,0,0,0.55);
+        color: var(--ink-soft, rgba(0,0,0,0.55));
         flex: 1 1 240px;
       }
     }
@@ -476,7 +476,7 @@ $gold-dark: var(--brand-dark);
     flex-wrap: wrap;
     .toggle-hint {
       font-size: 12px;
-      color: rgba(0,0,0,0.55);
+      color: var(--ink-soft, rgba(0,0,0,0.55));
       flex: 1 1 240px;
     }
   }
@@ -526,11 +526,11 @@ $gold-dark: var(--brand-dark);
     border-radius: 12px;
     font-size: 12px;
     background: rgba(0, 0, 0, 0.05);
-    color: #333;
+    color: var(--ink, #333);
 
     strong { font-weight: 600; }
     .section-suffix {
-      color: rgba(0, 0, 0, 0.55);
+      color: var(--ink-soft, rgba(0, 0, 0, 0.55));
       font-size: 11px;
     }
   }

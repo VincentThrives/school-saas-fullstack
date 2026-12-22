@@ -22,12 +22,12 @@ $gold-dark: var(--brand-mid);
       margin: 0;
       font-size: 16px;
       font-weight: 600;
-      color: #333;
+      color: var(--ink, #333);
     }
 
     .selected-count {
       font-size: 13px;
-      color: $gold-dark;
+      color: var(--brand-text, $gold-dark);
       font-weight: 500;
     }
   }
@@ -45,7 +45,7 @@ $gold-dark: var(--brand-mid);
   .category-name {
     font-weight: 600;
     font-size: 14px;
-    color: #333;
+    color: var(--ink, #333);
   }
 }
 
@@ -64,7 +64,7 @@ $gold-dark: var(--brand-mid);
 
   .feature-name {
     font-size: 14px;
-    color: #555;
+    color: var(--ink-soft, #555);
   }
 
   .core-badge {

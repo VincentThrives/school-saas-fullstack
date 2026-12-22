@@ -52,7 +52,7 @@
   display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
 
   .swatch-label {
-    font-size: 12px; font-weight: 700; color: #6b7280;
+    font-size: 12px; font-weight: 700; color: var(--ink-soft, #6b7280);
     text-transform: uppercase; letter-spacing: .6px;
   }
   .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -176,4 +176,17 @@
   .row.two > mat-form-field { flex-basis: 100%; }
   .form-footer { flex-direction: column-reverse; padding: 14px 16px; }
   .form-footer button { width: 100%; }
+}
+
+/* Dark mode: the white and pastel boxes above would stay light on a dark page. */
+:host-context(body.dark-theme) {
+  .policy-block { background: #1f1f1f; border-color: #333333; }
+  .per-cat-master { background: rgba(var(--brand-rgb), 0.10); border-color: rgba(var(--brand-rgb), 0.3); }
+  .per-cat-master .policy-hint { color: var(--brand-light) !important; }
+  .field-error, .validation-banner { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.35); color: #fca5a5; }
+  .validation-banner strong, .validation-banner ul { color: #fca5a5 !important; }
+  .future-hint { background: rgba(59, 130, 246, 0.10); border-color: rgba(59, 130, 246, 0.35); }
+  .future-hint mat-icon, .future-hint strong { color: #93c5fd !important; }
+  .future-hint span { color: #bfdbfe !important; }
+  .form-footer { background: #141414; border-color: #333333; }
 }

@@ -4,8 +4,8 @@
 
 $gold:        var(--brand);
 $gold-dark:   var(--brand-dark);
-$ink:         #1f2937;
-$muted:       #6b7280;
+$ink:         var(--ink, #1f2937);
+$muted:       var(--ink-soft, #6b7280);
 $line:        #e5e7eb;
 $warn-bg:     #fef3c7;
 $warn-border: #fcd34d;
@@ -142,7 +142,7 @@ $info-ink:    #075985;
     margin: 0;
     font-family: inherit;
     font-size: 0.9rem;
-    color: #374151;
+    color: var(--ink, #374151);
     white-space: pre-wrap;
     line-height: 1.5;
   }

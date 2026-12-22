@@ -39,7 +39,7 @@ $gold-dark: var(--brand-dark);
 .file-label {
   display: block;
   font-size: 0.85rem;
-  color: rgba(0, 0, 0, 0.6);
+  color: var(--ink-soft, rgba(0, 0, 0, 0.6));
   margin-bottom: 8px;
 }
 
@@ -50,13 +50,13 @@ $gold-dark: var(--brand-dark);
 }
 
 .upload-btn {
-  color: $gold-dark !important;
+  color: var(--brand-text, $gold-dark) !important;
   border-color: $gold !important;
 }
 
 .file-name {
   font-size: 0.85rem;
-  color: rgba(0, 0, 0, 0.7);
+  color: var(--ink-soft, rgba(0, 0, 0, 0.7));
 }
 
 .form-actions {

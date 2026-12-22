@@ -55,7 +55,7 @@ $gold-dark: var(--brand-dark);
 
 .section-name {
   font-size: 0.85rem;
-  color: rgba(0, 0, 0, 0.54);
+  color: var(--ink-soft, rgba(0, 0, 0, 0.54));
 }
 
 .card-icon {
@@ -76,7 +76,7 @@ $gold-dark: var(--brand-dark);
   align-items: center;
   gap: 6px;
   font-size: 0.85rem;
-  color: rgba(0, 0, 0, 0.6);
+  color: var(--ink-soft, rgba(0, 0, 0, 0.6));
 }
 
 .stat-icon {
@@ -106,7 +106,7 @@ $gold-dark: var(--brand-dark);
 .empty-state {
   text-align: center;
   padding: 64px 24px;
-  color: rgba(0, 0, 0, 0.5);
+  color: var(--ink-muted, rgba(0, 0, 0, 0.5));
 }
 
 .empty-icon {
@@ -120,7 +120,7 @@ $gold-dark: var(--brand-dark);
   margin: 12px 0 4px;
   font-size: 1.1rem;
   font-weight: 500;
-  color: rgba(0, 0, 0, 0.7);
+  color: var(--ink-soft, rgba(0, 0, 0, 0.7));
 }
 
 .empty-subtitle {
@@ -150,12 +150,12 @@ $gold-dark: var(--brand-dark);
 
   .create-title {
     font-weight: 600;
-    color: rgba(0, 0, 0, 0.85);
+    color: var(--ink, rgba(0, 0, 0, 0.85));
     font-size: 1rem;
   }
 
   .create-sub {
-    color: rgba(0, 0, 0, 0.55);
+    color: var(--ink-soft, rgba(0, 0, 0, 0.55));
     font-size: 0.85rem;
   }
 }
@@ -196,12 +196,12 @@ $gold-dark: var(--brand-dark);
 
   .settings-title {
     font-weight: 500;
-    color: rgba(0, 0, 0, 0.78);
+    color: var(--ink, rgba(0, 0, 0, 0.78));
   }
 
   .settings-sub {
     flex: 1;
-    color: rgba(0, 0, 0, 0.55);
+    color: var(--ink-soft, rgba(0, 0, 0, 0.55));
     font-size: 0.85rem;
     white-space: nowrap;
     overflow: hidden;
@@ -209,7 +209,7 @@ $gold-dark: var(--brand-dark);
   }
 
   .settings-chevron {
-    color: rgba(0, 0, 0, 0.55);
+    color: var(--ink-soft, rgba(0, 0, 0, 0.55));
   }
 }
 
@@ -247,7 +247,7 @@ $gold-dark: var(--brand-dark);
   }
 
   mat-icon {
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--ink-muted, rgba(0, 0, 0, 0.5));
     font-size: 18px;
     width: 18px;
     height: 18px;
@@ -270,7 +270,7 @@ $gold-dark: var(--brand-dark);
   cursor: pointer;
   font-size: 0.875rem;
   font-weight: 500;
-  color: rgba(0, 0, 0, 0.78);
+  color: var(--ink, rgba(0, 0, 0, 0.78));
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);
   user-select: none;
 
@@ -289,7 +289,7 @@ $gold-dark: var(--brand-dark);
 
 .select-empty {
   padding: 14px 16px;
-  color: rgba(0, 0, 0, 0.5);
+  color: var(--ink-muted, rgba(0, 0, 0, 0.5));
   font-size: 0.85rem;
   text-align: center;
 }

@@ -130,7 +130,7 @@
             <button type="button" (click)="selectClass(r.summary.classId)"
                     [matTooltip]="(r.summary.collected | inr) + ' of ' + (r.summary.due | inr)">
               <span>{{ r.summary.className }}</span>
-              <div class="nv-meter"><span [style.width.%]="r.percent"></span></div>
+              <div class="nv-meter nv-meter--green"><span [style.width.%]="r.percent"></span></div>
               <b>{{ r.percent }}%</b>
             </button>
           </li>

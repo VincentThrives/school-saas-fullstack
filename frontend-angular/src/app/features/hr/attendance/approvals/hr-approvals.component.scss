@@ -1,7 +1,7 @@
 $gold:      var(--brand);
 $gold-dark: var(--brand-dark);
-$ink:       #1a1a1a;
-$muted:     #64748b;
+$ink:       var(--ink, #1a1a1a);
+$muted:     var(--ink-soft, #64748b);
 
 .hr-appr-container { padding: 0 0 40px; }
 
@@ -63,7 +63,7 @@ $muted:     #64748b;
   strong {
     display: block;
     font-size: 15px;
-    color: #334155;
+    color: var(--ink, #334155);
     margin-bottom: 4px;
   }
   p {
@@ -116,7 +116,7 @@ $muted:     #64748b;
   .req-date {
     font-size: 13.5px;
     font-weight: 600;
-    color: $gold-dark;
+    color: var(--brand-text, $gold-dark);
   }
   .req-submitted {
     font-size: 11px;
@@ -167,7 +167,7 @@ $muted:     #64748b;
     font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
     font-size: 15px;
     font-weight: 700;
-    color: $gold-dark;
+    color: var(--brand-text, $gold-dark);
   }
 }
 
@@ -178,7 +178,7 @@ $muted:     #64748b;
   padding: 10px 12px;
   border-radius: 8px;
   background: rgba(148, 163, 184, 0.06);
-  color: #334155;
+  color: var(--ink, #334155);
   font-size: 13px;
   line-height: 1.5;
   margin-bottom: 14px;

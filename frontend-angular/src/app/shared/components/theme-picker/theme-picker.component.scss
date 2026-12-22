@@ -1,7 +1,7 @@
 :host { display: inline-flex; }
 
 .picker {
-  color: var(--brand-dark);
+  color: var(--brand-text, var(--brand-dark));
   &:hover { background-color: rgba(var(--brand-rgb), 0.12); }
 }
 
@@ -29,4 +29,4 @@
 }
 
 .name { flex: 1; font-size: 0.875rem; font-weight: 500; }
-.row .check { margin: 0; color: var(--brand-dark); }
+.row .check { margin: 0; color: var(--brand-text, var(--brand-dark)); }

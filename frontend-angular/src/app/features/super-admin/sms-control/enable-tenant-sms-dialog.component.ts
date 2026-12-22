@@ -99,14 +99,14 @@ import { Tenant } from '../../../core/models';
     .t-icon { color: var(--brand); }
     .t-sub {
       margin: 0 0 18px;
-      color: #6b7280;
+      color: var(--ink-soft, #6b7280);
       font-size: 0.92rem;
       line-height: 1.5;
     }
     .t-loading {
       display: flex; gap: 12px; align-items: center;
       padding: 16px 0;
-      color: #6b7280;
+      color: var(--ink-soft, #6b7280);
     }
     .t-field { width: 100%; }
     .t-manual { margin-top: 8px; }
@@ -124,7 +124,7 @@ import { Tenant } from '../../../core/models';
     code {
       font-family: 'JetBrains Mono', monospace;
       font-size: 0.85em;
-      color: #6b7280;
+      color: var(--ink-soft, #6b7280);
     }
   `],
 })

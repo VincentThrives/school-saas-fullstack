@@ -39,7 +39,7 @@ $gold-dark: var(--brand-dark);
 .placeholder-subtitle {
   font-size: 1.125rem;
   font-weight: 600;
-  color: $gold-dark;
+  color: var(--brand-text, $gold-dark);
   margin: 0 0 16px;
 }
 

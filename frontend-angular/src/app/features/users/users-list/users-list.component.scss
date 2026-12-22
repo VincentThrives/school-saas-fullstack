@@ -16,7 +16,7 @@ $gold-dark: var(--brand-dark);
   padding: 16px 20px;
   border-radius: 12px;
   margin-bottom: 24px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--card-shadow, 0 1px 3px rgba(0, 0, 0, 0.08));
 
   .search-field {
     min-width: 260px;
@@ -38,7 +38,7 @@ $gold-dark: var(--brand-dark);
   background: white;
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--card-shadow, 0 1px 3px rgba(0, 0, 0, 0.08));
 }
 
 .users-table {
@@ -56,7 +56,7 @@ $gold-dark: var(--brand-dark);
   height: 40px;
   border-radius: 50%;
   background: $gold-light;
-  color: $gold-dark;
+  color: var(--brand-text, $gold-dark);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -66,12 +66,12 @@ $gold-dark: var(--brand-dark);
 
 .user-name {
   font-weight: 500;
-  color: #1a1a1a;
+  color: var(--ink, #1a1a1a);
 }
 
 .user-phone {
   font-size: 12px;
-  color: #888;
+  color: var(--ink-muted, #888);
 }
 
 .role-chip {
@@ -88,7 +88,7 @@ $gold-dark: var(--brand-dark);
   }
   &.role-school_admin {
     background: $gold-light;
-    color: $gold-dark;
+    color: var(--brand-text, $gold-dark);
   }
   &.role-principal {
     background: rgba(156, 39, 176, 0.1);
@@ -137,12 +137,12 @@ $gold-dark: var(--brand-dark);
 .username-value {
   font-family: 'Roboto Mono', 'SF Mono', Consolas, monospace;
   font-size: 0.85rem;
-  color: #1f2937;
+  color: var(--ink, #1f2937);
 }
 .username-copy-btn {
   margin-left: 4px;
   transform: scale(0.75);
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--ink-muted, rgba(0, 0, 0, 0.45));
 }
 
 .actions-header {
@@ -156,7 +156,7 @@ $gold-dark: var(--brand-dark);
 .no-data-cell {
   text-align: center;
   padding: 48px 0;
-  color: #888;
+  color: var(--ink-muted, #888);
 }
 
 
@@ -230,7 +230,7 @@ $gold-dark: var(--brand-dark);
   margin: 0 0 14px;
   font-size: 20px;
   font-weight: 700;
-  color: #111827;
+  color: var(--ink, #111827);
   letter-spacing: -0.01em;
 }
 
@@ -264,7 +264,7 @@ $gold-dark: var(--brand-dark);
   .status-user-name {
     font-size: 15px;
     font-weight: 700;
-    color: #111827;
+    color: var(--ink, #111827);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -272,7 +272,7 @@ $gold-dark: var(--brand-dark);
   .status-user-role {
     margin-top: 2px;
     font-size: 12px;
-    color: #6b7280;
+    color: var(--ink-soft, #6b7280);
     text-transform: capitalize;
     white-space: nowrap;
     overflow: hidden;

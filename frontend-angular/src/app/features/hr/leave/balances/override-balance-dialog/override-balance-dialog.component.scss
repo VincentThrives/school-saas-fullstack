@@ -19,8 +19,8 @@ h2[mat-dialog-title] {
 
   .summary-line {
     display: flex; gap: 10px; padding: 3px 0;
-    .lbl { min-width: 70px; color: #6b7280; font-weight: 500; }
-    .val { color: #111827; display: flex; align-items: center; gap: 6px; }
+    .lbl { min-width: 70px; color: var(--ink-soft, #6b7280); font-weight: 500; }
+    .val { color: var(--ink, #111827); display: flex; align-items: center; gap: 6px; }
   }
 
   .type-chip {
@@ -47,7 +47,7 @@ h2[mat-dialog-title] {
 
   mat-icon { color: #234e70; font-size: 18px; width: 18px; height: 18px; }
   span { font-size: 13px; color: #123a58; }
-  strong { color: #0f172a; }
+  strong { color: var(--ink, #0f172a); }
 
   &--negative {
     background: #fef2f2; border-color: #fecaca;

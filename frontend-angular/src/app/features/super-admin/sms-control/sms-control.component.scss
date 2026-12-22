@@ -26,7 +26,7 @@ $expanded-bg: var(--brand-paper);
   background: #fff;
   border: 1px solid #e5e7eb;
   border-radius: 10px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--card-shadow, 0 1px 3px rgba(0, 0, 0, 0.04));
 
   mat-icon {
     font-size: 28px;
@@ -38,12 +38,12 @@ $expanded-bg: var(--brand-paper);
     display: block;
     font-size: 1.4rem;
     font-weight: 700;
-    color: #1a1a1a;
+    color: var(--ink, #1a1a1a);
     line-height: 1.1;
   }
   span {
     font-size: 0.85rem;
-    color: #6b7280;
+    color: var(--ink-soft, #6b7280);
   }
 }
 
@@ -74,7 +74,7 @@ $expanded-bg: var(--brand-paper);
   background: #fafafa;
   border: 1px dashed #d1d5db;
   border-radius: 10px;
-  color: #6b7280;
+  color: var(--ink-soft, #6b7280);
 
   mat-icon { font-size: 32px; width: 32px; height: 32px; color: $gold; }
   p { margin: 0; max-width: 380px; text-align: center; }
@@ -86,14 +86,14 @@ $expanded-bg: var(--brand-paper);
   border: 1px solid #e5e7eb;
   border-radius: 10px;
   overflow-x: auto;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--card-shadow, 0 1px 3px rgba(0, 0, 0, 0.04));
 }
 .sc-table {
   width: 100%;
   min-width: 980px;
 
   th {
-    color: #6b7280;
+    color: var(--ink-soft, #6b7280);
     font-weight: 600;
     font-size: 0.78rem;
     letter-spacing: 0.5px;
@@ -101,14 +101,14 @@ $expanded-bg: var(--brand-paper);
     background: #fafafa;
   }
   td {
-    color: #1a1a1a;
+    color: var(--ink, #1a1a1a);
     font-size: 0.92rem;
     vertical-align: middle;
   }
   code {
     font-family: 'JetBrains Mono', monospace;
     background: rgba(var(--brand-rgb), 0.1);
-    color: $gold-dark;
+    color: var(--brand-text, $gold-dark);
     padding: 2px 8px;
     border-radius: 4px;
     font-size: 0.85em;
@@ -130,14 +130,14 @@ $expanded-bg: var(--brand-paper);
 
   strong {
     font-weight: 600;
-    color: #1a1a1a;
+    color: var(--ink, #1a1a1a);
     font-size: 0.95rem;
     line-height: 1.2;
   }
   code {
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.72rem;
-    color: #9ca3af;
+    color: var(--ink-muted, #9ca3af);
     background: transparent;
     padding: 0;
     line-height: 1.2;
@@ -176,7 +176,7 @@ $expanded-bg: var(--brand-paper);
 
 .sc-usage {
   font-variant-numeric: tabular-nums;
-  color: #6b7280;
+  color: var(--ink-soft, #6b7280);
   &--near { color: #d97706; font-weight: 600; }
 }
 
@@ -203,7 +203,7 @@ $expanded-bg: var(--brand-paper);
   // Match Material's default icon size so the chevron sits centered in
   // its icon-button without nudging the row height.
   transition: transform 0.2s ease;
-  color: #6b7280;
+  color: var(--ink-soft, #6b7280);
 
   &--expanded {
     transform: rotate(90deg);

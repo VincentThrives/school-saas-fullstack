@@ -15,7 +15,7 @@ $gold-dark: var(--brand-dark);
 
   .hint-text {
     font-size: 0.8125rem;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--ink-muted, rgba(0, 0, 0, 0.5));
     margin: 0;
   }
 }
@@ -50,12 +50,12 @@ $gold-dark: var(--brand-dark);
   .stat-value {
     font-size: 1.5rem;
     font-weight: 700;
-    color: #1a1a1a;
+    color: var(--ink, #1a1a1a);
   }
 
   .stat-label {
     font-size: 0.8125rem;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--ink-muted, rgba(0, 0, 0, 0.5));
   }
 }
 
@@ -70,12 +70,12 @@ $gold-dark: var(--brand-dark);
 
 .exam-name {
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--ink, #1a1a1a);
 }
 
 .subject-chip {
   background-color: rgba(var(--brand-rgb), 0.12) !important;
-  color: $gold-dark !important;
+  color: var(--brand-text, $gold-dark) !important;
   font-size: 0.8125rem;
 }
 
@@ -143,11 +143,11 @@ $gold-dark: var(--brand-dark);
 
   h3 {
     margin: 0 0 8px;
-    color: #1a1a1a;
+    color: var(--ink, #1a1a1a);
   }
 
   p {
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--ink-muted, rgba(0, 0, 0, 0.5));
     margin: 0;
   }
 }

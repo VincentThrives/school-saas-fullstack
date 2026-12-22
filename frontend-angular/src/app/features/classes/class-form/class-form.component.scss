@@ -14,13 +14,13 @@ $gold-dark: var(--brand-dark);
 
 .form-card {
   border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--card-shadow, 0 1px 3px rgba(0, 0, 0, 0.08));
 }
 
 .section-title {
   font-size: 16px;
   font-weight: 600;
-  color: #333;
+  color: var(--ink, #333);
   margin: 0;
 }
 
@@ -38,11 +38,11 @@ $gold-dark: var(--brand-dark);
 .weekly-off-label {
   font-size: 14px;
   font-weight: 500;
-  color: #444;
+  color: var(--ink, #444);
 }
 
 .weekly-off-hint {
-  color: #888;
+  color: var(--ink-muted, #888);
   font-weight: 400;
   font-size: 12px;
 }
@@ -62,7 +62,7 @@ $gold-dark: var(--brand-dark);
   &.selected {
     background: $gold-light !important;
     border-color: $gold !important;
-    color: $gold-dark !important;
+    color: var(--brand-text, $gold-dark) !important;
     font-weight: 600;
   }
 }
@@ -85,7 +85,7 @@ $gold-dark: var(--brand-dark);
 }
 
 .add-section-btn {
-  color: $gold-dark !important;
+  color: var(--brand-text, $gold-dark) !important;
   border-color: $gold !important;
 
   mat-icon {
@@ -144,7 +144,7 @@ $gold-dark: var(--brand-dark);
 
   .add-subject-btn {
     border-color: $gold !important;
-    color: $gold-dark !important;
+    color: var(--brand-text, $gold-dark) !important;
     height: 40px;
 
     mat-icon {
@@ -161,7 +161,7 @@ $gold-dark: var(--brand-dark);
 .no-sections {
   text-align: center;
   padding: 24px;
-  color: #999;
+  color: var(--ink-muted, #999);
   background: #fafafa;
   border-radius: 8px;
   margin-bottom: 16px;
@@ -191,4 +191,9 @@ $gold-dark: var(--brand-dark);
   &:disabled {
     opacity: 0.6;
   }
+}
+
+/* Dark mode: the white and pastel boxes above would stay light on a dark page. */
+:host-context(body.dark-theme) {
+  .no-sections { background: #1f1f1f; border-color: #333333; }
 }

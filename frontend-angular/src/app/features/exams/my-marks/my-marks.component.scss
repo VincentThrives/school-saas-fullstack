@@ -57,7 +57,7 @@ $gold-dark: var(--brand-dark);
   border-radius: 10px;
   background: #ffffff;
   border: 1px solid #e5e7eb;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  box-shadow: var(--card-shadow, 0 1px 2px rgba(0, 0, 0, 0.03));
 
   &--pct   { border-left: 3px solid $gold; }
   &--best  { border-left: 3px solid #0ea5e9; }
@@ -66,15 +66,15 @@ $gold-dark: var(--brand-dark);
 .kpi-value {
   font-size: 20px;
   font-weight: 700;
-  color: #111827;
+  color: var(--ink, #111827);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
-  .kpi-sub { font-size: 13px; color: #9ca3af; margin-left: 1px; font-weight: 600; }
+  .kpi-sub { font-size: 13px; color: var(--ink-muted, #9ca3af); margin-left: 1px; font-weight: 600; }
   &--text { font-size: 16px; font-weight: 600; color: #0369a1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 .kpi-label {
   font-size: 11px;
-  color: #6b7280;
+  color: var(--ink-soft, #6b7280);
   text-transform: uppercase;
   letter-spacing: 0.3px;
   white-space: nowrap;
@@ -93,21 +93,21 @@ $gold-dark: var(--brand-dark);
     font-weight: 600;
     letter-spacing: 0.4px;
     text-transform: uppercase;
-    color: #6b7280;
+    color: var(--ink-soft, #6b7280);
     padding: 10px 14px;
     border-bottom: 1px solid #e5e7eb;
   }
   ::ng-deep .mat-mdc-cell {
     padding: 8px 14px;
     font-size: 13.5px;
-    color: #1f2937;
+    color: var(--ink, #1f2937);
     border-bottom: 1px solid #f1f5f9;
   }
   ::ng-deep .mat-mdc-row { min-height: 46px; }
   ::ng-deep .mat-mdc-row:hover { background: #fafafa; }
 
-  .subject-cell { font-weight: 500; color: #111827; }
-  .date-cell    { color: #6b7280; font-variant-numeric: tabular-nums; }
+  .subject-cell { font-weight: 500; color: var(--ink, #111827); }
+  .date-cell    { color: var(--ink-soft, #6b7280); font-variant-numeric: tabular-nums; }
 }
 
 /* "FA2" exam pill — gold-tinted so it reads as the "which exam" badge. */
@@ -135,15 +135,15 @@ $gold-dark: var(--brand-dark);
   }
   .score-main {
     font-variant-numeric: tabular-nums;
-    color: #1f2937;
-    strong { color: #111827; font-weight: 700; font-size: 14px; }
+    color: var(--ink, #1f2937);
+    strong { color: var(--ink, #111827); font-weight: 700; font-size: 14px; }
     .score-sep { color: #d1d5db; margin: 0 2px; }
   }
   .score-pct {
     font-variant-numeric: tabular-nums;
     font-size: 11.5px;
     font-weight: 700;
-    color: #6b7280;
+    color: var(--ink-soft, #6b7280);
   }
   .score-bar {
     position: relative;
@@ -197,7 +197,7 @@ $gold-dark: var(--brand-dark);
   &--fail { background: #fee2e2; color: #991b1b; }
 }
 
-.muted { color: #9ca3af; }
+.muted { color: var(--ink-muted, #9ca3af); }
 
 /* Mobile cards — slim list under 600px. */
 .r-card {
@@ -210,12 +210,12 @@ $gold-dark: var(--brand-dark);
     gap: 10px;
     margin-bottom: 4px;
   }
-  &__title { font-weight: 600; color: #111827; }
+  &__title { font-weight: 600; color: var(--ink, #111827); }
   &__inline {
     display: flex;
     gap: 14px;
     font-size: 12.5px;
-    color: #4b5563;
+    color: var(--ink-soft, #4b5563);
     margin-top: 2px;
     flex-wrap: wrap;
   }
@@ -242,12 +242,12 @@ $gold-dark: var(--brand-dark);
 
   h3 {
     margin: 0 0 6px;
-    color: #111827;
+    color: var(--ink, #111827);
     font-size: 15px;
   }
 
   p {
-    color: #6b7280;
+    color: var(--ink-soft, #6b7280);
     margin: 0;
     font-size: 13px;
   }

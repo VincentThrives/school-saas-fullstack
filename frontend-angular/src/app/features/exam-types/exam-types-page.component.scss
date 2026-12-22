@@ -10,7 +10,7 @@
 .et-card {
   padding: 18px 20px;
   border-radius: 14px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--card-shadow, 0 4px 14px rgba(0, 0, 0, 0.04));
 }
 
 .et-toolbar {
@@ -37,8 +37,8 @@
     color: var(--brand-mid);
     margin-bottom: 10px;
   }
-  h3 { margin: 0 0 6px; font-weight: 700; color: #1f2937; }
-  p { margin: 0 0 14px; color: #6b7280; font-size: 14px; }
+  h3 { margin: 0 0 6px; font-weight: 700; color: var(--ink, #1f2937); }
+  p { margin: 0 0 14px; color: var(--ink-soft, #6b7280); font-size: 14px; }
 }
 
 /* ── Scheme grid ─────────────────────────────────────────────── */
@@ -71,7 +71,7 @@
   .scheme-title-block { flex: 1; min-width: 0; }
   .scheme-name {
     display: flex; align-items: center; gap: 8px;
-    font-size: 15px; font-weight: 700; color: #111827;
+    font-size: 15px; font-weight: 700; color: var(--ink, #111827);
     .order-tag {
       display: inline-flex; align-items: center; flex-shrink: 0;
       background: #eef2ff; color: #4338ca;
@@ -88,14 +88,14 @@
     display: flex; flex-wrap: wrap; gap: 6px;
     margin-top: 6px;
   }
-  .scheme-desc { font-size: 12.5px; color: #6b7280; margin-top: 6px; }
+  .scheme-desc { font-size: 12.5px; color: var(--ink-soft, #6b7280); margin-top: 6px; }
 
   .scheme-actions { display: flex; gap: 2px; flex-shrink: 0; }
 }
 
 .scheme-classes {
   display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
-  .ic { font-size: 16px; width: 16px; height: 16px; color: #9ca3af; margin-right: 2px; }
+  .ic { font-size: 16px; width: 16px; height: 16px; color: var(--ink-muted, #9ca3af); margin-right: 2px; }
 
   .class-chip {
     background: #f3f4f6 !important;
@@ -150,7 +150,7 @@
     letter-spacing: .3px;
   }
   .slot-label { color: inherit; }
-  .slot-marks { color: #4b5563; font-weight: 600; padding-right: 6px; }
+  .slot-marks { color: var(--ink-soft, #4b5563); font-weight: 600; padding-right: 6px; }
 }
 
 .scheme-total {
@@ -158,8 +158,8 @@
   padding-top: 10px;
   border-top: 1px dashed #e5e7eb;
 
-  .k { font-size: 12px; color: #6b7280; }
-  .v { font-size: 18px; font-weight: 800; color: #111827; }
+  .k { font-size: 12px; color: var(--ink-soft, #6b7280); }
+  .v { font-size: 18px; font-weight: 800; color: var(--ink, #111827); }
 }
 
 .year-filter {

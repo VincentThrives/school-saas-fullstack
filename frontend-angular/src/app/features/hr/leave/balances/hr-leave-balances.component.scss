@@ -17,7 +17,7 @@
 
 .loading-row { display: flex; justify-content: center; padding: 40px; }
 .empty-state {
-  text-align: center; padding: 60px 20px; color: #9ca3af;
+  text-align: center; padding: 60px 20px; color: var(--ink-muted, #9ca3af);
   mat-icon { font-size: 48px; height: 48px; width: 48px; opacity: .55; }
   p { margin: 8px 0 0; font-size: 14px; }
 }
@@ -53,7 +53,7 @@
 .emp-info { flex: 1; min-width: 0; }
 
 .emp-name {
-  font-weight: 700; color: #1f2937; font-size: 14px;
+  font-weight: 700; color: var(--ink, #1f2937); font-size: 14px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   display: flex; align-items: center; gap: 8px;
 }
@@ -75,7 +75,7 @@
 
 .emp-meta {
   display: flex; gap: 6px; align-items: center; margin-top: 2px;
-  color: #6b7280; font-size: 11.5px;
+  color: var(--ink-soft, #6b7280); font-size: 11.5px;
 
   .emp-designation {
     background: #f3f4f6; color: #4b5563;
@@ -125,7 +125,7 @@
     flex-shrink: 0;
   }
   .tile-name {
-    color: #374151; font-size: 11.5px; font-weight: 500;
+    color: var(--ink, #374151); font-size: 11.5px; font-weight: 500;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     flex: 1; min-width: 0;
 
@@ -160,8 +160,8 @@
   white-space: nowrap;
 
   .tile-rem { font-size: 15px; font-weight: 800; letter-spacing: -.01em; }
-  .tile-total { font-size: 11px; color: #9ca3af; font-weight: 500; }
-  .tile-used { font-size: 10.5px; color: #6b7280; margin-left: auto; }
+  .tile-total { font-size: 11px; color: var(--ink-muted, #9ca3af); font-weight: 500; }
+  .tile-used { font-size: 10.5px; color: var(--ink-soft, #6b7280); margin-left: auto; }
 }
 
 // ── Mobile ──────────────────────────────────────

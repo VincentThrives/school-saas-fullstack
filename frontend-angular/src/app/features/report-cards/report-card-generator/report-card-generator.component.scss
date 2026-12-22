@@ -13,12 +13,12 @@ $gold-dark: var(--brand-dark);
   border-radius: 10px;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--ink, #1a1a1a);
 
   .r-select-count {
     font-size: 0.78rem;
     font-weight: 700;
-    color: $gold-dark;
+    color: var(--brand-text, $gold-dark);
   }
 }
 :host-context(body.dark-theme) .r-select-all {
@@ -118,9 +118,9 @@ $gold-dark: var(--brand-dark);
     font-size: 12.5px;
     font-weight: 600;
     letter-spacing: 0.2px;
-    color: #6b7280;
+    color: var(--ink-soft, #6b7280);
   }
-  .selected-count { color: $gold-dark; }
+  .selected-count { color: var(--brand-text, $gold-dark); }
 
   .header-actions .mat-mdc-raised-button {
     min-height: 36px;
@@ -140,14 +140,14 @@ $gold-dark: var(--brand-dark);
     font-weight: 600;
     letter-spacing: 0.4px;
     text-transform: uppercase;
-    color: #6b7280;
+    color: var(--ink-soft, #6b7280);
     padding: 10px 14px;
     border-bottom: 1px solid #e5e7eb;
   }
   ::ng-deep .mat-mdc-cell {
     padding: 8px 14px;
     font-size: 13.5px;
-    color: #1f2937;
+    color: var(--ink, #1f2937);
     border-bottom: 1px solid #f1f5f9;
   }
   ::ng-deep .mat-mdc-row { min-height: 44px; }
@@ -156,12 +156,12 @@ $gold-dark: var(--brand-dark);
     cursor: pointer;
   }
 
-  .name-cell { font-weight: 500; color: #111827; }
-  .roll-cell { color: #4b5563; font-variant-numeric: tabular-nums; }
+  .name-cell { font-weight: 500; color: var(--ink, #111827); }
+  .roll-cell { color: var(--ink-soft, #4b5563); font-variant-numeric: tabular-nums; }
   .pct-cell {
     font-variant-numeric: tabular-nums;
-    strong { color: #111827; font-weight: 700; font-size: 14px; }
-    .pct-sign { color: #9ca3af; margin-left: 1px; font-size: 12px; }
+    strong { color: var(--ink, #111827); font-weight: 700; font-size: 14px; }
+    .pct-sign { color: var(--ink-muted, #9ca3af); margin-left: 1px; font-size: 12px; }
   }
 }
 
@@ -207,7 +207,7 @@ $gold-dark: var(--brand-dark);
   &--silver { background: #e5e7eb; color: #374151; box-shadow: inset 0 0 0 1px #9ca3af; }
   &--bronze { background: #fde68a; color: #78350f; box-shadow: inset 0 0 0 1px #d97706; }
 }
-.muted { color: #9ca3af; }
+.muted { color: var(--ink-muted, #9ca3af); }
 
 .actions-col {
   text-align: right !important;
@@ -240,17 +240,17 @@ $gold-dark: var(--brand-dark);
 .loading-overlay__label {
   font-size: 13px;
   font-weight: 600;
-  color: $gold-dark;
+  color: var(--brand-text, $gold-dark);
   letter-spacing: 0.2px;
 }
 
 .empty-state {
   text-align: center;
   padding: 48px;
-  color: rgba(0, 0, 0, 0.5);
+  color: var(--ink-muted, rgba(0, 0, 0, 0.5));
 
   p { margin: 8px 0 0; }
-  .empty-sub { font-size: 13px; color: #6b7280; margin-top: 4px; }
+  .empty-sub { font-size: 13px; color: var(--ink-soft, #6b7280); margin-top: 4px; }
 
   &--pending {
     background: #fef9c3;

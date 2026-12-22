@@ -1,6 +1,6 @@
 $gold: var(--brand);
 $gold-dark: var(--brand-dark);
-$black: #1A1A1A;
+$black: var(--ink, #1A1A1A);
 
 .page-header-container {
   margin-bottom: 10px;
@@ -16,7 +16,7 @@ $black: #1A1A1A;
 
 .breadcrumb-link {
   font-size: 0.875rem;
-  color: rgba(26, 26, 26, 0.65);
+  color: var(--ink-soft, rgba(26, 26, 26, 0.65));
   text-decoration: none;
   transition: color 0.2s ease;
 
@@ -28,7 +28,7 @@ $black: #1A1A1A;
 
 .breadcrumb-text {
   font-size: 0.875rem;
-  color: rgba(26, 26, 26, 0.65);
+  color: var(--ink-soft, rgba(26, 26, 26, 0.65));
 }
 
 .breadcrumb-current {
@@ -40,7 +40,7 @@ $black: #1A1A1A;
   font-size: 18px;
   width: 18px;
   height: 18px;
-  color: rgba(26, 26, 26, 0.38);
+  color: var(--ink-muted, rgba(26, 26, 26, 0.38));
 }
 
 .title-row {
@@ -69,7 +69,7 @@ $black: #1A1A1A;
 
 .page-subtitle {
   font-size: 1rem;
-  color: rgba(26, 26, 26, 0.65);
+  color: var(--ink-soft, rgba(26, 26, 26, 0.65));
   margin: 4px 0 0;
   line-height: 1.5;
 }
@@ -105,7 +105,7 @@ $black: #1A1A1A;
 .secondary-action-btn,
 .tertiary-action-btn {
   border-color: $gold !important;
-  color: $gold-dark !important;
+  color: var(--brand-text, $gold-dark) !important;
   border-radius: 10px !important;
   border-width: 2px !important;
   font-weight: 600;

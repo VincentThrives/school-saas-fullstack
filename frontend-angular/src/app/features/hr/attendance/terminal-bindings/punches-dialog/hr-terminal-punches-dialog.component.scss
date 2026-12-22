@@ -1,7 +1,7 @@
 $gold:      var(--brand);
 $gold-dark: var(--brand-dark);
-$ink:       #1a1a1a;
-$muted:     #64748b;
+$ink:       var(--ink, #1a1a1a);
+$muted:     var(--ink-soft, #64748b);
 
 .pd-container {
   width: 100%;
@@ -59,7 +59,7 @@ $muted:     #64748b;
 
   .pd-serial {
     font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-    color: $gold-dark;
+    color: var(--brand-text, $gold-dark);
     font-weight: 600;
   }
 }
@@ -131,7 +131,7 @@ $muted:     #64748b;
   strong {
     display: block;
     font-size: 14px;
-    color: #334155;
+    color: var(--ink, #334155);
     margin-bottom: 4px;
   }
   p {
@@ -211,7 +211,7 @@ $muted:     #64748b;
   padding: 4px 10px;
   border-radius: 8px;
   background: rgba(var(--brand-rgb), 0.14);
-  color: $gold-dark;
+  color: var(--brand-text, $gold-dark);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 12.5px;
   font-weight: 700;
@@ -221,7 +221,7 @@ $muted:     #64748b;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 13px;
   font-weight: 600;
-  color: #334155;
+  color: var(--ink, #334155);
 }
 
 .pd-status {

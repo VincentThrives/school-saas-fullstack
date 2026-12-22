@@ -15,7 +15,7 @@ $gold-dark: var(--brand-dark);
   padding: 16px 20px;
   border-radius: 12px;
   margin-bottom: 24px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--card-shadow, 0 1px 3px rgba(0, 0, 0, 0.08));
   border: 1px solid rgba(var(--brand-rgb), 0.15);
   background: linear-gradient(135deg, rgba(var(--brand-rgb), 0.03) 0%, white 100%);
 
@@ -40,13 +40,13 @@ $gold-dark: var(--brand-dark);
 
     strong {
       font-size: 14px;
-      color: #333;
+      color: var(--ink, #333);
     }
 
     p {
       margin: 4px 0 0;
       font-size: 12px;
-      color: #888;
+      color: var(--ink-muted, #888);
     }
   }
 }
@@ -58,7 +58,7 @@ $gold-dark: var(--brand-dark);
   font-size: 12px;
   font-weight: 700;
   background: $gold-light;
-  color: $gold-dark;
+  color: var(--brand-text, $gold-dark);
   margin-left: 4px;
 }
 
@@ -72,7 +72,7 @@ $gold-dark: var(--brand-dark);
   background: white;
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--card-shadow, 0 1px 3px rgba(0, 0, 0, 0.08));
 }
 
 .academic-years-table {
@@ -102,7 +102,7 @@ $gold-dark: var(--brand-dark);
     font-size: 18px;
     width: 18px;
     height: 18px;
-    color: #999;
+    color: var(--ink-muted, #999);
   }
 
   &.current mat-icon {
@@ -125,7 +125,7 @@ $gold-dark: var(--brand-dark);
   font-size: 10px;
   font-weight: 700;
   background: $gold-light;
-  color: $gold-dark;
+  color: var(--brand-text, $gold-dark);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -139,7 +139,7 @@ $gold-dark: var(--brand-dark);
 
   &.status-current {
     background: $gold-light;
-    color: $gold-dark;
+    color: var(--brand-text, $gold-dark);
   }
 
   &.status-archived {
@@ -167,7 +167,7 @@ $gold-dark: var(--brand-dark);
 .no-data-cell {
   text-align: center;
   padding: 48px 0;
-  color: #888;
+  color: var(--ink-muted, #888);
 }
 
 // Dialog styles
@@ -198,14 +198,14 @@ $gold-dark: var(--brand-dark);
   }
 
   .dialog-description {
-    color: #666;
+    color: var(--ink-soft, #666);
     font-size: 14px;
     margin: 0 0 20px;
     line-height: 1.5;
   }
 
   p {
-    color: #555;
+    color: var(--ink-soft, #555);
     margin: 0 0 20px;
     line-height: 1.5;
   }

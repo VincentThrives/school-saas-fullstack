@@ -15,7 +15,7 @@ $gold-dark: var(--brand-mid);
   justify-content: center;
   padding: 80px 24px;
   gap: 16px;
-  color: #666;
+  color: var(--ink-soft, #666);
 }
 
 .empty-state {
@@ -36,11 +36,11 @@ $gold-dark: var(--brand-mid);
 
   h3 {
     margin: 0 0 8px;
-    color: #333;
+    color: var(--ink, #333);
   }
 
   p {
-    color: #666;
+    color: var(--ink-soft, #666);
     margin: 0 0 24px;
     max-width: 400px;
   }
@@ -94,13 +94,13 @@ $gold-dark: var(--brand-mid);
       margin: 0 0 4px;
       font-size: 16px;
       font-weight: 600;
-      color: #1a1a1a;
+      color: var(--ink, #1a1a1a);
     }
 
     .template-description {
       margin: 0;
       font-size: 13px;
-      color: #777;
+      color: var(--ink-muted, #777);
       line-height: 1.4;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -132,12 +132,12 @@ $gold-dark: var(--brand-mid);
     .stat-value {
       font-size: 18px;
       font-weight: 700;
-      color: $gold-dark;
+      color: var(--brand-text, $gold-dark);
     }
 
     .stat-label {
       font-size: 13px;
-      color: #777;
+      color: var(--ink-muted, #777);
     }
   }
 
@@ -151,7 +151,7 @@ $gold-dark: var(--brand-mid);
       align-items: center;
       gap: 4px;
       font-size: 12px;
-      color: #999;
+      color: var(--ink-muted, #999);
     }
 
     .meta-icon {
@@ -168,7 +168,7 @@ $gold-dark: var(--brand-mid);
     border-top: 1px solid #f0f0f0;
 
     .apply-button {
-      color: $gold-dark;
+      color: var(--brand-text, $gold-dark);
     }
   }
 }

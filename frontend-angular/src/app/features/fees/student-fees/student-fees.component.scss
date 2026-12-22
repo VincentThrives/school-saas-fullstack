@@ -10,7 +10,7 @@
 // Pending card: not paid (charcoal) and partly paid (orange), the same colours as the status chart.
 .nv-meter--split {
   .not-paid { background: var(--nv-unpaid); }
-  .partly { background: var(--nv-amber); }
+  .partly { background: var(--nv-partly); }
 }
 // The partly paid count sits beside the number. A narrow tile drops the percentage to
 // make room for it; the bar below still shows the share.
@@ -27,7 +27,7 @@
   font-weight: 500;
   color: var(--nv-ink-2);
   white-space: nowrap;
-  i { display: inline-block; width: 7px; height: 7px; margin: 0 4px 1px 0; border-radius: 50%; background: var(--nv-amber); }
+  i { display: inline-block; width: 7px; height: 7px; margin: 0 4px 1px 0; border-radius: 50%; background: var(--nv-partly); }
 
   @container (max-width: 250px) {
     font-size: 0.6875rem;
@@ -64,8 +64,8 @@
   ul { flex: 1 1 120px; max-width: 190px; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; }
   li { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
   i { width: 10px; height: 10px; border-radius: 50%; }
-  .green { background: var(--nv-green); }
-  .amber { background: var(--nv-amber); }
+  .green { background: var(--nv-paid); }
+  .amber { background: var(--nv-partly); }
   .unpaid { background: var(--nv-unpaid); }
   b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
   .sub { padding-left: 18px; font-size: 0.8125rem; color: var(--nv-ink-2); }

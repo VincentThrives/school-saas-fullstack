@@ -13,7 +13,7 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: $gold-dark;
+  color: var(--brand-text, $gold-dark);
   font-weight: 500;
   font-size: 0.9rem;
 }
@@ -49,7 +49,7 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
 
   h3 {
     margin: 0 0 4px;
-    color: $gold-dark;
+    color: var(--brand-text, $gold-dark);
     font-size: 1.05rem;
     font-weight: 600;
   }
@@ -57,7 +57,7 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
 
 .saved-summary-scope {
   margin: 0 0 10px;
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--ink-soft, rgba(0, 0, 0, 0.65));
   font-size: 0.9rem;
 }
 
@@ -72,7 +72,7 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
   align-items: center;
   gap: 6px;
   font-size: 0.9rem;
-  color: rgba(0, 0, 0, 0.75);
+  color: var(--ink, rgba(0, 0, 0, 0.75));
 
   mat-icon {
     font-size: 18px;
@@ -82,7 +82,7 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
 
   strong {
     font-weight: 700;
-    color: rgba(0, 0, 0, 0.85);
+    color: var(--ink, rgba(0, 0, 0, 0.85));
   }
 
   &.present mat-icon { color: #2e7d32; }
@@ -183,7 +183,7 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
 .saved-edit-btn {
   flex-shrink: 0;
   border-color: $gold;
-  color: $gold-dark;
+  color: var(--brand-text, $gold-dark);
 
   mat-icon {
     font-size: 18px;
@@ -426,7 +426,7 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
   .section-label {
     font-weight: 600;
     font-size: 0.875rem;
-    color: rgba(0, 0, 0, 0.6);
+    color: var(--ink-soft, rgba(0, 0, 0, 0.6));
   }
 }
 
@@ -555,7 +555,7 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
 .empty-state {
   text-align: center;
   padding: 40px;
-  color: rgba(0, 0, 0, 0.5);
+  color: var(--ink-muted, rgba(0, 0, 0, 0.5));
   font-size: 0.95rem;
 }
 
@@ -625,13 +625,13 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
   border-left: 4px solid $gold;
   border-radius: 8px;
   font-size: 0.95rem;
-  color: $gold-dark;
+  color: var(--brand-text, $gold-dark);
 
   mat-icon {
     color: $gold;
     flex-shrink: 0;
   }
-  strong { color: #1a1a1a; font-weight: 700; }
+  strong { color: var(--ink, #1a1a1a); font-weight: 700; }
 }
 
 :host-context(body.dark-theme) .sms-pre-banner {
@@ -661,7 +661,7 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: $gold-dark;
+  color: var(--brand-text, $gold-dark);
   background: rgba(212, 168, 67, 0.14);
   border: 1px solid rgba(212, 168, 67, 0.35);
   line-height: 1;

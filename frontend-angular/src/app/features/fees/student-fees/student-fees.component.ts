@@ -44,9 +44,9 @@ interface ClassRow {
   percent: number;
 }
 
-const COLLECTED = 'var(--nv-chart-1)';
-// Gold against a neutral: orange would sit too close to gold here.
-const PENDING = 'var(--nv-chart-muted)';
+// Payment colours, the same in every theme: collected green, pending red.
+const COLLECTED = 'var(--nv-paid)';
+const PENDING = 'var(--nv-unpaid)';
 
 /** Fees Payment: collection summary, then a class's students, then one student in a side panel. */
 @Component({
@@ -248,8 +248,8 @@ export class StudentFeesComponent implements OnInit {
       ? Math.round(((this.totals.collected - lastYear) / lastYear) * 100) : null;
 
     this.statusSegments = [
-      { label: 'Paid', value: this.totals.paid, color: 'var(--nv-green)' },
-      { label: 'Partly paid', value: this.totals.partial, color: 'var(--nv-amber)' },
+      { label: 'Paid', value: this.totals.paid, color: 'var(--nv-paid)' },
+      { label: 'Partly paid', value: this.totals.partial, color: 'var(--nv-partly)' },
       { label: 'Not paid', value: this.totals.notPaid, color: 'var(--nv-unpaid)' },
     ];
   }

@@ -41,7 +41,7 @@ $gold-light:  rgba(var(--brand-rgb), 0.08);
     margin: 0;
     font-size: 1.05rem;
     font-weight: 700;
-    color: #1a1a1a;
+    color: var(--ink, #1a1a1a);
     flex: 1;
   }
   .card-pill {
@@ -54,7 +54,7 @@ $gold-light:  rgba(var(--brand-rgb), 0.08);
 
     &.pill-readonly {
       background: rgba(0, 0, 0, 0.07);
-      color: rgba(0, 0, 0, 0.55);
+      color: var(--ink-soft, rgba(0, 0, 0, 0.55));
     }
   }
   .card-actions {
@@ -119,11 +119,11 @@ $gold-light:  rgba(var(--brand-rgb), 0.08);
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: rgba(0, 0, 0, 0.5);
+      color: var(--ink-muted, rgba(0, 0, 0, 0.5));
     }
     span {
       font-size: 0.95rem;
-      color: #1a1a1a;
+      color: var(--ink, #1a1a1a);
       word-break: break-word;
     }
 
@@ -156,7 +156,7 @@ $gold-light:  rgba(var(--brand-rgb), 0.08);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: $gold-dark;
+    color: var(--brand-text, $gold-dark);
 
     @media (max-width: 600px) { grid-column: 1; }
   }
@@ -170,7 +170,7 @@ $gold-light:  rgba(var(--brand-rgb), 0.08);
   padding: 10px 14px;
   border-radius: 8px;
   background: rgba(var(--brand-rgb), 0.08);
-  color: rgba(0, 0, 0, 0.6);
+  color: var(--ink-soft, rgba(0, 0, 0, 0.6));
   font-size: 0.82rem;
 
   mat-icon {
@@ -198,11 +198,11 @@ $gold-light:  rgba(var(--brand-rgb), 0.08);
 
     strong {
       font-size: 0.95rem;
-      color: #1a1a1a;
+      color: var(--ink, #1a1a1a);
     }
     .security-hint {
       font-size: 0.8rem;
-      color: #6b7280;
+      color: var(--ink-soft, #6b7280);
       line-height: 1.4;
     }
   }

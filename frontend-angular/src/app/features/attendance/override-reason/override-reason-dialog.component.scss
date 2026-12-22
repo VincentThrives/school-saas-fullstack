@@ -19,7 +19,7 @@
     margin: 0;
     font-size: 17px;
     font-weight: 600;
-    color: #1a1a1a;
+    color: var(--ink, #1a1a1a);
     line-height: 1.25;
   }
 }
@@ -32,7 +32,7 @@
   margin: 0 0 12px;
   font-size: 12.5px;
   line-height: 1.4;
-  color: #64748b;
+  color: var(--ink-soft, #64748b);
 }
 
 .or-full {

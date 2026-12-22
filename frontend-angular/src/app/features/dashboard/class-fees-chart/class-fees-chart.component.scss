@@ -1,5 +1,5 @@
-// Colours come from the `nv-` kit (styles/_ui-kit.scss): gold and charcoal mean collected
-// and pending, as in the yearly chart on the Fees Payment page. The dashboard is not an
+// Colours come from the `nv-` kit (styles/_ui-kit.scss): green means collected and red
+// pending, in every theme, as in the charts on the Fees Payment page. The dashboard is not an
 // `.nv-page`, where dark mode repaints every <span>, <p> and link, so text here sits in
 // <b> and <div> with its own colour.
 
@@ -7,8 +7,8 @@
 
 .nv-card { padding: 14px 16px 10px; color: var(--nv-ink); }
 
-.is-collected { background: var(--nv-chart-1); }
-.is-pending { background: var(--nv-chart-muted); }
+.is-collected { background: var(--nv-paid); }
+.is-pending { background: var(--nv-unpaid); }
 
 // ── Heading and legend ──────────────────────────────────────────────────
 

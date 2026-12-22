@@ -43,7 +43,7 @@ $gold-dark: var(--brand-dark);
   .info-label {
     display: block;
     font-size: 0.8125rem;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--ink-muted, rgba(0, 0, 0, 0.5));
     margin-bottom: 4px;
   }
 
@@ -51,7 +51,7 @@ $gold-dark: var(--brand-dark);
     display: block;
     font-size: 1.25rem;
     font-weight: 700;
-    color: #1a1a1a;
+    color: var(--ink, #1a1a1a);
   }
 
   .success-value {
@@ -102,7 +102,7 @@ $gold-dark: var(--brand-dark);
 .section-title {
   font-size: 1.125rem;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--ink, #1a1a1a);
   margin: 0 0 12px;
 }
 
@@ -122,7 +122,7 @@ $gold-dark: var(--brand-dark);
   .media-label {
     display: block;
     font-size: 0.8125rem;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--ink-muted, rgba(0, 0, 0, 0.5));
     margin-bottom: 8px;
   }
 }
@@ -131,7 +131,7 @@ $gold-dark: var(--brand-dark);
   background-color: rgba(var(--brand-rgb), 0.12) !important;
 
   a {
-    color: $gold-dark !important;
+    color: var(--brand-text, $gold-dark) !important;
     text-decoration: none;
     font-weight: 600;
   }
@@ -190,5 +190,5 @@ $gold-dark: var(--brand-dark);
 .empty-state {
   text-align: center;
   padding: 40px;
-  color: rgba(0, 0, 0, 0.5);
+  color: var(--ink-muted, rgba(0, 0, 0, 0.5));
 }

@@ -44,7 +44,7 @@ import { MatIconModule } from '@angular/material/icon';
     .icon { color: #1976d2; }
     .icon.warn { color: #f57c00; }
     p { margin: 8px 0; line-height: 1.55; }
-    .hint { color: #6b7280; font-size: 0.875rem; }
+    .hint { color: var(--ink-soft, #6b7280); font-size: 0.875rem; }
   `],
 })
 export class PublishResultConfirmDialogComponent {

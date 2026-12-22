@@ -16,23 +16,23 @@ $gold-dark: var(--brand-dark);
 .principal-dashboard__greeting-name {
   font-size: 1.15rem;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--ink, #1f2937);
 }
 
 .principal-dashboard__greeting-sep {
-  color: rgba(0, 0, 0, 0.35);
+  color: var(--ink-muted, rgba(0, 0, 0, 0.35));
   font-weight: 400;
 }
 
 .principal-dashboard__greeting-tail {
   font-size: 0.95rem;
   font-weight: 500;
-  color: $gold-dark;
+  color: var(--brand-text, $gold-dark);
 }
 
 .principal-dashboard__greeting-year {
   font-size: 0.85rem;
-  color: rgba(0, 0, 0, 0.55);
+  color: var(--ink-soft, rgba(0, 0, 0, 0.55));
   font-weight: 500;
 }
 
@@ -106,12 +106,12 @@ $gold-dark: var(--brand-dark);
   &__item-title {
     font-weight: 600;
     font-size: 0.875rem;
-    color: #1a1a1a;
+    color: var(--ink, #1a1a1a);
   }
 
   &__item-meta {
     font-size: 0.75rem;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--ink-muted, rgba(0, 0, 0, 0.5));
   }
 
   &__item-badge {
@@ -119,7 +119,7 @@ $gold-dark: var(--brand-dark);
     padding: 4px 12px;
     border-radius: 16px;
     border: 1px solid rgba(0, 0, 0, 0.12);
-    color: rgba(0, 0, 0, 0.6);
+    color: var(--ink-soft, rgba(0, 0, 0, 0.6));
     white-space: nowrap;
   }
 }
@@ -136,8 +136,8 @@ $gold-dark: var(--brand-dark);
   justify-content: center;
   gap: 8px;
   padding: 24px 12px;
-  color: #6b7280;
+  color: var(--ink-soft, #6b7280);
   font-size: 14px;
 
-  mat-icon { color: #9ca3af; }
+  mat-icon { color: var(--ink-muted, #9ca3af); }
 }

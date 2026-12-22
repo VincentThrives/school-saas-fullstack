@@ -17,7 +17,7 @@
   .add-help {
     margin: 0 0 12px;
     font-size: 13px;
-    color: #64748b;
+    color: var(--ink-soft, #64748b);
   }
 
   .add-row {
@@ -55,7 +55,7 @@
   line-height: 1.2;
 
   .name { font-weight: 500; }
-  .meta { font-size: 12px; color: #64748b; }
+  .meta { font-size: 12px; color: var(--ink-soft, #64748b); }
 }
 
 .bindings-card {
@@ -70,7 +70,7 @@
   .empty {
     padding: 56px 24px;
     text-align: center;
-    color: #64748b;
+    color: var(--ink-soft, #64748b);
 
     mat-icon {
       font-size: 48px;
@@ -82,7 +82,7 @@
     .empty-title {
       margin-top: 12px;
       font-weight: 500;
-      color: #334155;
+      color: var(--ink, #334155);
     }
 
     .empty-subtitle { font-size: 13px; }
@@ -99,7 +99,7 @@
     }
 
     .roll {
-      color: #64748b;
+      color: var(--ink-soft, #64748b);
       font-size: 12px;
     }
 
@@ -155,4 +155,10 @@
       margin-top: 12px;
     }
   }
+}
+
+/* Dark mode: the white and pastel boxes above would stay light on a dark page. */
+:host-context(body.dark-theme) {
+  .bindings-card .bindings-table code,
+  .scrim .dialog .dialog-note { background: #2a2a2a; color: #e0e0e0 !important; }
 }

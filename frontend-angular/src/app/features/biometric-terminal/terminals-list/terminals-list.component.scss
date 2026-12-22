@@ -27,7 +27,7 @@
   }
 
   .hint-subtitle {
-    color: #475569;
+    color: var(--ink-soft, #475569);
     font-size: 13px;
     em { font-weight: 500; }
   }
@@ -53,7 +53,7 @@
   .hint-tip {
     margin-top: 6px;
     font-size: 12px;
-    color: #64748b;
+    color: var(--ink-soft, #64748b);
     code {
       background: #e2e8f0;
       padding: 1px 5px;
@@ -73,9 +73,9 @@
 .empty {
   padding: 56px 24px;
   text-align: center;
-  color: #64748b;
+  color: var(--ink-soft, #64748b);
   mat-icon { font-size: 48px; width: 48px; height: 48px; color: #cbd5e1; }
-  .empty-title { margin-top: 12px; font-weight: 500; color: #334155; }
+  .empty-title { margin-top: 12px; font-weight: 500; color: var(--ink, #334155); }
   .empty-subtitle { font-size: 13px; }
 }
 
@@ -133,7 +133,7 @@
 .tc-label {
   font-weight: 600;
   font-size: 15px;
-  color: #1f2937;
+  color: var(--ink, #1f2937);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -153,7 +153,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
-  color: #475569;
+  color: var(--ink-soft, #475569);
   font-size: 12.5px;
 }
 
@@ -161,7 +161,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  mat-icon { font-size: 15px; width: 15px; height: 15px; color: #94a3b8; }
+  mat-icon { font-size: 15px; width: 15px; height: 15px; color: var(--ink-muted, #94a3b8); }
 }
 
 .tc-lastpunch {
@@ -171,7 +171,7 @@
   padding: 8px 10px;
 
   &--empty {
-    color: #94a3b8;
+    color: var(--ink-muted, #94a3b8);
     font-size: 12px;
     font-style: italic;
     text-align: center;
@@ -182,7 +182,7 @@
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: #94a3b8;
+  color: var(--ink-muted, #94a3b8);
   margin-bottom: 3px;
 }
 
@@ -196,7 +196,7 @@
 
 .tc-lastpunch-name {
   font-weight: 600;
-  color: #1f2937;
+  color: var(--ink, #1f2937);
 }
 
 .tc-lastpunch-dir {
@@ -218,7 +218,7 @@
 }
 
 .tc-lastpunch-time {
-  color: #64748b;
+  color: var(--ink-soft, #64748b);
   font-size: 12.5px;
   margin-left: auto;
   font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace;
@@ -262,7 +262,7 @@
 
     .dialog-help {
       font-size: 13px;
-      color: #64748b;
+      color: var(--ink-soft, #64748b);
       margin: 0 0 16px;
     }
 
@@ -292,4 +292,18 @@
       margin-top: 8px;
     }
   }
+}
+
+/* Dark mode: the white and pastel boxes above would stay light on a dark page. */
+:host-context(body.dark-theme) {
+  .setup-hint { background: rgba(59, 130, 246, 0.08); border-color: rgba(59, 130, 246, 0.3); }
+  .setup-hint .hint-title { color: #93c5fd; }
+  .setup-hint .url-row code, .setup-hint .hint-tip code,
+  .tc-serial, .tc-lastpunch, .tc-lastpunch-dir,
+  .scrim .dialog .dialog-serial code {
+    background: #2a2a2a;
+    border-color: #3a3a3a;
+    color: #e0e0e0 !important;
+  }
+  .scrim .dialog .dialog-warn { background: rgba(239, 68, 68, 0.14); color: #fca5a5; }
 }

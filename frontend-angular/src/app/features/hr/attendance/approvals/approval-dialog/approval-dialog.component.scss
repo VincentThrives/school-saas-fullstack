@@ -1,7 +1,7 @@
 $gold:      var(--brand);
 $gold-dark: var(--brand-dark);
-$ink:       #1a1a1a;
-$muted:     #64748b;
+$ink:       var(--ink, #1a1a1a);
+$muted:     var(--ink-soft, #64748b);
 
 .ap-container {
   width: 100%;
@@ -100,7 +100,7 @@ $muted:     #64748b;
   padding: 10px 14px;
   border-radius: 10px;
   background: rgba(148, 163, 184, 0.08);
-  color: #334155;
+  color: var(--ink, #334155);
 
   mat-icon {
     font-size: 18px; width: 18px; height: 18px;
@@ -202,7 +202,7 @@ $muted:     #64748b;
 .ap-preview-hint {
   margin-top: 10px;
   font-size: 11.5px; color: $muted; line-height: 1.5;
-  strong { color: $gold-dark; font-family: 'SFMono-Regular', Consolas, monospace; }
+  strong { color: var(--brand-text, $gold-dark); font-family: 'SFMono-Regular', Consolas, monospace; }
 }
 
 // ── Notes ─────────────────────────────────

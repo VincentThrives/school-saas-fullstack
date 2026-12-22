@@ -54,7 +54,7 @@ import { RouterLink } from '@angular/router';
       max-width: 420px;
       margin: 80px auto;
       text-align: center;
-      color: rgba(0, 0, 0, 0.6);
+      color: var(--ink-soft, rgba(0, 0, 0, 0.6));
       padding: 32px;
 
       mat-icon {
@@ -64,10 +64,10 @@ import { RouterLink } from '@angular/router';
         color: rgba(0, 0, 0, 0.25);
         margin-bottom: 12px;
       }
-      h3 { margin: 0 0 8px; font-size: 1.1rem; color: #1a1a1a; }
+      h3 { margin: 0 0 8px; font-size: 1.1rem; color: var(--ink, #1a1a1a); }
       p  { margin: 0 0 16px; font-size: 0.9rem; }
       .link {
-        color: var(--brand-dark);
+        color: var(--brand-text, var(--brand-dark));
         text-decoration: none;
         font-weight: 600;
         &:hover { text-decoration: underline; }

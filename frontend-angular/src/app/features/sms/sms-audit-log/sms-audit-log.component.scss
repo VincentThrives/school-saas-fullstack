@@ -36,22 +36,22 @@
   text-align: center;
   padding: 40px 20px;
   .empty-icon {
-    font-size: 48px; width: 48px; height: 48px; color: #9ca3af; margin-bottom: 8px;
+    font-size: 48px; width: 48px; height: 48px; color: var(--ink-muted, #9ca3af); margin-bottom: 8px;
   }
-  h3 { color: #1f2937; margin: 4px 0; }
-  p  { color: #6b7280; margin: 0; }
+  h3 { color: var(--ink, #1f2937); margin: 4px 0; }
+  p  { color: var(--ink-soft, #6b7280); margin: 0; }
 }
 
 .table-scroll { overflow-x: auto; }
 
 .audit-table {
   width: 100%;
-  th { font-weight: 600; color: #374151; background: #f9fafb; }
+  th { font-weight: 600; color: var(--ink, #374151); background: #f9fafb; }
   td { font-size: 13px; vertical-align: top; }
 }
 
-.cell-date { font-weight: 600; color: #1f2937; }
-.cell-time { color: #6b7280; font-size: 11px; }
+.cell-date { font-weight: 600; color: var(--ink, #1f2937); }
+.cell-time { color: var(--ink-soft, #6b7280); font-size: 11px; }
 
 // Student-name line above the parent phone — lets admins recognise the
 // row by the student rather than by decoding the masked parent number.
@@ -61,21 +61,21 @@
   gap: 4px;
   font-weight: 600;
   font-size: 13px;
-  color: #1f2937;
+  color: var(--ink, #1f2937);
   margin-bottom: 2px;
 
   .cell-student-icon {
     font-size: 14px;
     width: 14px;
     height: 14px;
-    color: #6b7280;
+    color: var(--ink-soft, #6b7280);
   }
 }
 
-.cell-phone { font-family: monospace; color: #1f2937; }
+.cell-phone { font-family: monospace; color: var(--ink, #1f2937); }
 .cell-role { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
 
-.muted { color: #9ca3af; }
+.muted { color: var(--ink-muted, #9ca3af); }
 
 // Backend-driven class chip filter row above the audit table. Picking
 // a chip reloads with ?classLabel so pagination tracks the filtered set.
@@ -96,7 +96,7 @@
     background: rgba(0, 0, 0, 0.06);
     font-size: 11px;
     font-weight: 600;
-    color: rgba(0, 0, 0, 0.65);
+    color: var(--ink-soft, rgba(0, 0, 0, 0.65));
   }
 }
 

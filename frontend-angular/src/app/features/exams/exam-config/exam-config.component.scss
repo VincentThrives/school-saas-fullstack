@@ -25,11 +25,11 @@
   .step-title {
     font-size: 16px;
     font-weight: 600;
-    color: #1f2937;
+    color: var(--ink, #1f2937);
   }
   .step-hint {
     font-size: 12px;
-    color: #6b7280;
+    color: var(--ink-soft, #6b7280);
     margin-top: 2px;
   }
 
@@ -61,7 +61,7 @@ mat-form-field {
 }
 
 .empty-hint {
-  color: #9ca3af;
+  color: var(--ink-muted, #9ca3af);
   font-style: italic;
   padding: 8px 4px;
 }
@@ -75,7 +75,7 @@ mat-form-field {
 
   &__header {
     margin-bottom: 6px;
-    .muted { color: #9ca3af; font-weight: 400; font-size: 12px; }
+    .muted { color: var(--ink-muted, #9ca3af); font-weight: 400; font-size: 12px; }
   }
 }
 
@@ -132,10 +132,10 @@ mat-form-field {
     strong {
       flex-shrink: 0;
       font-size: 14px;
-      color: #1f2937;
+      color: var(--ink, #1f2937);
     }
     .subject-card__scope {
-      color: #6b7280;
+      color: var(--ink-soft, #6b7280);
       font-size: 12px;
       font-weight: 500;
     }
@@ -158,7 +158,7 @@ mat-form-field {
     min-height: 28px;
     line-height: 28px;
     padding: 0 8px;
-    color: #4b5563;
+    color: var(--ink-soft, #4b5563);
     mat-icon { font-size: 14px; width: 14px; height: 14px; }
   }
 
@@ -170,7 +170,7 @@ mat-form-field {
     display: flex;
     align-items: center;
     gap: 6px;
-    color: #374151;
+    color: var(--ink, #374151);
     font-size: 13px;
 
     .comp-icon {
@@ -179,18 +179,18 @@ mat-form-field {
       height: 16px;
       color: #6366f1;
     }
-    .muted { color: #9ca3af; font-size: 11px; }
+    .muted { color: var(--ink-muted, #9ca3af); font-size: 11px; }
   }
 
   // Unticked rows dim out so the eye lands on the active ones.
   &--excluded {
     opacity: 0.55;
-    .component-row__label { color: #6b7280; }
+    .component-row__label { color: var(--ink-soft, #6b7280); }
   }
 
   .excluded-note {
     grid-column: 3 / span 2;
-    color: #9ca3af;
+    color: var(--ink-muted, #9ca3af);
     font-size: 12px;
     font-style: italic;
   }
@@ -214,7 +214,7 @@ mat-form-field {
   grid-template-columns: 20px 2fr 1fr 1fr 32px;
   gap: 6px;
   align-items: center;
-  .sub-icon { color: #9ca3af; font-size: 18px; width: 18px; height: 18px; }
+  .sub-icon { color: var(--ink-muted, #9ca3af); font-size: 18px; width: 18px; height: 18px; }
 }
 .sub-sum {
   display: inline-flex; align-items: center; gap: 4px;
@@ -272,4 +272,14 @@ mat-form-field {
     .excluded-note { grid-column: 1 / -1; }
     .split-btn { grid-column: 1 / -1; justify-self: start; }
   }
+}
+
+/* Dark mode: the white and pastel boxes above would stay light on a dark page. */
+:host-context(body.dark-theme) {
+  .step-header .step-count { background: rgba(99, 102, 241, 0.2); color: #c7d2fe !important; }
+  .subject-chip.picked { background: rgba(59, 130, 246, 0.22) !important; }
+  .sub-parts-list { background: #222222; border-color: #333333; }
+  .sub-sum { background: rgba(34, 197, 94, 0.14); color: #86efac !important; }
+  .sub-sum.bad { background: rgba(239, 68, 68, 0.16); color: #fca5a5 !important; }
+  .component-warning { background: rgba(249, 115, 22, 0.12); border-color: rgba(249, 115, 22, 0.35); color: #fdba74; }
 }

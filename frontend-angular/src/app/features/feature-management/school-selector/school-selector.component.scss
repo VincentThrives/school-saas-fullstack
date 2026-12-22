@@ -34,7 +34,7 @@ $gold-dark: var(--brand-dark);
   gap: 6px;
   margin: 8px 0 0;
   font-size: 0.85rem;
-  color: #888;
+  color: var(--ink-muted, #888);
 
   mat-icon {
     font-size: 16px;
@@ -50,7 +50,7 @@ $gold-dark: var(--brand-dark);
   align-items: center;
   padding: 60px 0;
   gap: 16px;
-  color: #888;
+  color: var(--ink-muted, #888);
 }
 
 .schools-grid {
@@ -105,7 +105,7 @@ $gold-dark: var(--brand-dark);
   margin: 0;
   font-size: 1.1rem;
   font-weight: 700;
-  color: #1a1a1a;
+  color: var(--ink, #1a1a1a);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -114,7 +114,7 @@ $gold-dark: var(--brand-dark);
 .school-subdomain {
   margin: 2px 0 0;
   font-size: 0.82rem;
-  color: #999;
+  color: var(--ink-muted, #999);
 }
 
 .school-card__body {
@@ -132,13 +132,13 @@ $gold-dark: var(--brand-dark);
     align-items: center;
     gap: 8px;
     font-size: 0.85rem;
-    color: #666;
+    color: var(--ink-soft, #666);
 
     mat-icon {
       font-size: 16px;
       width: 16px;
       height: 16px;
-      color: #999;
+      color: var(--ink-muted, #999);
     }
   }
 }
@@ -164,7 +164,7 @@ $gold-dark: var(--brand-dark);
 
 .plan-standard {
   background: rgba(var(--brand-rgb), 0.15);
-  color: $gold-dark;
+  color: var(--brand-text, $gold-dark);
 }
 
 .plan-enterprise {
@@ -200,7 +200,7 @@ $gold-dark: var(--brand-dark);
     align-items: center;
     gap: 6px;
     font-size: 0.85rem;
-    color: #555;
+    color: var(--ink-soft, #555);
     margin-bottom: 8px;
 
     mat-icon {
@@ -228,7 +228,7 @@ $gold-dark: var(--brand-dark);
 
 .manage-btn {
   border-color: $gold !important;
-  color: $gold-dark !important;
+  color: var(--brand-text, $gold-dark) !important;
   font-weight: 600;
 
   mat-icon {
@@ -255,11 +255,11 @@ $gold-dark: var(--brand-dark);
 
   h3 {
     margin: 0 0 8px;
-    color: #555;
+    color: var(--ink-soft, #555);
   }
 
   p {
-    color: #999;
+    color: var(--ink-muted, #999);
   }
 }
 

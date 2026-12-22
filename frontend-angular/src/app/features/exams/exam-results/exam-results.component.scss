@@ -15,12 +15,12 @@
   ::ng-deep .mat-mdc-header-cell {
     font-size: 0.78rem;
     font-weight: 600;
-    color: #4b5563;
+    color: var(--ink-soft, #4b5563);
     line-height: 1.2;
     white-space: nowrap;
   }
   ::ng-deep .mat-mdc-row { height: auto; }
-  .piece-cell { text-align: center; font-weight: 500; color: #1f2937; }
+  .piece-cell { text-align: center; font-weight: 500; color: var(--ink, #1f2937); }
 }
 
 /* Mobile card: list the per-piece marks as small pills under the total. */
@@ -38,7 +38,7 @@
     background: #f3f4f6;
     font-size: 0.8rem;
     color: #4b5563;
-    strong { color: #1f2937; font-weight: 600; }
+    strong { color: var(--ink, #1f2937); font-weight: 600; }
   }
 }
 
@@ -76,7 +76,7 @@
   &--muted {
     background: transparent;
     border: 1px dashed #e5e7eb;
-    color: #6b7280;
+    color: var(--ink-soft, #6b7280);
     font-weight: 500;
   }
 }
@@ -113,7 +113,7 @@
   border-radius: 10px;
   background: #ffffff;
   border: 1px solid #e5e7eb;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+  box-shadow: var(--card-shadow, 0 1px 2px rgba(0,0,0,0.03));
 
   &--entered { border-left: 3px solid #0ea5e9; }
   &--pending { border-left: 3px solid #a78bfa; }
@@ -125,12 +125,12 @@
 .kpi-value {
   font-size: 20px;
   font-weight: 700;
-  color: #111827;
+  color: var(--ink, #111827);
   line-height: 1.1;
 
   .kpi--entered & { color: #0369a1; }
   .kpi--pending & { color: #6d28d9; }
-  .kpi--absent  & { color: #475569; }
+  .kpi--absent  & { color: var(--ink-soft, #475569); }
   .kpi--pass    & { color: #15803d; }
   .kpi--fail    & { color: #b91c1c; }
 }
@@ -141,7 +141,7 @@
      spacing a notch and allow a two-line wrap so the longest label
      stays inside the card at every breakpoint. */
   font-size: 10px;
-  color: #6b7280;
+  color: var(--ink-soft, #6b7280);
   text-transform: uppercase;
   letter-spacing: 0.2px;
   line-height: 1.2;
@@ -189,7 +189,7 @@
   font-weight: 600;
   text-align: center;
   font-size: 12.5px;
-  color: #374151;
+  color: var(--ink, #374151);
 }
 
 .grade-bar-track {
@@ -212,7 +212,7 @@
   text-align: right;
   font-weight: 600;
   font-size: 12.5px;
-  color: #4b5563;
+  color: var(--ink-soft, #4b5563);
 }
 
 // Toppers — tighten card chrome to match the KPI strip's density.
@@ -259,18 +259,18 @@
   text-align: center;
   font-weight: 600;
   font-size: 12px;
-  color: #6b7280;
+  color: var(--ink-soft, #6b7280);
 }
 
 .topper-name {
   flex: 1;
   font-weight: 500;
-  color: #1f2937;
+  color: var(--ink, #1f2937);
 }
 
 .topper-marks {
   font-weight: 600;
-  color: #111827;
+  color: var(--ink, #111827);
   font-variant-numeric: tabular-nums;
 }
 
@@ -340,7 +340,7 @@
 }
 .marks-table .muted,
 .r-card .muted {
-  color: #94a3b8;
+  color: var(--ink-muted, #94a3b8);
 }
 .r-card--absent {
   opacity: 0.9;
@@ -351,7 +351,7 @@
 .empty-state {
   text-align: center;
   padding: 48px;
-  color: #888;
+  color: var(--ink-muted, #888);
 
   mat-icon {
     font-size: 48px;
@@ -365,4 +365,20 @@
   display: flex;
   justify-content: flex-start;
   margin-bottom: 24px;
+}
+
+/* Dark mode: the white and pastel boxes above would stay light on a dark page. */
+:host-context(body.dark-theme) {
+  .kpi { background: #242424; border-color: #3a3a3a; box-shadow: none; }
+  .meta-pill, .r-card__pieces .piece-pill { background: rgba(255, 255, 255, 0.08); color: #d1d5db !important; }
+  .meta-pill--primary { background: rgba(99, 102, 241, 0.2); color: #c7d2fe !important; }
+  .grade-bar-track { background: #333333; }
+  .absent-row, .r-card--absent { background: #1f1f1f; }
+
+  .pass-chip, .grade-A-plus, .grade-A { background-color: rgba(34, 197, 94, 0.18) !important; }
+  .grade-B-plus, .grade-B { background-color: rgba(59, 130, 246, 0.2) !important; }
+  .grade-C { background-color: rgba(245, 158, 11, 0.2) !important; }
+  .grade-D { background-color: rgba(249, 115, 22, 0.2) !important; }
+  .fail-chip, .grade-F { background-color: rgba(239, 68, 68, 0.2) !important; }
+  .absent-chip { background-color: rgba(255, 255, 255, 0.1) !important; }
 }

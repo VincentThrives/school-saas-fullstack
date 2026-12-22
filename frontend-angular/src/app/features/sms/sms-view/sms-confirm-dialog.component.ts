@@ -132,7 +132,7 @@ export interface SmsConfirmData {
       font-size: 1.2rem;
       font-weight: 700;
       margin: 0 0 8px;
-      color: #1a1a1a;
+      color: var(--ink, #1a1a1a);
       line-height: 1.3;
     }
     .scd-content {
@@ -152,7 +152,7 @@ export interface SmsConfirmData {
       background: rgba(var(--brand-rgb), 0.10);
       border-left: 3px solid var(--brand);
       border-radius: 6px;
-      color: #1a1a1a;
+      color: var(--ink, #1a1a1a);
       font-size: 0.92rem;
       line-height: 1.4;
     }
@@ -162,7 +162,7 @@ export interface SmsConfirmData {
       background: #fafafa;
       border: 1px solid #e5e7eb;
       border-radius: 8px;
-      color: #1a1a1a;
+      color: var(--ink, #1a1a1a);
       font-size: 0.92rem;
       font-style: italic;
       line-height: 1.4;
@@ -189,19 +189,19 @@ export interface SmsConfirmData {
     .scd-stat-num {
       font-size: 1.25rem;
       font-weight: 700;
-      color: #1a1a1a;
+      color: var(--ink, #1a1a1a);
       font-variant-numeric: tabular-nums;
     }
     .scd-stat-lbl {
       font-size: 0.72rem;
       letter-spacing: 0.3px;
       text-transform: uppercase;
-      color: #6b7280;
+      color: var(--ink-soft, #6b7280);
     }
-    .scd-stat-total .scd-stat-num { color: var(--brand-dark); }
+    .scd-stat-total .scd-stat-num { color: var(--brand-text, var(--brand-dark)); }
     .scd-stat-sep {
       font-size: 1.1rem;
-      color: #9ca3af;
+      color: var(--ink-muted, #9ca3af);
       font-weight: 500;
     }
     .scd-rate {
@@ -213,8 +213,8 @@ export interface SmsConfirmData {
       border: 1px dashed #d1d5db;
       border-radius: 8px;
       font-size: 0.92rem;
-      color: #1a1a1a;
-      strong { color: var(--brand-dark); font-weight: 700; }
+      color: var(--ink, #1a1a1a);
+      strong { color: var(--brand-text, var(--brand-dark)); font-weight: 700; }
     }
     .scd-footnote, .scd-warn {
       display: flex;
@@ -223,7 +223,7 @@ export interface SmsConfirmData {
       margin: 0;
       font-size: 0.85rem;
       line-height: 1.4;
-      color: #6b7280;
+      color: var(--ink-soft, #6b7280);
     }
     .scd-warn { color: #b45309; }
     .scd-inline-icon {

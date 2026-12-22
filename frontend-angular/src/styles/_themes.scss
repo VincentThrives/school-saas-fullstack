@@ -16,35 +16,51 @@
 // light   hover, and text on dark surfaces
 // ink     text on a tint of the theme colour
 // night   the sidebar
-// page    the page background
+// page    the page background: deep enough for white cards to stand off it
 // dark    main, strong and light again, brighter, for dark mode
 // charts  chart colours that would otherwise sit too close to `strong`
 $themes: (
   'blue': (
-    main: #5B8DEF, strong: #2563EB, light: #A3C0FF, ink: #1E3A8A, night: #0B1736, page: #F6F8FD,
+    main: #5B8DEF, strong: #2563EB, light: #A3C0FF, ink: #1E3A8A, night: #0B1736, page: #EAF0FD,
     dark: (main: #7DA6FF, strong: #4F86F0, light: #B5CCFF),
     charts: (4: #C08A10), dark-charts: (4: #B8860B),
     material: mat.$azure-palette,
   ),
   'violet': (
-    main: #9B72F2, strong: #7C3AED, light: #C9B5FF, ink: #4C1D95, night: #1A1033, page: #F9F7FE,
+    main: #9B72F2, strong: #7C3AED, light: #C9B5FF, ink: #4C1D95, night: #1A1033, page: #F1ECFD,
     dark: (main: #B094FF, strong: #A073F4, light: #D3C4FF),
     charts: (5: #B8860B, 6: #4F7F2E, 8: #77A246), dark-charts: (5: #B8860B, 6: #4F7F2E, 8: #77A246),
     material: mat.$violet-palette,
   ),
   'teal': (
-    main: #2E9FC2, strong: #0472A0, light: #86D6EE, ink: #0B4A5E, night: #06232C, page: #F4FAFC,
+    main: #2E9FC2, strong: #0472A0, light: #86D6EE, ink: #0B4A5E, night: #06232C, page: #E6F2F7,
     dark: (main: #4DB8DA, strong: #2A9FC4, light: #9FE0F3),
     charts: (2: #B8860B), dark-charts: (2: #B8860B),
     material: mat.$cyan-palette,
   ),
   'plum': (
-    main: #C558D1, strong: #A21CAF, light: #EFACF5, ink: #701A75, night: #260A2B, page: #FDF7FD,
+    main: #C558D1, strong: #A21CAF, light: #EFACF5, ink: #701A75, night: #260A2B, page: #F8ECF9,
     dark: (main: #DB82E5, strong: #CB64D6, light: #F3BDF8),
     charts: (5: #B8860B, 6: #4F7F2E), dark-charts: (5: #B8860B, 6: #4F7F2E),
     material: mat.$magenta-palette,
   ),
 );
+
+// Text in light mode. Pages write `color: var(--ink-soft, #6b7280)`: the fallback is the dark
+// mode colour, because these names only exist while dark mode is off.
+//
+// --ink        titles, names and numbers
+// --ink-soft   labels and normal text
+// --ink-muted  hints and small notes, still 4.5:1 on the page background
+// --brand-text links, tabs and headings in the theme colour
+body:not(.dark-theme) {
+  --ink: var(--text-primary);
+  --ink-soft: var(--text-secondary);
+  --ink-muted: var(--text-muted);
+  --brand-text: var(--brand-ink-3);
+  --card-line: var(--brand-hairline);
+  --card-shadow: var(--shadow-card);
+}
 
 // Black and gold, the default. `-rgb` versions are for rgba().
 :root,
@@ -64,12 +80,15 @@ $themes: (
   --brand-fill: #D4A843;
   --brand-fill-end: #B8860B;
   --brand-fill-hover: #E8C97A;
+  // Text on that fill in the sidebar, where gold takes black.
+  --brand-on-fill: #1A1A1A;
 
   // Text on a tint, darkest last, and text on a dark surface.
   --brand-ink-3: #8B6508;
   --brand-ink-2: #8D6516;
   --brand-ink-2-rgb: 141, 101, 22;
   --brand-ink: #7A5A14;
+  --brand-ink-rgb: 122, 90, 20;
   --brand-ink-deep: #4A3A10;
   --brand-bright: #F0C96A;
   --brand-bright-rgb: 240, 201, 106;
@@ -99,12 +118,18 @@ $themes: (
   --brand-night-3: #302C22;
 
   // Page backgrounds. Dark mode replaces these in styles.scss.
-  --content-bg: #FAF8F5;
-  --off-white: #FAF8F5;
+  --content-bg: #F8F3E8;
+  --off-white: #F8F3E8;
   --warm-gray: #F5F0E8;
 
   // Slices of the grade chart, in order.
   --brand-shades: #D4A843, #B8860B, #FFD700, #DAA520, #F0E68C, #BDB76B, #808000, #6B8E23;
+}
+
+:root {
+  --text-primary: #1C1710;
+  --text-secondary: #544B3B;
+  --text-muted: #6B6150;
 }
 
 @function -rgb($c) {
@@ -153,11 +178,13 @@ $themes: (
     --brand-fill: #{color.mix($main, $strong, 15%)};
     --brand-fill-end: #{color.mix($night, $strong, 18%)};
     --brand-fill-hover: #{color.mix($main, $strong, 40%)};
+    --brand-on-fill: #FFFFFF;
 
     --brand-ink-3: #{color.mix(#000000, $strong, 22%)};
     --brand-ink-2: #{$ink-2};
     --brand-ink-2-rgb: #{-rgb($ink-2)};
     --brand-ink: #{$ink};
+    --brand-ink-rgb: #{-rgb($ink)};
     --brand-ink-deep: #{color.mix(#000000, $ink, 35%)};
 
     --brand-paper: #{-tint($strong, 97%)};
@@ -190,10 +217,16 @@ $themes: (
   }
 
   :root[data-theme='#{$name}'] {
+    --text-primary: #{$night};
+    --text-secondary: #{-tint($night, 24%)};
+    --text-muted: #{-tint($night, 34%)};
+
     @include -chart-colours(map.get($theme, charts));
     @include mat.system-level-colors(
       mat.define-theme((color: (primary: map.get($theme, material)))),
       (
+        on-surface: $night,
+        on-surface-variant: -tint($night, 24%),
         primary: $strong,
         primary-container: -tint($strong, 88%),
         on-primary-container: $ink,

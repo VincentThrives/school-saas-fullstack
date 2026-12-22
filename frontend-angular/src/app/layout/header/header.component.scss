@@ -1,6 +1,6 @@
 $gold: var(--brand);
 $gold-dark: var(--brand-dark);
-$black: #1A1A1A;
+$black: var(--ink, #1A1A1A);
 $white: #FFFFFF;
 
 // ── Role switcher chip (multi-role users) ─────────────
@@ -68,11 +68,11 @@ $white: #FFFFFF;
       font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      color: #94a3b8;
+      color: var(--ink-muted, #94a3b8);
     }
     strong {
       font-size: 14px;
-      color: #1a1a1a;
+      color: var(--ink, #1a1a1a);
       text-transform: capitalize;
     }
   }
@@ -142,7 +142,7 @@ $white: #FFFFFF;
 }
 
 .header-icon-btn {
-  color: rgba(26, 26, 26, 0.7);
+  color: var(--ink-soft, rgba(26, 26, 26, 0.7));
   // Center the Material icon perfectly inside the 40x40 button.
   display: inline-flex;
   align-items: center;
@@ -259,7 +259,7 @@ $white: #FFFFFF;
 
   .notif-count {
     font-size: 0.75rem;
-    color: rgba(26, 26, 26, 0.65);
+    color: var(--ink-soft, rgba(26, 26, 26, 0.65));
   }
 }
 
@@ -269,7 +269,7 @@ $white: #FFFFFF;
 
   span {
     font-size: 0.875rem;
-    color: rgba(26, 26, 26, 0.65);
+    color: var(--ink-soft, rgba(26, 26, 26, 0.65));
   }
 }
 
@@ -296,7 +296,7 @@ $white: #FFFFFF;
   .user-email {
     display: block;
     font-size: 0.875rem;
-    color: rgba(26, 26, 26, 0.65);
+    color: var(--ink-soft, rgba(26, 26, 26, 0.65));
   }
 
   .user-role-badge {

@@ -1,7 +1,7 @@
 $gold:      var(--brand);
 $gold-dark: var(--brand-dark);
-$ink:       #1a1a1a;
-$muted:     #64748b;
+$ink:       var(--ink, #1a1a1a);
+$muted:     var(--ink-soft, #64748b);
 $hairline:  rgba(var(--brand-rgb), 0.20);
 
 .tb-container { padding: 0 0 40px; }
@@ -97,7 +97,7 @@ $hairline:  rgba(var(--brand-rgb), 0.20);
     height: 15px;
   }
 
-  &--muted { background: rgba(var(--brand-rgb), 0.14); color: $gold-dark; }
+  &--muted { background: rgba(var(--brand-rgb), 0.14); color: var(--brand-text, $gold-dark); }
   &--ok    { background: rgba(76, 175, 80, 0.14); color: #2e7d32; }
   &--warn  { background: rgba(148, 163, 184, 0.14); color: $muted; }
 }
@@ -236,7 +236,7 @@ $hairline:  rgba(var(--brand-rgb), 0.20);
   strong {
     display: block;
     font-size: 14px;
-    color: #334155;
+    color: var(--ink, #334155);
     margin-bottom: 4px;
   }
   p {
@@ -244,7 +244,7 @@ $hairline:  rgba(var(--brand-rgb), 0.20);
     font-size: 12.5px;
     color: $muted;
     line-height: 1.5;
-    em { font-style: normal; color: $gold-dark; font-weight: 600; }
+    em { font-style: normal; color: var(--brand-text, $gold-dark); font-weight: 600; }
   }
 }
 
@@ -278,7 +278,7 @@ $hairline:  rgba(var(--brand-rgb), 0.20);
   padding: 4px 12px;
   border-radius: 8px;
   background: rgba(var(--brand-rgb), 0.14);
-  color: $gold-dark;
+  color: var(--brand-text, $gold-dark);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 13px;
   font-weight: 700;
@@ -324,7 +324,7 @@ $hairline:  rgba(var(--brand-rgb), 0.20);
   padding: 0 18px !important;
   border-radius: 21px !important;
   border: 1.5px solid $gold-dark !important;
-  color: $gold-dark !important;
+  color: var(--brand-text, $gold-dark) !important;
   font-weight: 600 !important;
   background: transparent !important;
 

@@ -143,8 +143,8 @@ export class StudentPanelComponent {
     this.lines = this.breakdown(ledger);
     this.paidPercent = percent(ledger.totalPaid, ledger.totalDue);
     this.segments = [
-      { label: 'Paid', value: ledger.totalPaid, color: 'var(--nv-green)' },
-      { label: 'Pending', value: Math.max(0, ledger.balance), color: 'var(--nv-amber)' },
+      { label: 'Paid', value: ledger.totalPaid, color: 'var(--nv-paid)' },
+      { label: 'Pending', value: Math.max(0, ledger.balance), color: 'var(--nv-unpaid)' },
     ];
 
     // A corrected payment replaces the original in the list; voided ones stay visible.

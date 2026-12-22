@@ -15,7 +15,7 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
   flex-wrap: wrap;
   background: var(--card-bg, #fff);
   border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--card-shadow, 0 1px 3px rgba(0, 0, 0, 0.08));
   padding: 16px 20px 8px;
   margin-top: 16px;
 }
@@ -57,7 +57,7 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
 .event-card {
   background: var(--card-bg, #fff);
   border-radius: 12px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--card-shadow, 0 1px 4px rgba(0, 0, 0, 0.08));
   display: flex;
   align-items: center;
   overflow: hidden;
@@ -89,7 +89,7 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
     display: block;
     font-size: 1.5rem;
     font-weight: 800;
-    color: $gold-dark;
+    color: var(--brand-text, $gold-dark);
     line-height: 1;
   }
 
@@ -111,13 +111,13 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
     margin: 0 0 4px;
     font-size: 1.05rem;
     font-weight: 600;
-    color: #222;
+    color: var(--ink, #222);
   }
 
   .event-description {
     margin: 0 0 8px;
     font-size: 0.85rem;
-    color: #777;
+    color: var(--ink-muted, #777);
     max-width: 500px;
     white-space: nowrap;
     overflow: hidden;
@@ -148,13 +148,13 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
   align-items: center;
   gap: 4px;
   font-size: 0.8rem;
-  color: #888;
+  color: var(--ink-muted, #888);
 
   .meta-icon {
     font-size: 16px;
     width: 16px;
     height: 16px;
-    color: #aaa;
+    color: var(--ink-muted, #aaa);
   }
 }
 
@@ -176,7 +176,7 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
 .holiday-card {
   background: var(--card-bg, #fff);
   border-radius: 12px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--card-shadow, 0 1px 4px rgba(0, 0, 0, 0.08));
   display: flex;
   align-items: center;
   overflow: hidden;
@@ -221,7 +221,7 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
   .date-year {
     display: block;
     font-size: 0.65rem;
-    color: #999;
+    color: var(--ink-muted, #999);
     margin-top: 2px;
   }
 }
@@ -234,7 +234,7 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
     margin: 0 0 4px;
     font-size: 1.05rem;
     font-weight: 600;
-    color: #222;
+    color: var(--ink, #222);
     display: flex;
     align-items: center;
     gap: 6px;
@@ -250,14 +250,14 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
   .holiday-dates {
     display: block;
     font-size: 0.8rem;
-    color: #888;
+    color: var(--ink-muted, #888);
     margin-bottom: 4px;
   }
 
   .holiday-description {
     display: block;
     font-size: 0.8rem;
-    color: #aaa;
+    color: var(--ink-muted, #aaa);
   }
 }
 
@@ -273,7 +273,7 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
 .empty-state {
   text-align: center;
   padding: 60px 20px;
-  color: #888;
+  color: var(--ink-muted, #888);
 
   .empty-icon {
     font-size: 56px;
@@ -286,7 +286,7 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
     margin: 12px 0 4px;
     font-size: 1.1rem;
     font-weight: 500;
-    color: #666;
+    color: var(--ink-soft, #666);
   }
 
   .empty-subtitle {

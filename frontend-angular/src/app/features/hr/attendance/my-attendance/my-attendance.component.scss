@@ -1,7 +1,7 @@
 $gold:      var(--brand);
 $gold-dark: var(--brand-dark);
-$ink:       #1a1a1a;
-$muted:     #64748b;
+$ink:       var(--ink, #1a1a1a);
+$muted:     var(--ink-soft, #64748b);
 
 // Status colors — palette echoes the reference screenshots.
 // Half-day is deliberately purple (not another orange) so it doesn't
@@ -40,7 +40,7 @@ $c-reg:      #2563eb;  // blue — regularization / manual correction marker
   border-radius: 12px !important;
 
   mat-icon { color: $muted; font-size: 26px; width: 26px; height: 26px; margin-top: 2px; }
-  h3 { margin: 0 0 4px; font-size: 15px; color: #334155; }
+  h3 { margin: 0 0 4px; font-size: 15px; color: var(--ink, #334155); }
   p  { margin: 0; color: $muted; font-size: 13px; line-height: 1.5; }
 }
 
@@ -62,7 +62,7 @@ $c-reg:      #2563eb;  // blue — regularization / manual correction marker
   background: #ffffff;
   border-radius: 12px;
   border: 1px solid rgba(var(--brand-rgb), 0.20);
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+  box-shadow: var(--card-shadow, 0 4px 16px rgba(15, 23, 42, 0.05));
 
   @media (max-width: 640px) {
     flex-wrap: wrap;
@@ -189,7 +189,7 @@ $c-reg:      #2563eb;  // blue — regularization / manual correction marker
   display: flex; flex-direction: column; gap: 2px;
   text-align: right;
   font-size: 11px; color: $muted;
-  span { color: $gold-dark; font-weight: 700; margin-right: 4px; }
+  span { color: var(--brand-text, $gold-dark); font-weight: 700; margin-right: 4px; }
 
   @media (max-width: 500px) { display: none; }
 }
@@ -224,12 +224,12 @@ $c-reg:      #2563eb;  // blue — regularization / manual correction marker
 
   &:hover:not(&--active) {
     background: rgba(var(--brand-rgb), 0.10);
-    color: $gold-dark;
+    color: var(--brand-text, $gold-dark);
   }
 
   &--active {
     background: #ffffff;
-    color: $gold-dark;
+    color: var(--brand-text, $gold-dark);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   }
 
@@ -698,7 +698,7 @@ $c-reg:      #2563eb;  // blue — regularization / manual correction marker
   &.chip-approved { background: rgba(76, 175, 80, 0.16); color: #2e7d32; }
   &.chip-rejected { background: rgba(244, 67, 54, 0.14); color: #c62828; }
 }
-.reg-item-reason { font-size: 12px; color: #475569; margin-top: 6px; font-style: italic; }
+.reg-item-reason { font-size: 12px; color: var(--ink-soft, #475569); margin-top: 6px; font-style: italic; }
 .reg-item-review {
   display: flex; gap: 6px; align-items: flex-start;
   font-size: 12px; color: $muted; margin-top: 6px;

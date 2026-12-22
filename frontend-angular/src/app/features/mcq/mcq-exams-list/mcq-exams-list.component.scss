@@ -36,12 +36,12 @@ $gold-dark: var(--brand-dark);
 
 .exam-title {
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--ink, #1a1a1a);
 }
 
 .subject-chip {
   background-color: rgba(var(--brand-rgb), 0.12) !important;
-  color: $gold-dark !important;
+  color: var(--brand-text, $gold-dark) !important;
   font-size: 0.8125rem;
 }
 
@@ -88,5 +88,5 @@ $gold-dark: var(--brand-dark);
 .empty-state {
   text-align: center;
   padding: 40px;
-  color: rgba(0, 0, 0, 0.5);
+  color: var(--ink-muted, rgba(0, 0, 0, 0.5));
 }

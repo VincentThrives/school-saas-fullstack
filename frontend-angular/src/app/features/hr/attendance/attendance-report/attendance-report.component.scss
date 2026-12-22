@@ -1,7 +1,7 @@
 $gold:      var(--brand);
 $gold-dark: var(--brand-dark);
-$ink:       #1a1a1a;
-$muted:     #64748b;
+$ink:       var(--ink, #1a1a1a);
+$muted:     var(--ink-soft, #64748b);
 
 // Status palette — same hues as the calendar / dashboard so a
 // user who moves between pages doesn't have to relearn colours.
@@ -47,7 +47,7 @@ $c-blue:     #2563eb;
     font-size: 11.5px !important; font-weight: 600 !important;
     line-height: 30px !important;
     border-color: rgba(var(--brand-rgb), 0.35) !important;
-    color: $gold-dark !important;
+    color: var(--brand-text, $gold-dark) !important;
   }
 }
 .rep-filter-grid {
@@ -93,7 +93,7 @@ $c-blue:     #2563eb;
   border-radius: 12px;
   background: #ffffff;
   border: 1px solid rgba(148, 163, 184, 0.16);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--card-shadow, 0 2px 8px rgba(15, 23, 42, 0.04));
   border-left: 3px solid transparent;
 }
 .rep-kpi-icon {
@@ -230,7 +230,7 @@ $c-blue:     #2563eb;
   width: 30px !important;
   height: 30px !important;
   padding: 0 !important;
-  color: $gold-dark !important;
+  color: var(--brand-text, $gold-dark) !important;
   background: rgba(var(--brand-rgb), 0.14) !important;
   border-radius: 50% !important;
   opacity: 0.55;
@@ -247,7 +247,7 @@ $c-blue:     #2563eb;
 }
 .rep-avatar {
   width: 28px; height: 28px; border-radius: 50%;
-  background: rgba(var(--brand-rgb), 0.14); color: $gold-dark;
+  background: rgba(var(--brand-rgb), 0.14); color: var(--brand-text, $gold-dark);
   display: inline-flex; align-items: center; justify-content: center;
   font-size: 12px; font-weight: 700;
   flex-shrink: 0;
@@ -374,7 +374,7 @@ $c-blue:     #2563eb;
   &--late    { background: rgba(245, 158, 11, 0.20); color: #b45309; }
   &--halfday { background: rgba(168, 85, 247, 0.16); color: #7e22ce; }
   &--absent  { background: rgba(239, 68, 68, 0.14);  color: #b91c1c; }
-  &--empty   { color: rgba(100, 116, 139, 0.85); }   // darker slate so the em-dash reads clearly at 11px
+  &--empty   { color: var(--ink-muted, rgba(100, 116, 139, 0.85)); }   // darker slate so the em-dash reads clearly at 11px
   // Off-day tints — applied to cells with no punch. A real punch
   // on a Sunday / holiday still shows the P/L/H fill above; these
   // only kick in for the "no data on an off day" case.
@@ -436,4 +436,10 @@ thead th.rep-grid-day--holiday {
   .rep-grid-legend { background: var(--brand-night-2); color: #94a3b8; }
   .rep-table td { color: #cbd5e1; }
   .rep-percent-bar { background: rgba(148, 163, 184, 0.25); }
+}
+
+/* Dark mode: text on the filled buttons; the global light-grey text would sink into them. */
+:host-context(body.dark-theme) {
+  .rep-view-toggle ::ng-deep .mat-button-toggle-checked .mat-button-toggle-label-content { color: var(--brand-on-fill) !important; }
+  .rep-export-btn ::ng-deep span, .rep-export-btn mat-icon { color: #ffffff !important; }
 }

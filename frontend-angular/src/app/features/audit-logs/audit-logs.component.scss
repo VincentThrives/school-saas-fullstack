@@ -46,7 +46,7 @@ $gold-dark: var(--brand-mid);
 
   .clear-btn {
     border-color: #ccc;
-    color: #666;
+    color: var(--ink-soft, #666);
   }
 }
 
@@ -65,7 +65,7 @@ $gold-dark: var(--brand-mid);
     align-items: center;
     gap: 8px;
     font-size: 14px;
-    color: #555;
+    color: var(--ink-soft, #555);
 
     mat-icon {
       font-size: 18px;
@@ -75,7 +75,7 @@ $gold-dark: var(--brand-mid);
     }
 
     strong {
-      color: #333;
+      color: var(--ink, #333);
     }
   }
 }
@@ -88,7 +88,7 @@ $gold-dark: var(--brand-mid);
   justify-content: center;
   padding: 80px 24px;
   gap: 16px;
-  color: #666;
+  color: var(--ink-soft, #666);
 }
 
 // Table Card
@@ -106,7 +106,7 @@ $gold-dark: var(--brand-mid);
 
   th.mat-mdc-header-cell {
     font-weight: 600;
-    color: #555;
+    color: var(--ink-soft, #555);
     font-size: 13px;
     background: #fafafa;
   }
@@ -124,13 +124,13 @@ $gold-dark: var(--brand-mid);
 
   .date {
     font-weight: 500;
-    color: #333;
+    color: var(--ink, #333);
     font-size: 13px;
   }
 
   .time {
     font-size: 12px;
-    color: #999;
+    color: var(--ink-muted, #999);
   }
 }
 
@@ -179,21 +179,21 @@ $gold-dark: var(--brand-mid);
 .entity-type {
   display: block;
   font-weight: 500;
-  color: #333;
+  color: var(--ink, #333);
   font-size: 13px;
 }
 
 .entity-id {
   display: block;
   font-size: 11px;
-  color: #999;
+  color: var(--ink-muted, #999);
   font-family: monospace;
 }
 
 // Description
 .description-text {
   font-size: 13px;
-  color: #555;
+  color: var(--ink-soft, #555);
   max-width: 250px;
   display: block;
   overflow: hidden;
@@ -210,7 +210,7 @@ $gold-dark: var(--brand-mid);
 
 .user-id {
   font-size: 13px;
-  color: #333;
+  color: var(--ink, #333);
   font-family: monospace;
 }
 
@@ -222,14 +222,14 @@ $gold-dark: var(--brand-mid);
   font-weight: 600;
   text-transform: uppercase;
   background: $gold-light;
-  color: $gold-dark;
+  color: var(--brand-text, $gold-dark);
   width: fit-content;
 }
 
 // IP
 .ip-text {
   font-size: 13px;
-  color: #777;
+  color: var(--ink-muted, #777);
   font-family: monospace;
 }
 
@@ -239,7 +239,7 @@ $gold-dark: var(--brand-mid);
   flex-direction: column;
   align-items: center;
   padding: 60px 24px;
-  color: #999;
+  color: var(--ink-muted, #999);
 
   mat-icon {
     font-size: 56px;
@@ -253,7 +253,7 @@ $gold-dark: var(--brand-mid);
     margin: 0 0 4px;
     font-size: 16px;
     font-weight: 500;
-    color: #888;
+    color: var(--ink-muted, #888);
   }
 
   .empty-hint {

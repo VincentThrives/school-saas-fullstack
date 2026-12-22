@@ -82,7 +82,7 @@ $gold-dark: var(--brand-dark);
 
 .summary-label {
   font-size: 0.85rem;
-  color: rgba(0, 0, 0, 0.6);
+  color: var(--ink-soft, rgba(0, 0, 0, 0.6));
   font-weight: 500;
 }
 
@@ -91,7 +91,7 @@ $gold-dark: var(--brand-dark);
   font-weight: 700;
 
   &.gold {
-    color: $gold-dark;
+    color: var(--brand-text, $gold-dark);
   }
 }
 
@@ -129,7 +129,7 @@ $gold-dark: var(--brand-dark);
 .empty-state {
   text-align: center;
   padding: 48px;
-  color: rgba(0, 0, 0, 0.5);
+  color: var(--ink-muted, rgba(0, 0, 0, 0.5));
 
   p {
     margin: 8px 0 0;
