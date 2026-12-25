@@ -96,6 +96,11 @@
           <div class="nv-card__head">
             <h2>{{ selectedClass?.name }} – Fees Details <span class="nv-pill nv-pill--green">Active</span></h2>
             <button type="button" class="nv-btn nv-btn--sm" (click)="openEditor({ classId })"><mat-icon>edit</mat-icon> Edit</button>
+            <button type="button" class="nv-icon-btn" matTooltip="Download fee structure (PDF)" [disabled]="downloading"
+                    [attr.aria-label]="'Download fee structure for ' + selectedClass?.name" (click)="downloadFee()">
+              <mat-spinner *ngIf="downloading" diameter="18"></mat-spinner>
+              <mat-icon *ngIf="!downloading">download</mat-icon>
+            </button>
             <button type="button" class="nv-icon-btn nv-icon-btn--danger" matTooltip="Remove fee"
                     [attr.aria-label]="'Remove fee for ' + selectedClass?.name" (click)="removeFee()"><mat-icon>delete_outline</mat-icon></button>
           </div>

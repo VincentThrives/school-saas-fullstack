@@ -114,10 +114,9 @@ export class StudentPanelComponent {
   }
 
   openReceipt(payment: FeeLedgerPayment): void {
-    import('../../receipt/fee-receipt.component').then(m => this.dialog.open(m.FeeReceiptComponent, {
-      data: { ledger: this.ledger, payment },
-      panelClass: 'fee-receipt-dialog-panel', width: 'auto', maxWidth: '95vw', autoFocus: false,
-    }));
+    if (!this.ledger) return;
+    const ledger = this.ledger;
+    import('../../receipt/fee-receipt.component').then(m => m.FeeReceiptComponent.open(this.dialog, { ledger, payment }));
   }
 
   private update(ledger: StudentFeeLedger, message: string): void {

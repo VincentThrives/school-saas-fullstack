@@ -1,294 +1,320 @@
-$border: #d0d0d0;
-$muted: #6b6b6b;
-$deep: #222;
-$gold: #B8860B;
+// The frame (header, buttons, background) follows the theme through the `nv-`
+// kit. The paper keeps fixed colours, like a printed page, and matches the PDF
+// drawn in receipt-pdf.ts: change one and the other together.
 
-// ── Shell + toolbar ──────────────────────────────────────────────
-// Standalone-route mode wraps the receipt in a grey page. Dialog
-// mode drops the grey background and inline padding because the
-// MatDialog panel already provides its own frame.
-.receipt-shell {
-  background: #f4f5f7;
-  min-height: 100vh;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+$ink: #1F2937;
+$muted: #6B7280;
+$line: #E5E7EB;
+$accent: #B8860B;
+$tint: #FBF6EA;
+$tint-line: #EFE3C2;
+
+// ── Frame ───────────────────────────────────────────────────────────────
+
+.receipt__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--nv-primary-soft);
+  color: var(--nv-primary-ink);
+
+  mat-icon { width: 22px; height: 22px; font-size: 22px; }
+}
+
+.nv-dialog__head { align-items: center; }
+
+.receipt__body {
   align-items: center;
-
-  &.in-dialog {
-    background: transparent;
-    min-height: auto;
-    padding: 0;
-    .toolbar { box-sizing: border-box; padding: 8px 8px 0 20px; }
-  }
+  padding: 20px;
+  background: var(--nv-surface-2);
 }
 
-.toolbar {
-  width: 100%;
-  max-width: 148mm;
+.receipt__state {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  padding: 4px 0;
+  justify-content: center;
+  gap: 8px;
+  min-height: 200px;
+  color: var(--nv-ink-2);
 
-  .toolbar-title {
-    font-size: 13px;
-    color: $muted;
-    letter-spacing: 0.02em;
-  }
-  .toolbar-actions { display: flex; gap: 8px; align-items: center; }
+  &--error { color: var(--nv-red-ink); }
 }
 
-.loading-row { padding: 32px 0; }
-.error-message {
-  display: flex; align-items: center; gap: 8px; color: #b00020;
-}
+.nv-btn--primary mat-spinner { --mdc-circular-progress-active-indicator-color: currentColor; }
 
-.receipt-viewport {
-  width: 100%;
+// The receipt as its own page, at /fees/receipt/…, outside the app layout.
+.receipt--page {
   display: flex;
   justify-content: center;
+  margin: 0;
+  min-height: 100vh;
+  padding: 24px 12px;
+
+  .receipt__frame {
+    width: 100%;
+    max-width: 680px;
+    max-height: none;
+    align-self: flex-start;
+    overflow: hidden;
+    border: 1px solid var(--nv-line);
+    border-radius: 16px;
+    background: var(--nv-surface);
+    box-shadow: var(--nv-shadow);
+  }
 }
 
-// ── Receipt card — sized in mm so what you see is what prints ──
-.receipt-card {
-  // Fixed A5 physical dimensions.
-  width: 148mm;
-  min-height: 200mm;
-  padding: 8mm 10mm;
-  background: #fff;
-  border: 1px solid $border;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.08);
-  font-size: 10pt;
-  line-height: 1.35;
-  color: $deep;
-  // Use fonts jsPDF's html→canvas pipeline renders cleanly. Its default
-  // font substitution eats inter-word spaces when narrow sans-serifs
-  // are used (bug that produced "RupeesTwentyFiveThousandOnly" in the
-  // exported PDF). Helvetica / Arial with explicit word-spacing keeps
-  // every space visible in both the browser render and the exported PDF.
-  font-family: Helvetica, Arial, sans-serif;
-  word-spacing: 1px;
-  box-sizing: border-box;
-}
+// ── Paper: A4 shape, shown smaller on screen; printed full size ───────
 
-// School header — logo + name + address + contact + label.
-// Centre-aligned so the school identity reads like a proper letterhead:
-// logo on top, name, address, contact, then the "FEE PAYMENT RECEIPT"
-// label — every line horizontally centred inside the card.
-.receipt-header {
+.paper {
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 3px;
-  border-bottom: 2px solid $gold;
-  padding-bottom: 8px;
+  flex: none;
+  width: 148mm;
+  max-width: 100%;
+  min-height: 210mm;
+  padding: 11mm 12mm 8mm;
+  border-radius: 6px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 12px 32px rgba(15, 23, 42, 0.12);
+  color: $ink;
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 9pt;
+  line-height: 1.35;
+  text-align: left;
 
-  .school-logo {
-    height: 16mm;
-    width: 16mm;
-    object-fit: contain;
-    margin-bottom: 2mm;
+  // Accent band along the top edge.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2.5mm;
+    border-radius: 6px 6px 0 0;
+    background: $accent;
   }
 
-  .school-title {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-
-  h1 {
-    margin: 0;
-    font-size: 15pt;
-    color: $deep;
-    line-height: 1.15;
-  }
-
-  .school-tagline {
-    margin-top: 1px;
-    font-size: 8.5pt;
-    color: $gold;
-    font-style: italic;
-  }
-
-  .school-address {
-    margin-top: 2px;
-    font-size: 8.5pt;
-    color: $muted;
-    line-height: 1.3;
-  }
-
-  .school-contact {
-    margin-top: 1px;
-    font-size: 8pt;
-    color: $muted;
-  }
-
-  .receipt-label {
-    margin-top: 4px;
-    font-size: 9pt;
-    color: $gold;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    font-weight: 600;
-  }
+  &, * { box-sizing: border-box; }
 }
 
-.receipt-meta {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4mm;
-  margin-top: 4mm;
+// No weight, so the spacing on each class below still applies.
+:where(.paper p, .paper h1, .paper dl, .paper dd) { margin: 0; }
 
-  .meta-label {
-    font-size: 7pt;
-    color: $muted;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-  .meta-value { font-size: 9.5pt; }
-}
-
-.student-block {
-  margin-top: 4mm;
-  padding: 2.5mm 3.5mm;
-  border: 1px dashed $border;
-  border-radius: 2mm;
-
-  .row {
-    display: flex;
-    justify-content: space-between;
-    padding: 0.8mm 0;
-    font-size: 9pt;
-    .label { color: $muted; }
-  }
-}
-
-.breakdown, .totals {
-  width: 100%;
-  margin-top: 4mm;
-  border-collapse: collapse;
-
-  td {
-    padding: 1.8mm 2.5mm;
-    border-bottom: 1px solid $border;
-    font-size: 9pt;
-  }
-  .right { text-align: right; }
-}
-
-.totals .history-header td {
-  padding-top: 3mm;
-  padding-bottom: 1mm;
-  font-size: 7.5pt;
+.cap {
   color: $muted;
+  font-size: 6.5pt;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  border-bottom: 1px solid $border;
 }
 
-.totals .history-row td {
-  padding: 1.2mm 2.5mm;
-  font-size: 8.5pt;
-  border-bottom: 1px dashed $border;
+// With a logo, the logo takes the left column and an equal empty column on the
+// right keeps the school details centred on the page.
+.paper__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  padding-bottom: 3mm;
 
-  code {
-    background: #f5f5f5;
-    padding: 1px 5px;
-    border-radius: 3px;
-    font-size: 8pt;
-  }
-
-  .rc-date, .rc-mode { color: $muted; }
-  .rc-this {
-    color: $gold;
-    font-weight: 600;
-    font-style: italic;
-  }
+  &.has-logo { grid-template-columns: 18mm minmax(0, 1fr) 18mm; column-gap: 3mm; }
 }
 
-.totals .history-row.this-receipt td {
-  background: rgba(212, 168, 67, 0.08);
+.school {
+  min-width: 0;
+  text-align: center;
+
+  h1 { font-size: 14pt; font-weight: 700; line-height: 1.2; color: $ink; overflow-wrap: anywhere; }
 }
 
-.totals .balance-row td {
-  border-top: 2px solid $deep;
-  border-bottom: none;
-  padding-top: 2.5mm;
-  font-size: 10pt;
-}
+.school__logo { width: 18mm; height: 18mm; object-fit: contain; }
+.school__tagline { margin-top: 0.5mm; color: $accent; font-size: 7.5pt; font-style: italic; }
+.school__line { margin-top: 0.5mm; color: $muted; font-size: 7.5pt; line-height: 1.3; }
 
-.hostel-note {
-  color: $gold;
+// "——— FEE RECEIPT ———"
+.doc-title {
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  margin-top: 1mm;
+  color: $accent;
   font-size: 8pt;
-  font-style: italic;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+
+  &::before, &::after { content: ''; flex: 1; border-top: 1px solid $tint-line; }
 }
 
-.words-line {
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1mm 4mm;
   margin-top: 3mm;
-  padding: 2.5mm;
-  background: #fafafa;
-  border: 1px solid $border;
-  border-radius: 1.5mm;
-  font-size: 8.5pt;
-  // Extra word-spacing for the italic amount-in-words line so the PDF
-  // exporter can't glue words together ("RupeesTwentyFive…" bug).
-  word-spacing: 2px;
+  padding-bottom: 2mm;
+  border-bottom: 1px solid $line;
 
-  .label { color: $muted; margin-right: 6px; }
-  .words { font-style: italic; }
+  p { display: flex; align-items: baseline; gap: 2.5mm; }
+  &__no { font-size: 10.5pt; font-weight: 700; color: $ink; }
+  &__date { font-size: 9.5pt; color: $ink; }
 }
 
-.footer {
-  margin-top: 8mm;
+.paper__student { margin-top: 4mm; }
+
+.payer { margin-top: 1.5mm; font-size: 12pt; font-weight: 700; color: $ink; }
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2mm;
+  margin-top: 3mm;
+
+  dt { @extend .cap; }
+  dd { margin-top: 0.8mm; font-size: 8.5pt; color: $ink; overflow-wrap: anywhere; }
+}
+
+.amount {
+  margin-top: 5mm;
+  padding: 4mm 5mm;
+  border: 1px solid $tint-line;
+  border-radius: 2mm;
+  background: $tint;
+
+  &__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 4mm; }
+  &__value { margin-top: 1mm; font-size: 17pt; font-weight: 700; line-height: 1.1; color: $ink; }
+
+  &__mode {
+    padding: 1mm 3.5mm;
+    border: 1px solid $tint-line;
+    border-radius: 999px;
+    background: #FFFFFF;
+    color: $ink;
+    font-size: 8pt;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  &__words { margin-top: 1.5mm; color: $muted; font-size: 8pt; font-style: italic; }
+}
+
+.paper__note {
+  margin-top: 3mm;
+  font-size: 8pt;
+  color: $ink;
+
+  &--hostel { color: $accent; font-size: 7.5pt; font-style: italic; }
+}
+
+.account {
+  margin-top: 6mm;
+
+  &__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5mm; }
+}
+
+.stamp {
+  padding: 0.8mm 2.5mm;
+  border-radius: 999px;
+  background: #FDF0E1;
+  color: #B45309;
+  font-size: 6.5pt;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  &--paid { background: #E8F5EC; color: #15803D; }
+}
+
+.sum-row {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
+  gap: 4mm;
+  padding: 1.8mm 2mm;
+  border-bottom: 1px solid $line;
+  font-size: 9pt;
+  color: $ink;
 
-  .collected-by {
-    .label {
-      font-size: 7pt; color: $muted;
-      text-transform: uppercase; letter-spacing: 0.04em;
-    }
-    .value { font-size: 9pt; margin-top: 1px; }
-  }
+  b { font-weight: 700; }
 
-  .signature {
-    text-align: center;
-    min-width: 42mm;
-    .sig-line { border-top: 1px solid $deep; height: 8mm; }
-    .sig-label { font-size: 7.5pt; color: $muted; margin-top: 1mm; }
+  &--balance {
+    margin-top: -1px;
+    padding-top: 2.5mm;
+    border-top: 1.5px solid $ink;
+    border-bottom: 0;
+    font-size: 10pt;
+    font-weight: 700;
   }
 }
 
-.thank-you {
-  margin-top: 5mm;
-  text-align: center;
+.history {
+  width: 100%;
+  border-collapse: collapse;
   font-size: 8pt;
-  color: $muted;
-  letter-spacing: 0.05em;
+  color: $ink;
+
+  th {
+    padding: 2.5mm 2mm 1.2mm;
+    border-bottom: 1px solid $line;
+    color: $muted;
+    font-size: 6.5pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  td { padding: 1.6mm 2mm; white-space: nowrap; }
+  .soft { color: $muted; }
+  .num { text-align: right; }
+
+  em {
+    margin-left: 2mm;
+    color: $accent;
+    font-size: 6pt;
+    font-style: normal;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  tr.is-current td { background: $tint; font-weight: 700; }
+  tr.is-current .soft { font-weight: 400; }
 }
 
-// ── Print rules ──────────────────────────────────────────────
-// When the parent page prints (not the iframe route in the TS), strip
-// everything except the receipt card and reset A5 layout.
-@media print {
-  .no-print { display: none !important; }
-  .receipt-shell {
-    background: #fff;
-    padding: 0;
-    min-height: auto;
-    gap: 0;
-  }
-  .receipt-card {
-    box-shadow: none;
-    border: none;
-    width: 148mm;
-    min-height: auto;
-  }
-  @page { size: A5; margin: 0; }
+// Pushed to the bottom of the page, as in the PDF.
+.paper__foot { margin-top: auto; padding-top: 10mm; }
+
+.sign-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 6mm; }
+
+.who { margin-top: 1mm; font-size: 9pt; color: $ink; }
+
+.sign {
+  width: 48mm;
+  padding-top: 3mm;
+  text-align: center;
+
+  span { display: block; border-top: 1px solid $ink; }
+  p { margin-top: 1.2mm; color: $muted; font-size: 7pt; }
+}
+
+.thanks {
+  margin-top: 6mm;
+  padding-top: 3mm;
+  border-top: 1px solid $line;
+  color: $muted;
+  font-size: 7pt;
+  text-align: center;
+}
+
+// ── Phones ──────────────────────────────────────────────────────────────
+
+@media (max-width: 599px) {
+  .receipt__body { padding: 10px; }
+  .paper { min-height: 0; padding: 9mm 5mm 6mm; }
+  .paper__head.has-logo { grid-template-columns: 14mm minmax(0, 1fr); }
+  .school__logo { width: 14mm; height: 14mm; }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .history td, .history th { padding-left: 1mm; padding-right: 1mm; }
+  .history td { white-space: normal; }
 }

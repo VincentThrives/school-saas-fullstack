@@ -8,9 +8,10 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { forkJoin, of } from 'rxjs';
+import { firstValueFrom, forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { ApiService } from '../../../core/services/api.service';
+import { AuthService } from '../../../core/services/auth.service';
 import {
   AcademicYear, FeeOverview, FeeStructure, FeeTemplate, FeeTrendPoint, SchoolClass,
 } from '../../../core/models';
@@ -19,8 +20,11 @@ import { TrendChartComponent, TrendPoint } from '../../../shared/components/char
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { InrPipe } from '../../../shared/pipes/inr.pipe';
 import { sortClassesByName } from '../../../shared/utils/class-sort';
+import { downloadOrOpenBlob } from '../../../shared/utils/download';
 import { inr, inrShort } from '../../../shared/utils/inr';
 import { TemplateListComponent } from '../fee-templates/template-list/template-list.component';
+import { receiptDate, rupees } from '../receipt/receipt-view';
+import { contactLine, loadLogo, schoolForPdf } from '../shared/fee-pdf';
 import { FeeLine, feeLines, hostelText } from '../shared/fee-heads';
 import { shortYear } from '../shared/fee-status';
 import { ClassFeeEditorComponent } from './class-fee-editor/class-fee-editor.component';
@@ -64,11 +68,12 @@ export class FeeStructureComponent implements OnInit {
 
   classId = '';
   trend: TrendPoint[] = [];
+  downloading = false;
 
   readonly inr = inr;
   readonly inrShort = inrShort;
 
-  constructor(private api: ApiService, private dialog: MatDialog, private snack: MatSnackBar) {}
+  constructor(private api: ApiService, private auth: AuthService, private dialog: MatDialog, private snack: MatSnackBar) {}
 
   ngOnInit(): void { this.start(); }
 
@@ -193,6 +198,38 @@ export class FeeStructureComponent implements OnInit {
         this.load();
       },
     }));
+  }
+
+  /** The selected class's fee as an A4 PDF, with the school letterhead. */
+  async downloadFee(): Promise<void> {
+    const fee = this.fee, cls = this.selectedClass;
+    if (!fee || !cls || this.downloading) return;
+    this.downloading = true;
+    try {
+      const profile = await firstValueFrom(this.api.getSettings()).then(res => (res as any)?.data?.profile || null, () => null);
+      const school = schoolForPdf(profile, this.auth.currentSchoolInfo);
+      const year = this.academicYears.find(y => y.academicYearId === this.yearId)?.label || '';
+      // Loaded on first use, so the PDF library is not part of this page.
+      const [{ buildFeeStructurePdf }, logo] = await Promise.all([import('./fee-structure-pdf'), loadLogo(school.logoUrl)]);
+      const pdf = buildFeeStructurePdf({
+        school: { ...school, contact: contactLine(school) },
+        className: cls.name,
+        year,
+        heads: fee.lines.map(line => ({ label: line.label, amount: rupees(line.value) })),
+        total: rupees(fee.amount),
+        dueDate: fee.main.dueDate ? receiptDate(fee.main.dueDate) : '',
+        hostel: fee.main.hostelEnabled ? `${hostelText(fee.main, rupees)} (hostel students only)` : '',
+        note: (fee.main.description || '').trim(),
+        generatedOn: receiptDate(new Date().toISOString().slice(0, 10)),
+      }, logo);
+      const name = [cls.name, year].filter(Boolean).join('-').replace(/[^\w-]+/g, '-');
+      downloadOrOpenBlob(pdf.output('blob'), `fee-structure-${name}.pdf`);
+    } catch (e) {
+      console.error('Fee structure PDF failed', e);
+      this.snack.open('Could not create the PDF. Please try again.', 'Close', { duration: 4000 });
+    } finally {
+      this.downloading = false;
+    }
   }
 
   private fail(err: any): void {
