@@ -1,4 +1,17 @@
-<div class="timetable-view-container">
+<!-- Students get their own day-by-day view; admins and teachers keep the grid below. -->
+<app-student-timetable
+  *ngIf="isStudentView"
+  [timetable]="timetable"
+  [loading]="isLoading || !timetableAsked"
+  [version]="namesVersion"
+  [className]="timetable?.className || selectedClassName"
+  [sectionName]="timetable?.sectionName || selectedSectionName"
+  [yearLabel]="selectedYearLabel"
+  (print)="printTimetable()"
+  (download)="downloadTimetable()"
+></app-student-timetable>
+
+<div class="timetable-view-container" *ngIf="!isStudentView">
   <app-page-header
     [title]="isStudentView ? 'My Class Timetable' : (isTeacherView ? 'My Schedule' : 'Class Timetable')"
     subtitle="View the weekly class schedule"

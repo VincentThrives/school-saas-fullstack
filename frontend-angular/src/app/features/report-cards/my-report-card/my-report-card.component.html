@@ -1,388 +1,399 @@
-<div class="my-report-card">
-  <app-page-header
-    title="My Report Card"
-    subtitle="View and download your report card"
-    [breadcrumbs]="[
-      { label: 'Dashboard', link: '/dashboard' },
-      { label: 'My Report Card' }
-    ]"
-  ></app-page-header>
+<div class="nv-page rc">
+  <!-- ── One compact row: title, view switch, year, exam, download ── -->
+  <header class="rc-top" [class.rc-top--final]="viewMode === 'final'">
+    <div class="rc-top__title">
+      <span class="nv-head__icon"><mat-icon>workspace_premium</mat-icon></span>
+      <h1>My report card</h1>
+    </div>
 
-  <!-- Tab switcher: By Exam / Final Report. Final only shows when the
-       student's class has an active scheme in this year. -->
-  <mat-button-toggle-group class="mode-switch"
-                           [(ngModel)]="viewMode"
-                           (change)="onViewModeChange()"
-                           name="viewMode" hideSingleSelectionIndicator>
-    <mat-button-toggle value="exam">
-      <mat-icon>assignment</mat-icon>
-      By Exam
-    </mat-button-toggle>
-    <mat-button-toggle value="final" *ngIf="finalProbed && finalCard">
-      <mat-icon>emoji_events</mat-icon>
-      Final Report
-    </mat-button-toggle>
-  </mat-button-toggle-group>
+    <div class="rc-top__filters">
+      <!-- Final only shows when the student's class has an active scheme in this year. -->
+      <div class="nv-segment rc-switch" role="group" aria-label="Report card type">
+        <button type="button" [attr.aria-pressed]="viewMode === 'exam'" (click)="setViewMode('exam')">
+          <mat-icon>assignment</mat-icon>By exam
+        </button>
+        <button type="button" *ngIf="finalProbed && finalCard" [attr.aria-pressed]="viewMode === 'final'" (click)="setViewMode('final')">
+          <mat-icon>emoji_events</mat-icon>Final report
+        </button>
+      </div>
 
-  <!-- Compact filter card — shared between modes. -->
-  <mat-card class="filter-card">
-    <div class="filter-row">
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>Academic Year</mat-label>
-        <mat-select [(ngModel)]="selectedAcademicYearId" (selectionChange)="onYearChange()">
+      <!-- Label sits inside the box, so no extra line above it. -->
+      <label class="rc-pick rc-pick--year">
+        <span class="rc-pick__label">Year</span>
+        <mat-select class="nv-select" panelClass="nv-select-panel" aria-label="Academic year"
+                    [(ngModel)]="selectedAcademicYearId" (selectionChange)="onYearChange()">
+          <!-- "(Current)" drops off the box on phones; the list still shows it. -->
+          <mat-select-trigger>
+            {{ selectedYear?.label }}<span class="rc-pick__now" *ngIf="selectedYear?.current"> (Current)</span>
+          </mat-select-trigger>
           <mat-option *ngFor="let ay of academicYears" [value]="ay.academicYearId">
             {{ ay.label }}{{ ay.current ? ' (Current)' : '' }}
           </mat-option>
         </mat-select>
-      </mat-form-field>
+      </label>
 
-      <mat-form-field appearance="outline" class="filter-field" *ngIf="viewMode === 'exam'">
-        <mat-label>Exam</mat-label>
-        <mat-select [(ngModel)]="selectedExamType"
+      <label class="rc-pick rc-pick--exam" *ngIf="viewMode === 'exam'">
+        <span class="rc-pick__label">Exam</span>
+        <mat-select class="nv-select" panelClass="nv-select-panel" aria-label="Exam"
+                    [(ngModel)]="selectedExamType"
                     [disabled]="examTypeOptions.length === 0 || isLoadingFilters"
                     (selectionChange)="onExamTypeChange()">
           <mat-option *ngFor="let t of examTypeOptions" [value]="t">{{ t }}</mat-option>
         </mat-select>
-        <mat-hint *ngIf="!isLoadingFilters && examTypeOptions.length === 0">
-          No exams in this year for your class
-        </mat-hint>
-      </mat-form-field>
-
-      <button mat-flat-button class="gold-btn download-btn" type="button"
-              *ngIf="viewMode === 'exam'"
-              [disabled]="!reportCard || isLoading"
-              (click)="downloadPdf()">
-        <mat-icon>download</mat-icon>
-        Download PDF
-      </button>
-
-      <button mat-flat-button class="gold-btn download-btn" type="button"
-              *ngIf="viewMode === 'final'"
-              [disabled]="!finalCard || isLoadingFinal"
-              (click)="downloadFinalPdf()">
-        <mat-icon>download</mat-icon>
-        Download Final PDF
-      </button>
+      </label>
     </div>
-  </mat-card>
 
-  <!-- ===== EXAM MODE ===== -->
+    <button type="button" class="nv-btn nv-btn--primary rc-download" *ngIf="viewMode === 'exam'"
+            [disabled]="!reportCard || isLoading || downloading" (click)="downloadPdf()"
+            aria-label="Download PDF">
+      <mat-icon>{{ downloading ? 'hourglass_top' : 'download' }}</mat-icon><span>{{ downloading ? 'Preparing…' : 'Download PDF' }}</span>
+    </button>
+    <button type="button" class="nv-btn nv-btn--primary rc-download" *ngIf="viewMode === 'final'"
+            [disabled]="!finalCard || isLoadingFinal || downloading" (click)="downloadFinalPdf()"
+            aria-label="Download final PDF">
+      <mat-icon>{{ downloading ? 'hourglass_top' : 'download' }}</mat-icon>
+      <span *ngIf="downloading">Preparing…</span>
+      <span *ngIf="!downloading">Download<span class="rc-download__final"> final</span> PDF</span>
+    </button>
+  </header>
+
+  <!-- ===================== EXAM VIEW ===================== -->
   <ng-container *ngIf="viewMode === 'exam'">
-    <div class="loading-row" *ngIf="isLoading">
-      <mat-spinner diameter="36"></mat-spinner>
-    </div>
+    <div class="nv-loading" *ngIf="isLoading"><mat-spinner diameter="36"></mat-spinner></div>
 
-    <ng-container *ngIf="reportCard && !isLoading">
-      <div class="meta-bar">
-        <div class="meta-item"><span class="meta-label">Student</span><span class="meta-value">{{ reportCard.studentName }}</span></div>
-        <div class="meta-item"><span class="meta-label">Class</span><span class="meta-value">{{ reportCard.className || '-' }}</span></div>
-        <div class="meta-item"><span class="meta-label">Year</span><span class="meta-value">{{ reportCard.academicYearLabel || reportCard.academicYearId }}</span></div>
-        <div class="meta-item"><span class="meta-label">Exam</span><span class="exam-pill">{{ reportCard.examType || selectedExamType }}</span></div>
-      </div>
+    <article class="rc-sheet" *ngIf="reportCard && !isLoading">
+      <ng-container *ngTemplateOutlet="schoolHead; context: { $implicit: (reportCard.examType || selectedExamType) + ' report card' }"></ng-container>
 
-      <div class="kpi-strip">
-        <div class="kpi kpi--rank">
-          <span class="kpi-value">{{ reportCard.rank && reportCard.rank > 0 ? ('#' + reportCard.rank) : '—' }}</span>
-          <span class="kpi-label">Section Rank</span>
-          <span class="kpi-sublabel" *ngIf="reportCard.className">in {{ reportCard.className }}</span>
-        </div>
-        <div class="kpi kpi--classrank">
-          <span class="kpi-value">{{ reportCard.classRank && reportCard.classRank > 0 ? ('#' + reportCard.classRank) : '—' }}</span>
-          <span class="kpi-label">Class Rank</span>
-          <span class="kpi-sublabel">all sections</span>
-        </div>
-        <div class="kpi kpi--pct">
-          <span class="kpi-value">{{ reportCard.percentage ?? 0 }}<span class="kpi-sub">%</span></span>
-          <span class="kpi-label">Overall</span>
-        </div>
-        <div class="kpi kpi--grade">
-          <span class="kpi-value"><span class="grade-pill" [attr.data-grade]="reportCard.grade">{{ reportCard.grade || '—' }}</span></span>
-          <span class="kpi-label">Grade</span>
-        </div>
-        <div class="kpi kpi--result">
-          <span class="kpi-value">
-            <span class="status-pill" [class.status-pill--pass]="reportCard.passed" [class.status-pill--fail]="!reportCard.passed">
-              {{ reportCard.passed ? 'PASS' : 'FAIL' }}
-            </span>
+      <dl class="rc-who">
+        <div class="rc-who__name"><dt>Student</dt><dd>{{ reportCard.studentName }}</dd></div>
+        <div><dt>Class</dt><dd>{{ reportCard.className || '-' }}</dd></div>
+        <div><dt>Year</dt><dd>{{ reportCard.academicYearLabel || reportCard.academicYearId }}</dd></div>
+        <div><dt>Exam</dt><dd><span class="rc-exam-tag">{{ reportCard.examType || selectedExamType }}</span></dd></div>
+        <div *ngIf="reportCard.attendancePercentage > 0"><dt>Attendance</dt><dd>{{ reportCard.attendancePercentage | number:'1.0-1' }}%</dd></div>
+      </dl>
+
+      <!-- Result: stamp + score + ranks -->
+      <section class="rc-result" aria-label="Result">
+        <ng-container *ngTemplateOutlet="seal; context: { state: examSeal, grade: reportCard.grade }"></ng-container>
+
+        <div class="rc-score">
+          <span class="rc-score__label">Overall</span>
+          <b class="rc-score__pct">{{ reportCard.percentage ?? 0 }}<small>%</small></b>
+          <span class="rc-score__marks" *ngIf="reportCard.totalMaxMarks > 0">
+            {{ reportCard.totalMarks | number:'1.0-2' }} out of {{ reportCard.totalMaxMarks | number:'1.0-2' }} marks
           </span>
-          <span class="kpi-label">Result</span>
+          <p class="rc-score__msg" [attr.data-state]="examSeal">{{ examMessage }}</p>
         </div>
-      </div>
 
-      <mat-card class="marks-card">
-        <h3 class="marks-title">Subject-wise Marks</h3>
-        <div class="responsive-cards">
-          <div class="r-card" *ngFor="let row of (reportCard.subjects || reportCard.marks || [])">
-            <div class="r-card__header">
-              <span class="r-card__title">{{ row.subjectName || row.subjectId }}</span>
-              <span class="grade-pill" [attr.data-grade]="row.grade">{{ row.grade || '—' }}</span>
+        <div class="rc-tiles">
+          <div class="rc-high" *ngIf="examHigh as hl">
+            <div class="rc-tile" data-tone="good" *ngIf="hl.best">
+              <mat-icon>star</mat-icon>
+              <span><b>{{ hl.best.pct }}%</b><small>Best subject</small><em [title]="hl.best.name">{{ hl.best.name }}</em></span>
             </div>
-            <div class="r-card__inline">
-              <span><strong>{{ row.marksObtained }}</strong> / {{ row.maxMarks }} · <strong>{{ pct(row) }}%</strong></span>
-              <span class="status-pill" [class.status-pill--pass]="rowPassed(row)" [class.status-pill--fail]="!rowPassed(row)">
-                {{ rowPassed(row) ? 'Pass' : 'Fail' }}
-              </span>
+            <div class="rc-tile" data-tone="watch" *ngIf="hl.weak">
+              <mat-icon>menu_book</mat-icon>
+              <span><b>{{ hl.weak.pct }}%</b><small>Practise more</small><em [title]="hl.weak.name">{{ hl.weak.name }}</em></span>
             </div>
           </div>
+          <div class="rc-ranks" role="group" aria-label="Ranks">
+            <ng-container *ngTemplateOutlet="rankBadge; context: { rank: reportCard.rank, label: 'Section rank', sub: reportCard.className ? 'in ' + reportCard.className : 'in your section', scope: 'section' }"></ng-container>
+            <ng-container *ngTemplateOutlet="rankBadge; context: { rank: reportCard.classRank, label: 'Class rank', sub: 'all sections', scope: 'class' }"></ng-container>
+          </div>
         </div>
+      </section>
 
-        <table mat-table [dataSource]="reportCard.subjects || reportCard.marks || []" class="marks-table responsive-table">
-          <ng-container matColumnDef="subjectName">
-            <th mat-header-cell *matHeaderCellDef>Subject</th>
-            <td mat-cell *matCellDef="let row" class="subject-cell">{{ row.subjectName || row.subjectId }}</td>
-          </ng-container>
-          <ng-container matColumnDef="score">
-            <th mat-header-cell *matHeaderCellDef>Score</th>
-            <td mat-cell *matCellDef="let row" class="score-cell">
-              <div class="score-top">
-                <span class="score-main"><strong>{{ row.marksObtained }}</strong><span class="score-sep">/</span>{{ row.maxMarks }}</span>
-                <span class="score-pct">{{ pct(row) }}%</span>
-              </div>
-              <div class="score-bar">
-                <div class="score-bar__fill" [style.width.%]="pct(row)" [style.background]="pctColor(row)"></div>
-              </div>
-            </td>
-          </ng-container>
-          <ng-container matColumnDef="grade">
-            <th mat-header-cell *matHeaderCellDef>Grade</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="grade-pill" [attr.data-grade]="row.grade">{{ row.grade || '—' }}</span>
-            </td>
-          </ng-container>
-          <ng-container matColumnDef="status">
-            <th mat-header-cell *matHeaderCellDef>Status</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="status-pill" [class.status-pill--pass]="rowPassed(row)" [class.status-pill--fail]="!rowPassed(row)">
-                {{ rowPassed(row) ? 'Pass' : 'Fail' }}
-              </span>
-            </td>
-          </ng-container>
-          <tr mat-header-row *matHeaderRowDef="marksColumns"></tr>
-          <tr mat-row *matRowDef="let row; columns: marksColumns;" class="table-row"></tr>
-        </table>
-
-        <div *ngIf="!(reportCard.subjects?.length || reportCard.marks?.length)" class="empty-inline">
-          No subject marks found for this exam.
+      <!-- Subject-wise marks -->
+      <section class="rc-marks" aria-label="Subject-wise marks">
+        <div class="rc-marks__head" aria-hidden="true">
+          <span>Subject</span><span>Marks</span><span>Grade</span><span>Result</span>
         </div>
-      </mat-card>
-    </ng-container>
+        <ol>
+          <li *ngFor="let row of examRows" class="rc-row" [attr.data-state]="rowState(row)">
+            <span class="rc-row__name">
+              <b>{{ row.subjectName || row.subjectId }}</b>
+              <small *ngIf="partsLine(row)">{{ partsLine(row) }}</small>
+            </span>
+            <span class="rc-row__marks" *ngIf="rowState(row) !== 'unscheduled' && rowState(row) !== 'absent'; else noMarks">
+              <span class="rc-row__nums"><b>{{ row.marksObtained }}</b>/{{ row.maxMarks }}<em>{{ pct(row) }}%</em></span>
+              <span class="rc-meter" [attr.data-tone]="gradeTone(row.grade)"><i [style.width.%]="pct(row) > 100 ? 100 : pct(row)"></i></span>
+            </span>
+            <ng-template #noMarks><span class="rc-row__marks rc-row__marks--none">No marks</span></ng-template>
+            <span class="rc-grade" [attr.data-tone]="rowState(row) === 'unscheduled' ? 'none' : gradeTone(row.grade)">{{ rowState(row) === 'unscheduled' ? '—' : (row.grade || '—') }}</span>
+            <span class="rc-state" [attr.data-state]="rowState(row)">{{ rowStateLabel(row) }}</span>
+          </li>
+        </ol>
+        <div class="rc-row rc-row--total" *ngIf="examRows.length && reportCard.totalMaxMarks > 0">
+          <span class="rc-row__name"><b>Total</b></span>
+          <span class="rc-row__marks">
+            <span class="rc-row__nums"><b>{{ reportCard.totalMarks | number:'1.0-2' }}</b>/{{ reportCard.totalMaxMarks | number:'1.0-2' }}<em>{{ reportCard.percentage ?? 0 }}%</em></span>
+          </span>
+          <span class="rc-grade" [attr.data-tone]="gradeTone(reportCard.grade)">{{ reportCard.grade || '—' }}</span>
+          <span class="rc-state" [attr.data-state]="reportCard.passed ? 'pass' : 'fail'">{{ reportCard.passed ? 'Pass' : 'Fail' }}</span>
+        </div>
+        <p class="rc-none" *ngIf="!examRows.length">No subject marks found for this exam.</p>
+      </section>
 
-    <mat-card class="empty-card" *ngIf="!isLoading && hasSearched && !reportCard">
-      <mat-icon class="empty-icon">assignment</mat-icon>
-      <h3>No report card found</h3>
+      <!-- Teacher / principal notes, when the school wrote them. -->
+      <section class="rc-notes" *ngIf="reportCard.teacherRemarks || reportCard.principalRemarks">
+        <figure *ngIf="reportCard.teacherRemarks">
+          <blockquote>{{ reportCard.teacherRemarks }}</blockquote>
+          <figcaption>Class teacher</figcaption>
+        </figure>
+        <figure *ngIf="reportCard.principalRemarks">
+          <blockquote>{{ reportCard.principalRemarks }}</blockquote>
+          <figcaption>Principal</figcaption>
+        </figure>
+      </section>
+
+      <ng-container *ngTemplateOutlet="scale"></ng-container>
+    </article>
+
+    <section class="rc-empty" *ngIf="!isLoading && hasSearched && !reportCard">
+      <mat-icon>assignment</mat-icon>
+      <h2>No report card found</h2>
       <p>There is no report card yet for the selected exam.</p>
-    </mat-card>
+    </section>
 
-    <mat-card class="empty-card" *ngIf="!isLoading && !isLoadingFilters && examTypeOptions.length === 0">
-      <mat-icon class="empty-icon">assignment</mat-icon>
-      <h3>No exams in this year for your class</h3>
+    <section class="rc-empty" *ngIf="!isLoading && !isLoadingFilters && examTypeOptions.length === 0">
+      <mat-icon>assignment</mat-icon>
+      <h2>No exams in this year for your class</h2>
       <p>Report cards will appear here once your teachers publish results.</p>
-    </mat-card>
+    </section>
   </ng-container>
 
-  <!-- ===== FINAL MODE ===== -->
+  <!-- ===================== FINAL VIEW ===================== -->
   <ng-container *ngIf="viewMode === 'final'">
-    <div class="loading-row" *ngIf="isLoadingFinal">
-      <mat-spinner diameter="36"></mat-spinner>
-    </div>
+    <div class="nv-loading" *ngIf="isLoadingFinal"><mat-spinner diameter="36"></mat-spinner></div>
 
-    <ng-container *ngIf="finalCard && !isLoadingFinal">
-      <!-- Meta pill bar: student + scheme info. -->
-      <div class="meta-bar">
-        <div class="meta-item"><span class="meta-label">Student</span><span class="meta-value">{{ finalCard.studentName }}</span></div>
-        <div class="meta-item"><span class="meta-label">Class</span><span class="meta-value">{{ finalCard.className || '-' }}{{ finalCard.sectionName ? ' · ' + finalCard.sectionName : '' }}</span></div>
-        <div class="meta-item"><span class="meta-label">Year</span><span class="meta-value">{{ finalCard.academicYearLabel || finalCard.academicYearId }}</span></div>
-        <div class="meta-item"><span class="meta-label">Scheme</span><span class="exam-pill">{{ finalCard.scheme?.name }}</span></div>
-      </div>
+    <article class="rc-sheet" *ngIf="finalCard && !isLoadingFinal">
+      <ng-container *ngTemplateOutlet="schoolHead; context: { $implicit: 'Final report card' }"></ng-container>
 
-      <!-- KPI strip: section rank, class rank, Grand Total %, grade, status. -->
-      <div class="kpi-strip">
-        <div class="kpi kpi--rank">
-          <span class="kpi-value">{{ finalCard.rank?.section && finalCard.rank.section > 0 ? ('#' + finalCard.rank.section) : '—' }}</span>
-          <span class="kpi-label">Section Rank</span>
-          <span class="kpi-sublabel" *ngIf="finalCard.className">in {{ finalCard.className }}</span>
-        </div>
-        <div class="kpi kpi--classrank">
-          <span class="kpi-value">{{ finalCard.rank?.classWide && finalCard.rank.classWide > 0 ? ('#' + finalCard.rank.classWide) : '—' }}</span>
-          <span class="kpi-label">Class Rank</span>
-          <span class="kpi-sublabel">all sections</span>
-        </div>
-        <div class="kpi kpi--pct">
-          <span class="kpi-value">{{ finalCard.grandTotal?.percentage ?? 0 }}<span class="kpi-sub">%</span></span>
-          <span class="kpi-label">Grand Total</span>
-          <span class="kpi-sublabel">{{ finalCard.grandTotal?.weightObtained }} / {{ finalCard.grandTotal?.weightMax }}</span>
-        </div>
-        <div class="kpi kpi--grade">
-          <span class="kpi-value"><span class="grade-pill" [attr.data-grade]="finalCard.grandTotal?.grade">{{ finalCard.grandTotal?.grade || '—' }}</span></span>
-          <span class="kpi-label">Grade</span>
-        </div>
-        <div class="kpi kpi--result">
-          <span class="kpi-value">
-            <span class="status-pill" [class.status-pill--pass]="finalCard.grandTotal?.passed" [class.status-pill--fail]="!finalCard.grandTotal?.passed">
-              {{ finalCard.grandTotal?.passed ? 'PASS' : 'FAIL' }}
-            </span>
+      <dl class="rc-who">
+        <div class="rc-who__name"><dt>Student</dt><dd>{{ finalCard.studentName }}</dd></div>
+        <div><dt>Class</dt><dd>{{ finalCard.className || '-' }}{{ finalCard.sectionName ? ' · ' + finalCard.sectionName : '' }}</dd></div>
+        <div><dt>Year</dt><dd>{{ finalCard.academicYearLabel || finalCard.academicYearId }}</dd></div>
+        <div class="rc-who__wide"><dt>Exam scheme</dt><dd><span class="rc-exam-tag">{{ finalCard.scheme?.name }}</span></dd></div>
+      </dl>
+
+      <section class="rc-result" aria-label="Final result">
+        <ng-container *ngTemplateOutlet="seal; context: { state: finalSeal, grade: finalCard.grandTotal?.grade }"></ng-container>
+
+        <div class="rc-score">
+          <span class="rc-score__label">{{ finalCard.overallStatus === 'COMPLETED' ? 'Grand total' : 'Grand total so far' }}</span>
+          <b class="rc-score__pct">{{ finalCard.grandTotal?.percentage ?? 0 }}<small>%</small></b>
+          <span class="rc-score__marks">
+            {{ finalCard.grandTotal?.weightObtained | number:'1.0-2' }} out of {{ finalCard.grandTotal?.weightMax | number:'1.0-2' }} marks
           </span>
-          <span class="kpi-label">{{ finalCard.overallStatus === 'COMPLETED' ? 'Result' : 'So far' }}</span>
+          <p class="rc-score__msg" [attr.data-state]="finalSeal">{{ finalMessage }}</p>
+          <!-- Projection, only while exams are still to come. -->
+          <p class="rc-projection"
+             *ngIf="finalCard.grandTotal?.projectedPercentage != null && finalCard.overallStatus !== 'COMPLETED'">
+            <mat-icon>trending_up</mat-icon>
+            <span>At your current pace, your final would land near <b>{{ finalCard.grandTotal.projectedPercentage }}%</b>.</span>
+          </p>
         </div>
-      </div>
 
-      <!-- Projection context line. Only when something is already graded. -->
-      <div class="projection-line"
-           *ngIf="finalCard.grandTotal?.projectedPercentage != null && finalCard.overallStatus !== 'COMPLETED'">
-        <mat-icon>trending_up</mat-icon>
-        <span>
-          At your current pace, your Final would land near
-          <strong>{{ finalCard.grandTotal.projectedPercentage }}%</strong>.
-        </span>
-      </div>
-
-      <!-- Scheme Progress Table — one row per slot. -->
-      <mat-card class="slots-card">
-        <h3 class="marks-title">Scheme Progress</h3>
-        <div class="slots-grid">
-          <div class="slot-card" *ngFor="let slot of finalCard.slots"
-               [class.slot-card--excluded]="!slot.includedInGrandTotal">
-            <div class="slot-card__head">
-              <span class="slot-card__label">{{ slot.label }}</span>
-              <span class="slot-pill" [ngClass]="slotStatusClass(slot.status)">{{ slot.status }}</span>
+        <div class="rc-tiles">
+          <div class="rc-high" *ngIf="finalHigh as hl">
+            <div class="rc-tile" data-tone="good" *ngIf="hl.best">
+              <mat-icon>star</mat-icon>
+              <span><b>{{ hl.best.pct }}%</b><small>Best subject</small><em [title]="hl.best.name">{{ hl.best.name }}</em></span>
             </div>
-            <div class="slot-card__nums">
-              <div class="slot-num">
-                <span class="slot-num__k">Raw</span>
-                <span class="slot-num__v">
-                  <strong>{{ slot.rawObtained ?? '—' }}</strong><span class="sep">/</span>{{ slot.rawMax }}
-                </span>
-              </div>
-              <div class="slot-num">
-                <span class="slot-num__k">Weighted</span>
-                <span class="slot-num__v">
-                  <strong>{{ slot.weightObtained ?? '—' }}</strong><span class="sep">/</span>{{ slot.weightMax }}
-                </span>
-              </div>
-              <div class="slot-num">
-                <span class="slot-num__k">%</span>
-                <span class="slot-num__v"><strong>{{ slot.percentage ?? '—' }}</strong>%</span>
-              </div>
-            </div>
-            <div class="slot-bar">
-              <div class="slot-bar__fill" [style.width.%]="slotPct(slot)"></div>
-            </div>
-            <!-- Per-subject breakdown inside the slot. -->
-            <table class="slot-subject-table" *ngIf="slot.subjects?.length">
-              <thead>
-                <tr>
-                  <th>Subject</th>
-                  <th>Raw</th>
-                  <th>Weighted</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let s of slot.subjects">
-                  <td class="subj">{{ s.subjectName }}</td>
-                  <td>
-                    <ng-container *ngIf="s.rawObtained != null; else dash">
-                      <strong>{{ s.rawObtained }}</strong><span class="sep">/</span>{{ s.rawMax }}
-                    </ng-container>
-                  </td>
-                  <td>
-                    <ng-container *ngIf="s.weightObtained != null; else dash">
-                      <strong>{{ s.weightObtained }}</strong><span class="sep">/</span>{{ s.weightMax }}
-                    </ng-container>
-                  </td>
-                  <td>
-                    <span class="cell-pill" [ngClass]="subjectCellStatusClass(s.status)">{{ s.status }}</span>
-                  </td>
-                </tr>
-                <ng-template #dash><span class="muted">—</span></ng-template>
-              </tbody>
-            </table>
-            <div class="slot-note" *ngIf="!slot.includedInGrandTotal">
-              <mat-icon>info_outline</mat-icon> Not counted in Grand Total
+            <div class="rc-tile" data-tone="watch" *ngIf="hl.weak">
+              <mat-icon>menu_book</mat-icon>
+              <span><b>{{ hl.weak.pct }}%</b><small>Practise more</small><em [title]="hl.weak.name">{{ hl.weak.name }}</em></span>
             </div>
           </div>
+          <div class="rc-ranks" role="group" aria-label="Ranks">
+            <ng-container *ngTemplateOutlet="rankBadge; context: { rank: finalCard.rank?.section, label: 'Section rank', sub: finalCard.className ? 'in ' + finalCard.className : 'in your section', scope: 'section' }"></ng-container>
+            <ng-container *ngTemplateOutlet="rankBadge; context: { rank: finalCard.rank?.classWide, label: 'Class rank', sub: 'all sections', scope: 'class' }"></ng-container>
+          </div>
         </div>
-      </mat-card>
+      </section>
 
-      <!-- Subject-wise rollup matrix. Toggle raw vs weighted cells. -->
-      <mat-card class="rollup-card" *ngIf="finalCard.subjectRollup?.length">
-        <div class="rollup-head">
-          <h3 class="marks-title">Subject-wise Rollup</h3>
-          <mat-button-toggle-group [(ngModel)]="rollupMode" hideSingleSelectionIndicator class="rollup-toggle">
-            <mat-button-toggle value="weighted">Weighted</mat-button-toggle>
-            <mat-button-toggle value="raw">Raw</mat-button-toggle>
-          </mat-button-toggle-group>
+      <!-- How the year adds up: one step per exam in the scheme. -->
+      <section class="rc-steps-wrap" *ngIf="finalCard.slots?.length" aria-label="Exams in the scheme">
+        <header class="rc-sec-head">
+          <h2>How your year adds up</h2>
+          <span>{{ slotsDone }} of {{ finalCard.slots.length }} exams done · tap an exam to see its marks</span>
+        </header>
+
+        <ol class="rc-steps">
+          <li *ngFor="let slot of finalCard.slots" [attr.data-state]="slotState(slot.status)"
+              [class.is-out]="!slot.includedInGrandTotal">
+            <button type="button" class="rc-step" [attr.aria-pressed]="selectedSlot === slot" (click)="selectSlot(slot)">
+              <span class="rc-step__dot" aria-hidden="true">
+                <mat-icon>{{ slotState(slot.status) === 'done' ? 'check' : slotState(slot.status) === 'progress' ? 'more_horiz' : 'schedule' }}</mat-icon>
+              </span>
+              <b class="rc-step__label">{{ slot.label }}</b>
+              <span class="rc-step__pct">{{ slot.percentage != null ? (slot.percentage + '%') : slotStateLabel(slot.status) }}</span>
+              <small class="rc-step__note">{{ slot.includedInGrandTotal ? 'worth ' + (slot.weightMax | number:'1.0-2') : 'not counted' }}</small>
+            </button>
+          </li>
+        </ol>
+
+        <!-- The chosen exam's detail. -->
+        <div class="rc-slot" *ngIf="selectedSlot as s" [attr.data-state]="slotState(s.status)">
+          <div class="rc-slot__head">
+            <h3>{{ s.label }}<span *ngIf="s.term"> · {{ s.term }}</span></h3>
+            <span class="rc-slot-state" [attr.data-state]="slotState(s.status)">{{ slotStateLabel(s.status) }}</span>
+          </div>
+          <dl class="rc-slot__nums">
+            <div><dt>Marks</dt><dd><b>{{ s.rawObtained ?? '—' }}</b>/{{ s.rawMax }}</dd></div>
+            <div *ngIf="s.includedInGrandTotal"><dt>Counts as</dt><dd><b>{{ s.weightObtained ?? '—' }}</b>/{{ s.weightMax }}</dd></div>
+            <div><dt>Percent</dt><dd><b>{{ s.percentage ?? '—' }}</b>%</dd></div>
+          </dl>
+          <span class="rc-meter rc-meter--wide" data-tone="info"><i [style.width.%]="slotPct(s)"></i></span>
+          <p class="rc-slot__out" *ngIf="!s.includedInGrandTotal">
+            <mat-icon>info_outline</mat-icon>Not counted in the grand total.
+          </p>
+
+          <div class="rc-table-scroll" *ngIf="s.subjects?.length">
+            <table class="rc-table">
+              <thead>
+                <tr><th>Subject</th><th>Marks</th><th>Counts as</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let sub of s.subjects">
+                  <td class="rc-table__subj">{{ sub.subjectName }}</td>
+                  <td><ng-container *ngIf="sub.rawObtained != null; else dash"><b>{{ sub.rawObtained }}</b>/{{ sub.rawMax }}</ng-container></td>
+                  <td><ng-container *ngIf="sub.weightObtained != null; else dash"><b>{{ sub.weightObtained }}</b>/{{ sub.weightMax }}</ng-container></td>
+                  <td><span class="rc-cell-state" [attr.data-tone]="cellStateTone(sub.status)">{{ cellStateLabel(sub.status) }}</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
+      </section>
 
-        <div class="rollup-scroll">
-          <table class="rollup-table">
+      <!-- Subject-wise rollup: every exam side by side. -->
+      <section class="rc-rollup" *ngIf="finalCard.subjectRollup?.length" aria-label="Subject-wise total">
+        <header class="rc-sec-head">
+          <h2>Subject-wise total</h2>
+          <div class="nv-segment rc-rollup__switch" role="group" aria-label="Show marks as">
+            <button type="button" [attr.aria-pressed]="rollupMode === 'weighted'" (click)="rollupMode = 'weighted'">Counted marks</button>
+            <button type="button" [attr.aria-pressed]="rollupMode === 'raw'" (click)="rollupMode = 'raw'">Exam marks</button>
+          </div>
+        </header>
+        <p class="rc-rollup__hint">
+          {{ rollupMode === 'weighted'
+            ? 'Marks as the school counts them for the final result.'
+            : 'Marks as written in each exam paper.' }}
+        </p>
+
+        <div class="rc-table-scroll">
+          <table class="rc-table rc-table--rollup">
             <thead>
               <tr>
-                <th class="subj-h">Subject</th>
-                <th *ngFor="let s of finalCard.slots">{{ s.label }}</th>
+                <th class="rc-table__subj">Subject</th>
+                <th *ngFor="let s of finalCard.slots" [class.is-out]="!s.includedInGrandTotal">{{ s.label }}</th>
                 <th>Total</th>
                 <th>Grade</th>
               </tr>
             </thead>
             <tbody>
               <tr *ngFor="let r of finalCard.subjectRollup">
-                <td class="subj">{{ r.subjectName }}</td>
-                <td *ngFor="let s of $any(finalCard.slots)">
-                  <ng-container *ngFor="let c of $any(r).perSlot">
-                    <ng-container *ngIf="$any(c).slotKey === $any(s).slotKey">
-                      <ng-container *ngIf="rollupMode === 'weighted'">
-                        <ng-container *ngIf="$any(c).weightObtained != null; else dashCell">
-                          <strong>{{ $any(c).weightObtained }}</strong><span class="sep">/</span>{{ $any(c).weightMax }}
-                        </ng-container>
-                      </ng-container>
-                      <ng-container *ngIf="rollupMode === 'raw'">
-                        <ng-container *ngIf="$any(c).rawObtained != null; else dashCell">
-                          <strong>{{ $any(c).rawObtained }}</strong><span class="sep">/</span>{{ $any(c).rawMax }}
-                        </ng-container>
-                      </ng-container>
+                <td class="rc-table__subj">{{ r.subjectName }}</td>
+                <td *ngFor="let s of finalCard.slots" [class.is-out]="!s.includedInGrandTotal">
+                  <ng-container *ngIf="rollupCell(r, s) as c; else dash">
+                    <ng-container *ngIf="rollupMode === 'weighted'">
+                      <ng-container *ngIf="c.weightObtained != null; else dash"><b>{{ c.weightObtained }}</b>/{{ c.weightMax }}</ng-container>
+                    </ng-container>
+                    <ng-container *ngIf="rollupMode === 'raw'">
+                      <ng-container *ngIf="c.rawObtained != null; else dash"><b>{{ c.rawObtained }}</b>/{{ c.rawMax }}</ng-container>
                     </ng-container>
                   </ng-container>
                 </td>
-                <td>
-                  <ng-container *ngIf="rollupMode === 'weighted'">
-                    <strong>{{ r.totalWeightObtained }}</strong><span class="sep">/</span>{{ r.totalWeightMax }}
-                  </ng-container>
-                  <ng-container *ngIf="rollupMode === 'raw'">
-                    <strong>{{ r.totalRawObtained }}</strong><span class="sep">/</span>{{ r.totalRawMax }}
-                  </ng-container>
+                <td class="rc-table__total">
+                  <ng-container *ngIf="rollupMode === 'weighted'"><b>{{ r.totalWeightObtained }}</b>/{{ r.totalWeightMax }}</ng-container>
+                  <ng-container *ngIf="rollupMode === 'raw'"><b>{{ r.totalRawObtained }}</b>/{{ r.totalRawMax }}</ng-container>
                 </td>
-                <td>
-                  <span class="grade-pill" [attr.data-grade]="r.grade">{{ r.grade || '—' }}</span>
-                </td>
+                <td><span class="rc-grade rc-grade--sm" [attr.data-tone]="gradeTone(r.grade)">{{ r.grade || '—' }}</span></td>
               </tr>
               <!-- Grand Total summary row. -->
-              <tr class="rollup-total">
-                <td class="subj">Grand Total</td>
+              <tr class="rc-table__grand">
+                <td class="rc-table__subj">Grand total</td>
                 <td *ngFor="let s of finalCard.slots"></td>
-                <td>
-                  <ng-container *ngIf="rollupMode === 'weighted'">
-                    <strong>{{ finalCard.grandTotal?.weightObtained }}</strong><span class="sep">/</span>{{ finalCard.grandTotal?.weightMax }}
-                  </ng-container>
-                  <ng-container *ngIf="rollupMode === 'raw'">
-                    <strong>{{ finalCard.grandTotal?.rawObtained }}</strong><span class="sep">/</span>{{ finalCard.grandTotal?.rawMax }}
-                  </ng-container>
+                <td class="rc-table__total">
+                  <ng-container *ngIf="rollupMode === 'weighted'"><b>{{ finalCard.grandTotal?.weightObtained }}</b>/{{ finalCard.grandTotal?.weightMax }}</ng-container>
+                  <ng-container *ngIf="rollupMode === 'raw'"><b>{{ finalCard.grandTotal?.rawObtained }}</b>/{{ finalCard.grandTotal?.rawMax }}</ng-container>
                 </td>
-                <td>
-                  <span class="grade-pill" [attr.data-grade]="finalCard.grandTotal?.grade">{{ finalCard.grandTotal?.grade || '—' }}</span>
-                </td>
+                <td><span class="rc-grade rc-grade--sm" [attr.data-tone]="gradeTone(finalCard.grandTotal?.grade)">{{ finalCard.grandTotal?.grade || '—' }}</span></td>
               </tr>
             </tbody>
           </table>
         </div>
+      </section>
 
-        <ng-template #dashCell><span class="muted">—</span></ng-template>
-      </mat-card>
-    </ng-container>
+      <ng-container *ngTemplateOutlet="scale"></ng-container>
+    </article>
 
-    <mat-card class="empty-card" *ngIf="finalProbed && !finalCard && !isLoadingFinal">
-      <mat-icon class="empty-icon">emoji_events</mat-icon>
-      <h3>Final Report not available</h3>
-      <p>Your school hasn't configured an exam scheme for this class in this academic year.</p>
-    </mat-card>
+    <section class="rc-empty" *ngIf="finalProbed && !finalCard && !isLoadingFinal">
+      <mat-icon>emoji_events</mat-icon>
+      <h2>Final report not available</h2>
+      <p>Your school hasn't set up an exam scheme for this class in this academic year.</p>
+    </section>
   </ng-container>
+
+  <!-- ── Shared pieces ── -->
+
+  <ng-template #dash><span class="rc-dash">—</span></ng-template>
+
+  <!-- School header on the card, like the printed one. -->
+  <ng-template #schoolHead let-title>
+    <header class="rc-school">
+      <span class="rc-school__logo">
+        <img *ngIf="schoolLogo; else noLogo" [src]="schoolLogo" alt="" />
+        <ng-template #noLogo><mat-icon>school</mat-icon></ng-template>
+      </span>
+      <span class="rc-school__text">
+        <b>{{ schoolName }}</b>
+        <small *ngIf="schoolAddress">{{ schoolAddress }}</small>
+      </span>
+      <span class="rc-school__doc">{{ title }}</span>
+    </header>
+  </ng-template>
+
+  <!-- Result stamp: grade in the middle, PASSED / NOT PASSED / SO FAR on the band. -->
+  <ng-template #seal let-state="state" let-grade="grade">
+    <div class="rc-seal" [attr.data-state]="state" role="img"
+         [attr.aria-label]="'Grade ' + (grade || 'none') + ', ' + (state === 'pass' ? 'passed' : state === 'fail' ? 'not passed' : 'result so far')">
+      <span class="rc-seal__ring" aria-hidden="true"></span>
+      <span class="rc-seal__grade" aria-hidden="true"><small>Grade</small>{{ grade || '—' }}</span>
+      <span class="rc-seal__band" aria-hidden="true">{{ state === 'pass' ? 'Passed' : state === 'fail' ? 'Not passed' : 'So far' }}</span>
+    </div>
+  </ng-template>
+
+  <!-- Rank inside a laurel wreath, with "Top 3 / Top 10" when it applies. -->
+  <ng-template #rankBadge let-rank="rank" let-label="label" let-sub="sub" let-scope="scope">
+    <div class="rc-rank" [class.is-none]="!(rank > 0)" [attr.data-top]="rankTop(rank)">
+      <span class="rc-rank__wreath">
+        <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+          <path class="rc-rank__stem" [attr.d]="laurel.stems"></path>
+          <!-- Rotation on the group, grow-in animation on the leaf, so they don't clash. -->
+          <g *ngFor="let l of laurel.leaves" [attr.transform]="l.t">
+            <ellipse class="rc-rank__leaf" [style.--i]="l.i" [attr.cx]="l.cx" [attr.cy]="l.cy" [attr.rx]="l.rx" [attr.ry]="l.ry"></ellipse>
+          </g>
+        </svg>
+        <b class="rc-rank__num" [attr.data-len]="rank > 0 ? ('' + rank).length : 1">
+          <ng-container *ngIf="rank > 0; else noRank"><small>#</small>{{ rank }}</ng-container>
+          <ng-template #noRank>—</ng-template>
+        </b>
+      </span>
+      <span class="rc-rank__text">
+        <small>{{ label }}</small>
+        <em>{{ rank > 0 ? sub : 'Not ranked yet' }}</em>
+        <i class="rc-rank__top" *ngIf="rankTopLabel(rank, scope) as top"><mat-icon>star</mat-icon>{{ top }}</i>
+      </span>
+    </div>
+  </ng-template>
+
+  <!-- How grades work (same bands for every subject). -->
+  <ng-template #scale>
+    <footer class="rc-scale" aria-label="How grades work">
+      <span class="rc-scale__title">How grades work</span>
+      <span class="rc-scale__item" *ngFor="let g of gradeScale" [attr.data-tone]="gradeTone(g.grade)"><b>{{ g.grade }}</b>{{ g.from }}</span>
+    </footer>
+  </ng-template>
 </div>

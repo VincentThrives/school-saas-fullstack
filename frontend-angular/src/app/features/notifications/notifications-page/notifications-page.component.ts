@@ -21,6 +21,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { NotificationBusService } from '../../../core/services/notification-bus.service';
 import { SchoolClass, UserRole, Student, Teacher } from '../../../core/models';
 import { PublishResultComponent } from '../publish-result/publish-result.component';
+import { StudentInboxComponent } from '../student-inbox/student-inbox.component';
 
 type RecipientType = 'ALL' | 'ROLE' | 'CLASS' | 'INDIVIDUAL';
 
@@ -53,6 +54,7 @@ interface Tab {
     MatSnackBarModule,
     PageHeaderComponent,
     PublishResultComponent,
+    StudentInboxComponent,
   ],
   templateUrl: './notifications-page.component.html',
   styleUrl: './notifications-page.component.scss',
@@ -65,6 +67,8 @@ export class NotificationsPageComponent implements OnInit {
   /** Publish Result is admin-curated — only SCHOOL_ADMIN and PRINCIPAL
    *  can fan out personalised exam results to a class and parents. */
   isAdminOrPrincipal = false;
+  /** Students get their own inbox page (StudentInboxComponent). */
+  isStudentView = false;
 
   // Inbox state
   inbox: any[] = [];
@@ -164,6 +168,8 @@ export class NotificationsPageComponent implements OnInit {
       role === UserRole.TEACHER;
     this.isAdminOrPrincipal =
       role === UserRole.SCHOOL_ADMIN || role === UserRole.PRINCIPAL;
+    this.isStudentView = role === UserRole.STUDENT;
+    if (this.isStudentView) return; // the student inbox loads its own data
 
     // Everyone can see Inbox. Admins/principals/teachers get Compose/etc.
     // Publish Result is admin/principal only — sits between Auto Rules

@@ -600,7 +600,7 @@ body.dark-theme {
 
 // On phones the app-wide rule gives every dialog its own width and margin,
 // which pushes these panels off centre.
-.nv-dialog-panel, .nv-drawer-panel {
+.nv-dialog-panel, .nv-drawer-panel, .nv-sheet-panel {
   .mat-mdc-dialog-container .mdc-dialog__surface {
     width: 100% !important;
     max-width: 100% !important;
@@ -617,6 +617,21 @@ body.dark-theme {
     box-shadow: var(--nv-shadow-lg);
   }
 }
+
+// Reading sheet: a centred card with rounded corners.
+.nv-sheet-panel {
+  .mat-mdc-dialog-container .mdc-dialog__surface {
+    border-radius: 18px !important;
+    background: var(--nv-surface) !important;
+    box-shadow: var(--nv-shadow-lg);
+  }
+}
+
+// Dark mode paints every dialog container (styles.scss); behind a rounded
+// sheet that shows as square corners, so keep this one clear.
+body.dark-theme .nv-sheet-panel .mat-mdc-dialog-container { background-color: transparent !important; }
+
+.nv-sheet-backdrop { backdrop-filter: blur(3px); }
 
 .nv-dialog {
   display: flex;

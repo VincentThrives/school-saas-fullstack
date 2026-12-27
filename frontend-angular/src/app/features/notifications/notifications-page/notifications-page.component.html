@@ -1,4 +1,7 @@
-<div class="notif-container">
+<!-- Students get their own inbox page; staff and parents keep the tabs below. -->
+<app-student-inbox *ngIf="isStudentView"></app-student-inbox>
+
+<div class="notif-container" *ngIf="!isStudentView">
   <app-page-header
     title="Notifications"
     subtitle="Send announcements and alerts to your school"

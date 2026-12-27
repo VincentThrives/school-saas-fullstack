@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -19,6 +19,70 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 import { ApiService, SendHolidayNoticeRequest } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SchoolEvent, AcademicYear, UserRole, SchoolClass } from '../../../core/models';
+
+/** One event or holiday, with everything the student view shows worked out once. */
+export interface EvItem {
+  e: SchoolEvent;
+  kind: 'event' | 'holiday';
+  /** Colour key: the event type, or HOLIDAY. */
+  type: string;
+  typeLabel: string;
+  start: Date;
+  end: Date;
+  /** Number of calendar days it covers (1 for a single day). */
+  days: number;
+  /** past = ended before today, now = today is inside it, soon = starts later. */
+  state: 'past' | 'now' | 'soon';
+  /** Days from today to the start (0 or less once it has started). */
+  diff: number;
+  day: string;
+  dow: string;
+  dowLong: string;
+  mon: string;
+  /** "Fri, 1 Jan 2027" or "Thu 14 Jan – Fri 15 Jan 2027". */
+  when: string;
+  /** "Tomorrow", "In 6 days", "Today", "On now", "Over". */
+  status: string;
+  /** Material icon for the kind of day. */
+  icon: string;
+  /** Countdown digits for the poster: 12 → ['1', '2']. */
+  digits: string[];
+}
+
+/** One column of the "year at a glance" strip. */
+export interface EvMonth {
+  m: number;
+  y: number;
+  label: string;
+  /** Year shown under the month on the first column and on January. */
+  yearTag: string;
+  state: 'past' | 'now' | 'future';
+  picked: boolean;
+  marks: { day: string; type: string; kind: 'event' | 'holiday'; title: string }[];
+  more: number;
+  aria: string;
+}
+
+export interface EvGroup { key: string; label: string; count: string; items: EvItem[]; }
+export interface EvList { upcoming: EvGroup[]; past: EvGroup[]; upcomingCount: number; pastCount: number; }
+
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DOW_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MON_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** Plain words for each event type. */
+const TYPE_LABEL: Record<string, string> = {
+  CULTURAL: 'Cultural', SPORTS: 'Sports', ACADEMIC: 'Academic', HOLIDAY: 'Holiday',
+  WORKING_DAY: 'School open', MEETING: 'Meeting', OTHER: 'Event',
+};
+
+const EMPTY_LIST: EvList = { upcoming: [], past: [], upcomingCount: 0, pastCount: 0 };
+
+const TYPE_ICON: Record<string, string> = {
+  CULTURAL: 'theater_comedy', SPORTS: 'sports_soccer', ACADEMIC: 'menu_book', HOLIDAY: 'beach_access',
+  WORKING_DAY: 'school', MEETING: 'groups', OTHER: 'event',
+};
 
 @Component({
   selector: 'app-events-list',
@@ -102,6 +166,28 @@ export class EventsListComponent implements OnInit {
 
   isAdmin = false;
 
+  // ── Student view ──────────────────────────────────────────────────
+  // Students get a calendar-style page; everyone else keeps the cards below.
+  isStudentView = false;
+  studentTab: 'events' | 'holidays' = 'events';
+  evLists: Record<'events' | 'holidays', EvList> = { events: EMPTY_LIST, holidays: EMPTY_LIST };
+  /** Soonest thing that is on today or still to come, from either list. */
+  nextUp: EvItem | null = null;
+  /** Soonest of the other kind, shown as a link under the main card. */
+  nextOther: EvItem | null = null;
+  /** Most recent thing that is already over, for the "all caught up" poster. */
+  lastPast: EvItem | null = null;
+  /** Counts after the month filter, for the Events / Holidays switch. */
+  evCount = { events: 0, holidays: 0 };
+  /** Year at a glance: one column per month of the chosen year. */
+  yearMonths: EvMonth[] = [];
+  yearTitle = '';
+  /** How far through the year today is, 0-100, for the strip's track. */
+  yearFill = 0;
+  /** "74% of the year done", "Year over", "Starts 1 Apr", or "". */
+  yearDoneText = '';
+  @ViewChild('yearScroll') yearScroll?: ElementRef<HTMLElement>;
+
   // Filters
   academicYears: AcademicYear[] = [];
   selectedAcademicYearId = '';
@@ -144,6 +230,7 @@ export class EventsListComponent implements OnInit {
 
   ngOnInit(): void {
     this.isAdmin = this.authService.hasRole(UserRole.SCHOOL_ADMIN);
+    this.isStudentView = this.authService.currentRole === UserRole.STUDENT;
 
     if (!this.isAdmin) {
       this.displayedColumns = ['title', 'type', 'startDate', 'endDate'];
@@ -151,6 +238,8 @@ export class EventsListComponent implements OnInit {
     }
 
     this.loadAcademicYears();
+    // Students never see the SMS dialogs, so they skip this call.
+    if (this.isStudentView) return;
     // Preload classes so the CLASS-audience dropdown is instant when the
     // admin opens either SMS dialog. Silent fail — the dropdown will
     // just show empty and the admin knows.
@@ -198,7 +287,8 @@ export class EventsListComponent implements OnInit {
   private buildFilterParams(): { academicYearId?: string; month?: number } {
     const p: { academicYearId?: string; month?: number } = {};
     if (this.selectedAcademicYearId) p.academicYearId = this.selectedAcademicYearId;
-    if (this.selectedMonth) p.month = parseInt(this.selectedMonth, 10);
+    // Students filter by month in the page, so the year strip always has the whole year.
+    if (this.selectedMonth && !this.isStudentView) p.month = parseInt(this.selectedMonth, 10);
     return p;
   }
 
@@ -215,11 +305,13 @@ export class EventsListComponent implements OnInit {
           this.events = [];
         }
         this.isLoading = false;
+        this.buildStudentView();
       },
       error: () => {
         this.allEvents = [];
         this.events = [];
         this.isLoading = false;
+        this.buildStudentView();
       },
     });
   }
@@ -236,11 +328,13 @@ export class EventsListComponent implements OnInit {
           this.holidays = [];
         }
         this.isLoadingHolidays = false;
+        this.buildStudentView();
       },
       error: () => {
         this.allHolidays = [];
         this.holidays = [];
         this.isLoadingHolidays = false;
+        this.buildStudentView();
       },
     });
   }
@@ -253,6 +347,107 @@ export class EventsListComponent implements OnInit {
   private reload(): void {
     this.loadEvents();
     this.loadHolidays();
+  }
+
+  refresh(): void {
+    this.reload();
+  }
+
+  // ── Student view helpers ──────────────────────────────────────────
+
+  get selectedYear(): AcademicYear | null {
+    return this.academicYears.find(y => y.academicYearId === this.selectedAcademicYearId) || null;
+  }
+
+  get monthLabel(): string {
+    return this.selectedMonth ? (this.months.find(m => m.value === this.selectedMonth)?.label ?? '') : '';
+  }
+
+  get bothLoaded(): boolean {
+    return !this.isLoading && !this.isLoadingHolidays;
+  }
+
+  /** "in March", "for 2026-2027", or "" for all years. */
+  get forWhen(): string {
+    if (this.selectedMonth) return 'in ' + this.monthLabel;
+    return this.selectedYear ? 'for ' + this.selectedYear.label : '';
+  }
+
+  /** Line under "Nothing new after today". */
+  get nothingNextText(): string {
+    const y = this.selectedYear;
+    if (y && !y.current) return y.label + ' is over. Everything that happened is listed below.';
+    return 'The school has not planned anything after today yet. We will show it here as soon as it is added.';
+  }
+
+  setStudentTab(tab: 'events' | 'holidays'): void {
+    this.studentTab = tab;
+  }
+
+  /** Month box changed: the year is already loaded, so just redraw. */
+  onStudentMonthChange(): void {
+    this.buildStudentView(false);
+  }
+
+  /** Tap a month in the strip to show only that month; tap again for all. */
+  pickMonth(mo: EvMonth): void {
+    const v = String(mo.m + 1);
+    this.selectedMonth = this.selectedMonth === v ? '' : v;
+    this.buildStudentView(false);
+  }
+
+  trackItem(_: number, it: EvItem): string {
+    return it.e.eventId || it.e.title + it.start.getTime();
+  }
+
+  /** Lower-case status for use inside a sentence: "in 6 days". */
+  statusInline(it: EvItem): string {
+    return it.status.charAt(0).toLowerCase() + it.status.slice(1);
+  }
+
+  /** Rebuilds the student page. Cheap; runs after each load and on month changes. */
+  private buildStudentView(scrollStrip = true): void {
+    if (!this.isStudentView) return;
+    const today = startOfDay(new Date());
+    const ev = this.events.map(e => toItem(e, 'event', today)).filter((i): i is EvItem => !!i);
+    const hol = this.holidays.map(e => toItem(e, 'holiday', today)).filter((i): i is EvItem => !!i);
+
+    // Month filter: same rule as the server (the month the day starts in).
+    const month = this.selectedMonth ? parseInt(this.selectedMonth, 10) : 0;
+    const inMonth = (i: EvItem) => !month || i.start.getMonth() + 1 === month;
+    const evM = ev.filter(inMonth), holM = hol.filter(inMonth);
+    this.evLists = { events: splitList(evM, 'event'), holidays: splitList(holM, 'holiday') };
+    this.evCount = { events: evM.length, holidays: holM.length };
+
+    const strip = buildYear([...ev, ...hol], this.selectedYear, today, month);
+    this.yearMonths = strip.months;
+    this.yearFill = strip.fill;
+    this.yearDoneText = strip.doneText;
+    this.yearTitle = this.selectedYear ? this.selectedYear.label + ' at a glance' : 'Year at a glance';
+    this.lastPast = [...ev, ...hol].filter(i => i.state === 'past').sort((a, b) => b.end.getTime() - a.end.getTime())[0] || null;
+    if (scrollStrip && this.bothLoaded) setTimeout(() => this.scrollStripToNow(), 60);
+
+    // Something already running counts as starting today.
+    const key = (i: EvItem) => (i.state === 'now' ? today.getTime() : i.start.getTime());
+    const soonest = (list: EvItem[]) => list.filter(i => i.state !== 'past').sort((a, b) => key(a) - key(b))[0] || null;
+    const nE = soonest(ev), nH = soonest(hol);
+    if (nE && nH) {
+      // A holiday wins a tie: it is what students look for first.
+      const holidayFirst = key(nH) <= key(nE);
+      this.nextUp = holidayFirst ? nH : nE;
+      this.nextOther = holidayFirst ? nE : nH;
+    } else {
+      this.nextUp = nE || nH;
+      this.nextOther = null;
+    }
+  }
+
+  /** On narrow screens the strip scrolls; start it at this month. */
+  private scrollStripToNow(): void {
+    const el = this.yearScroll?.nativeElement;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    const col = el.querySelector<HTMLElement>('.ev-mon.is-picked, .ev-mon[data-state="now"]');
+    if (col) el.scrollLeft = Math.max(0, col.offsetLeft - el.clientWidth / 2 + col.clientWidth / 2);
   }
 
   getTypeColor(type: string): string {
@@ -542,3 +737,142 @@ export class EventsListComponent implements OnInit {
     return `${startFull} - ${endFull}`;
   }
 }
+
+// ── Student view: date helpers ─────────────────────────────────────────
+
+function startOfDay(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+/** "2026-06-10" → local 10 Jun 2026 (new Date() would read it as UTC). */
+function parseDay(s: string | null | undefined): Date | null {
+  if (!s) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? null : startOfDay(d);
+}
+
+function daysBetween(a: Date, b: Date): number {
+  return Math.round((b.getTime() - a.getTime()) / 86_400_000);
+}
+
+function shortDay(d: Date): string {
+  return `${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`;
+}
+
+function toItem(e: SchoolEvent, kind: 'event' | 'holiday', today: Date): EvItem | null {
+  const start = parseDay(e.startDate);
+  if (!start) return null;
+  let end = parseDay(e.endDate) || start;
+  if (end < start) end = start;
+  const days = daysBetween(start, end) + 1;
+  const state: EvItem['state'] = end < today ? 'past' : start <= today ? 'now' : 'soon';
+  const diff = daysBetween(today, start);
+  const type = kind === 'holiday' ? 'HOLIDAY' : (e.type || 'OTHER');
+
+  let when: string;
+  if (days === 1) when = `${DOW[start.getDay()]}, ${start.getDate()} ${MON[start.getMonth()]} ${start.getFullYear()}`;
+  else if (start.getFullYear() === end.getFullYear()) when = `${shortDay(start)} – ${shortDay(end)} ${end.getFullYear()}`;
+  else when = `${shortDay(start)} ${start.getFullYear()} – ${shortDay(end)} ${end.getFullYear()}`;
+
+  let status: string;
+  if (state === 'past') status = 'Over';
+  else if (state === 'now') status = days > 1 && start < today ? 'On now' : 'Today';
+  else if (diff === 1) status = 'Tomorrow';
+  else if (diff <= 45) status = `In ${diff} days`;
+  else { const m = Math.round(diff / 30); status = m <= 1 ? 'In a month' : `In ${m} months`; }
+
+  return {
+    e, kind, type, typeLabel: TYPE_LABEL[type] || 'Event', start, end, days, state, diff,
+    day: String(start.getDate()).padStart(2, '0'), dow: DOW[start.getDay()], dowLong: DOW_LONG[start.getDay()],
+    mon: MON[start.getMonth()], when, status, icon: TYPE_ICON[type] || 'event',
+    digits: diff > 0 ? String(diff).split('') : [],
+  };
+}
+
+/**
+ * Year at a glance: one column per month of the chosen academic year (or,
+ * for all years, from the first to the last month that has something), each
+ * with its holidays and events, plus how far through the year today is.
+ */
+function buildYear(items: EvItem[], year: AcademicYear | null, today: Date, picked: number):
+    { months: EvMonth[]; fill: number; doneText: string } {
+  let first: Date | null, last: Date | null;
+  if (year) {
+    first = parseDay(year.startDate);
+    last = parseDay(year.endDate);
+  } else if (items.length) {
+    const t = items.map(i => i.start.getTime());
+    first = new Date(Math.min(...t));
+    last = new Date(Math.max(...t));
+  } else {
+    first = last = null;
+  }
+  if (!first || !last || last < first) return { months: [], fill: 0, doneText: '' };
+
+  const cols: { m: number; y: number }[] = [];
+  for (let y = first.getFullYear(), m = first.getMonth(); y < last.getFullYear() || (y === last.getFullYear() && m <= last.getMonth()); ) {
+    cols.push({ m, y });
+    if (++m > 11) { m = 0; y++; }
+  }
+  const shown = cols.slice(-24);
+  const nowKey = today.getFullYear() * 12 + today.getMonth();
+
+  const months = shown.map(({ m, y }, idx): EvMonth => {
+    const here = items.filter(i => i.start.getFullYear() === y && i.start.getMonth() === m)
+      .sort((a, b) => a.start.getTime() - b.start.getTime());
+    const key = y * 12 + m;
+    const hols = here.filter(i => i.kind === 'holiday').length, evs = here.length - hols;
+    const bits = [evs && `${evs} event${evs === 1 ? '' : 's'}`, hols && `${hols} holiday${hols === 1 ? '' : 's'}`].filter(Boolean);
+    return {
+      m, y, label: MON[m], yearTag: idx === 0 || m === 0 ? String(y) : '',
+      state: key < nowKey ? 'past' : key === nowKey ? 'now' : 'future',
+      picked: picked === m + 1,
+      marks: here.slice(0, 4).map(i => ({ day: String(i.start.getDate()), type: i.type, kind: i.kind, title: `${i.e.title} · ${i.when}` })),
+      more: Math.max(0, here.length - 4),
+      aria: `${MON_LONG[m]} ${y}: ${bits.length ? bits.join(', ') : 'nothing planned'}`,
+    };
+  });
+
+  // Track under the columns, filled up to today.
+  const i = months.findIndex(mo => mo.state === 'now');
+  const dim = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  let fill: number;
+  if (i >= 0) fill = ((i + (today.getDate() - 0.5) / dim) / months.length) * 100;
+  else fill = months.length && months[0].state === 'future' ? 0 : 100;
+
+  let doneText = '';
+  if (year) {
+    if (today < first) doneText = `Starts ${first.getDate()} ${MON[first.getMonth()]}`;
+    else if (today > last) doneText = 'Year over';
+    else doneText = `${Math.round((daysBetween(first, today) / Math.max(1, daysBetween(first, last))) * 100)}% of the year done`;
+  }
+  return { months, fill: Math.round(fill * 10) / 10, doneText };
+}
+
+/** Coming up (soonest first) and already over (latest first), each grouped by month. */
+function splitList(items: EvItem[], kind: 'event' | 'holiday'): EvList {
+  const upcoming = items.filter(i => i.state !== 'past').sort((a, b) => a.start.getTime() - b.start.getTime());
+  const past = items.filter(i => i.state === 'past').sort((a, b) => b.start.getTime() - a.start.getTime());
+  return { upcoming: byMonth(upcoming, kind), past: byMonth(past, kind), upcomingCount: upcoming.length, pastCount: past.length };
+}
+
+function byMonth(items: EvItem[], kind: 'event' | 'holiday'): EvGroup[] {
+  const out: EvGroup[] = [];
+  for (const it of items) {
+    const key = it.start.getFullYear() + '-' + it.start.getMonth();
+    let g = out[out.length - 1];
+    if (!g || g.key !== key) {
+      g = { key, label: `${MON_LONG[it.start.getMonth()]} ${it.start.getFullYear()}`, count: '', items: [] };
+      out.push(g);
+    }
+    g.items.push(it);
+  }
+  for (const g of out) {
+    const n = g.items.length, word = kind === 'holiday' ? 'holiday' : 'event';
+    g.count = `${n} ${word}${n === 1 ? '' : 's'}`;
+  }
+  return out;
+}
+

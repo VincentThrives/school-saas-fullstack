@@ -1,0 +1,217 @@
+<div class="nv-page nt">
+  <!-- ── Top row ── -->
+  <header class="nt-top">
+    <div class="nt-top__title">
+      <span class="nv-head__icon"><mat-icon>notifications</mat-icon></span>
+      <h1>Notifications</h1>
+    </div>
+    <button type="button" class="nt-allread" [disabled]="!unreadTotal || isMarkingAll" (click)="markAllRead()">
+      <mat-icon>done_all</mat-icon><span>Mark all as read</span>
+    </button>
+    <button type="button" class="nv-icon-btn nt-refresh" matTooltip="Refresh" aria-label="Refresh"
+            [class.is-busy]="isLoading" (click)="load()">
+      <mat-icon>refresh</mat-icon>
+    </button>
+  </header>
+
+  <div class="nv-loading" *ngIf="isLoading && !items.length"><mat-spinner diameter="36"></mat-spinner></div>
+
+  <div class="nt-body" *ngIf="!isLoading || items.length">
+    <!-- ── Side: next to read + every kind of message (kinds on wide screens only) ── -->
+    <aside class="nt-side">
+      <section class="nt-next" [class.is-clear]="!pile.length" aria-live="polite">
+        <header class="nt-next__head">
+          <ng-container *ngIf="pile.length; else clearHead">
+            <b class="nt-next__num">{{ unreadTotal || pile.length }}</b>
+            <span class="nt-next__words">
+              <strong>{{ (unreadTotal || pile.length) === 1 ? 'new message' : 'new messages' }}</strong>
+              <small>{{ pile[0].lead.kind.type === 'ALERT' ? 'Important ones first' : 'Next to read, newest first' }}</small>
+            </span>
+          </ng-container>
+          <ng-template #clearHead>
+            <span class="nt-next__tick" [class.is-empty]="!items.length">
+              <mat-icon>{{ items.length ? 'done_all' : 'notifications_none' }}</mat-icon>
+            </span>
+            <span class="nt-next__words">
+              <strong>{{ items.length ? 'All caught up' : 'No messages yet' }}</strong>
+              <small>{{ items.length ? 'Last message came ' + lastWhen : 'Messages from school show up here.' }}</small>
+            </span>
+          </ng-template>
+        </header>
+
+        <!-- The newest unread on top, the next two peeking out below it. -->
+        <div class="nt-pile" *ngIf="pile.length">
+          <article class="nt-card" *ngFor="let c of pile; let i = index"
+                   [attr.data-type]="c.lead.kind.type" [style.--i]="i" [class.is-top]="i === 0"
+                   [attr.aria-hidden]="i > 0 ? 'true' : null">
+            <ng-container *ngIf="i === 0">
+              <div class="nt-card__head">
+                <span class="nt-ic"><mat-icon>{{ c.lead.kind.icon }}</mat-icon></span>
+                <span class="nt-card__kind">{{ c.lead.kind.label }}</span>
+                <span class="nt-tag" *ngIf="c.lead.tag">{{ c.lead.tag }}</span>
+                <span class="nt-card__ago">{{ c.lead.ago }}</span>
+              </div>
+              <h3>{{ c.lead.title }}</h3>
+              <p *ngIf="c.lead.preview">{{ c.lead.fee || c.lead.marks ? c.lead.preview : c.lead.text }}</p>
+              <p class="nt-card__same" *ngIf="c.ids.length > 1">
+                <mat-icon>layers</mat-icon>{{ c.ids.length }} like this: {{ datesOf(c) }}
+              </p>
+              <div class="nt-card__foot">
+                <span class="nt-card__from" *ngIf="c.lead.sender">From {{ c.lead.sender }}</span>
+                <button type="button" class="nt-btn nt-btn--ghost" (click)="markCardRead(c)">
+                  {{ c.ids.length > 1 ? 'Mark all ' + c.ids.length + ' as read' : 'Mark as read' }}
+                </button>
+                <button type="button" class="nt-btn" (click)="openItem(c.lead)">Read</button>
+              </div>
+            </ng-container>
+          </article>
+          <span class="nt-pile__more" *ngIf="pileRest > 0">+{{ pileRest }} more unread</span>
+        </div>
+      </section>
+
+      <section class="nt-kinds" aria-label="Kinds of message">
+        <h2>Kinds of message</h2>
+        <button type="button" class="nt-kind" *ngFor="let k of kinds" [attr.data-type]="k.type"
+                [class.is-none]="!counts[k.type].all" [attr.aria-pressed]="filter === k.type"
+                (click)="setFilter(filter === k.type ? 'ALL' : k.type)">
+          <span class="nt-ic nt-ic--sm"><mat-icon>{{ k.icon }}</mat-icon></span>
+          <span class="nt-kind__text"><b>{{ k.label }}</b><small>{{ k.about }}</small></span>
+          <span class="nt-new" *ngIf="counts[k.type].unread; else kindAll">{{ counts[k.type].unread }} new</span>
+          <ng-template #kindAll><span class="nt-kind__all">{{ counts[k.type].all ? 'All read' : 'None' }}</span></ng-template>
+        </button>
+      </section>
+    </aside>
+
+    <!-- ── Filters: Inbox, Unread, then every kind (the kinds move to the side panel on wide screens) ── -->
+    <div class="nt-filters" role="group" aria-label="Show">
+      <button type="button" class="nt-chip" [attr.aria-pressed]="filter === 'ALL'" (click)="setFilter('ALL')">
+        <mat-icon>inbox</mat-icon>Inbox<b>{{ total }}</b>
+      </button>
+      <button type="button" class="nt-chip nt-chip--unread" [attr.aria-pressed]="filter === 'UNREAD'" (click)="setFilter('UNREAD')">
+        <i aria-hidden="true"></i>Unread<b>{{ unreadTotal }}</b>
+      </button>
+      <button type="button" class="nt-chip nt-chip--kind" *ngFor="let k of kinds" [attr.data-type]="k.type"
+              [class.is-none]="!counts[k.type].all" [attr.aria-pressed]="filter === k.type" (click)="setFilter(k.type)">
+        <mat-icon>{{ k.icon }}</mat-icon>{{ k.label }}<b class="is-new" *ngIf="counts[k.type].unread">{{ counts[k.type].unread }} new</b>
+      </button>
+    </div>
+
+    <!-- ── Messages, newest day first; repeated ones folded into one row ── -->
+    <div class="nt-main">
+      <div class="nt-none" *ngIf="!days.length" [attr.data-type]="filterKind?.type">
+        <span class="nt-ic nt-ic--lg"><mat-icon>{{ filterKind?.icon || (filter === 'UNREAD' ? 'done_all' : 'notifications_none') }}</mat-icon></span>
+        <b>{{ filterKind ? 'No ' + filterKind.label.toLowerCase() + ' messages yet' : filter === 'UNREAD' ? 'No unread messages' : 'No messages yet' }}</b>
+        <small>{{ filterKind ? filterKind.about + ' will show here.' : filter === 'UNREAD' ? 'You have read everything.' : 'When the school sends a message, it shows up here.' }}</small>
+      </div>
+
+      <section class="nt-day" *ngFor="let d of days; trackBy: trackDay">
+        <h3 class="nt-day__head">{{ d.label }}</h3>
+        <ol class="nt-list">
+          <li class="nt-li" *ngFor="let r of d.rows; trackBy: trackRow" [attr.data-type]="r.lead.kind.type"
+              [class.is-unread]="r.unread" [class.is-open]="isOpen(r)">
+            <button type="button" class="nt-row" (click)="onRow(r)"
+                    [attr.aria-expanded]="r.items.length > 1 ? isOpen(r) : null"
+                    [attr.aria-label]="(r.unread ? 'Unread. ' : '') + r.lead.kind.label + ': ' + r.lead.title + (r.items.length > 1 ? ', ' + r.items.length + ' messages. Show dates' : ', ' + r.lead.ago + '. Open')">
+              <span class="nt-ic"><mat-icon>{{ r.lead.kind.icon }}</mat-icon></span>
+              <span class="nt-row__main">
+                <span class="nt-row__l1">
+                  <span class="nt-row__title">{{ r.lead.title }}</span>
+                  <span class="nt-tag" *ngIf="r.lead.tag">{{ r.lead.tag }}</span>
+                  <span class="nt-times" *ngIf="r.items.length > 1">×{{ r.items.length }}</span>
+                </span>
+                <span class="nt-row__l2">
+                  <b class="nt-row__kind">{{ r.lead.kind.label }}</b>
+                  <span class="nt-row__from" *ngIf="r.lead.sender">{{ r.lead.sender }}</span>
+                  <span class="nt-row__prev" *ngIf="r.items.length > 1 ? r.dates : r.lead.preview">{{ r.items.length > 1 ? r.dates : r.lead.preview }}</span>
+                </span>
+              </span>
+              <span class="nt-row__side">
+                <span class="nt-row__ago">{{ r.lead.ago }}</span>
+                <span class="nt-row__state">
+                  <span class="nt-new" *ngIf="r.items.length > 1 && r.unread">{{ r.unread }} new</span>
+                  <i class="nt-dot" *ngIf="r.items.length === 1 && r.unread" aria-hidden="true"></i>
+                  <mat-icon class="nt-row__chev" *ngIf="r.items.length > 1" aria-hidden="true">expand_more</mat-icon>
+                </span>
+              </span>
+            </button>
+            <ol class="nt-sub" *ngIf="r.items.length > 1 && isOpen(r)">
+              <li *ngFor="let it of r.items; trackBy: trackItem">
+                <button type="button" class="nt-sub__row" [class.is-unread]="it.unread" (click)="openItem(it)"
+                        [attr.aria-label]="(it.unread ? 'Unread. ' : '') + it.full + '. Open'">
+                  <span class="nt-sub__when">{{ it.full }}</span>
+                  <span class="nt-sub__prev">{{ it.preview }}</span>
+                  <i class="nt-dot" *ngIf="it.unread" aria-hidden="true"></i>
+                </button>
+              </li>
+            </ol>
+          </li>
+        </ol>
+      </section>
+
+      <div class="nt-older" *ngIf="hasMore">
+        <button type="button" class="nt-btn nt-btn--ghost" [disabled]="isLoadingMore" (click)="loadOlder()">
+          <mat-icon>{{ isLoadingMore ? 'hourglass_empty' : 'expand_more' }}</mat-icon>Show older messages
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Reading popup (MatDialog, so it sits above the whole app) ── -->
+<ng-template #sheet>
+  <div class="nt-sheet" *ngIf="opened as it" [attr.data-type]="it.kind.type">
+    <div class="nt-sheet__band">
+      <span class="nt-ic nt-ic--lg"><mat-icon>{{ it.kind.icon }}</mat-icon></span>
+      <span class="nt-sheet__kind">
+        <span><b>{{ it.kind.label }}</b><span class="nt-tag" *ngIf="it.tag">{{ it.tag }}</span></span>
+        <small>{{ it.full }}</small>
+      </span>
+      <button type="button" class="nt-sheet__x" aria-label="Close" (click)="close()"><mat-icon>close</mat-icon></button>
+    </div>
+
+    <div class="nt-sheet__main">
+      <h2>{{ it.title }}</h2>
+
+      <!-- Fee: the amounts, read from the server's message -->
+      <ng-container *ngIf="it.fee as f">
+        <div class="nt-fee">
+          <div class="nt-fee__top">
+            <span><small>Still to pay</small><b>{{ f.pending }}</b></span>
+            <span class="nt-fee__pct">{{ f.pct }}% paid</span>
+          </div>
+          <div class="nt-fee__bar" role="img" [attr.aria-label]="f.pct + '% paid'"><i [style.width.%]="f.pct"></i></div>
+          <div class="nt-fee__row"><span>Paid <b>{{ f.paid }}</b></span><span>Total <b>{{ f.total }}</b></span></div>
+        </div>
+        <p class="nt-sheet__text" *ngIf="f.rest">{{ f.rest }}</p>
+      </ng-container>
+
+      <!-- Exam result: one row per subject -->
+      <ng-container *ngIf="it.marks as rows">
+        <p class="nt-sheet__text" *ngIf="it.marksIntro">{{ it.marksIntro }}</p>
+        <table class="nt-marks">
+          <tbody>
+            <tr *ngFor="let m of rows" [class.is-total]="m.total">
+              <th scope="row">{{ m.name }}</th>
+              <td class="nt-marks__v">{{ m.value }}</td>
+              <td class="nt-marks__n">{{ m.note }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="nt-sheet__text" *ngIf="it.marksOutro">{{ it.marksOutro }}</p>
+      </ng-container>
+
+      <p class="nt-sheet__text" *ngIf="!it.fee && !it.marks">{{ it.text || 'No more details were added.' }}</p>
+    </div>
+
+    <div class="nt-sheet__foot">
+      <span class="nt-sheet__from" *ngIf="it.sender">
+        <i aria-hidden="true">{{ it.initials }}</i>
+        <span><small>From</small>{{ it.sender }}</span>
+      </span>
+      <span class="nt-sheet__actions">
+        <button mat-stroked-button class="nt-sheet__go" *ngIf="it.link" (click)="goTo(it)">{{ it.link.label }}</button>
+        <button mat-flat-button color="primary" (click)="close()">Close</button>
+      </span>
+    </div>
+  </div>
+</ng-template>

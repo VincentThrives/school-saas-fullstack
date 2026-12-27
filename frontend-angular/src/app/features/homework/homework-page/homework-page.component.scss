@@ -527,3 +527,917 @@ $gold-dark: var(--brand-dark);
   .homework-page__dialog-title { font-size: 19px; }
   .homework-page__dialog-body  { font-size: 16px; padding: 12px 14px; }
 }
+
+// ═══════════════════════════════════════════════════════════════════════
+// Student view: a homework diary. Ruled paper, a tick box per homework,
+// and the teacher's mark as a rubber stamp.
+// ═══════════════════════════════════════════════════════════════════════
+
+.hw {
+  container: hw / inline-size;
+}
+
+// Status colours: --s (mark), --s-ink (text), --s-soft (tint), and the
+// fill / text used when a status chip is switched on.
+[data-s] { --s: var(--nv-primary); --s-ink: var(--nv-primary-ink); --s-soft: var(--nv-primary-soft); --s-fill: var(--nv-primary-fill); --s-on: var(--nv-on-primary); }
+[data-s='DONE'] { --s: var(--nv-green); --s-ink: var(--nv-green-ink); --s-soft: var(--nv-green-soft); --s-fill: var(--nv-green); --s-on: #fff; }
+[data-s='HALF'] { --s: var(--nv-amber); --s-ink: var(--nv-amber-ink); --s-soft: var(--nv-amber-soft); --s-fill: var(--nv-amber); --s-on: #fff; }
+[data-s='NOT_DONE'] { --s: var(--nv-red); --s-ink: var(--nv-red-ink); --s-soft: var(--nv-red-soft); --s-fill: var(--nv-red); --s-on: #fff; }
+
+// ── Top row ─────────────────────────────────────────────────────────────
+
+.hw-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 12px;
+}
+
+.hw-top__title {
+  display: flex;
+  flex: 1 1 auto;
+  order: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+
+  .nv-head__icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    box-shadow: 0 4px 10px rgba(var(--brand-dark-rgb), 0.22);
+
+    mat-icon { width: 19px; height: 19px; font-size: 19px; }
+  }
+
+  h1 { margin: 0; color: var(--nv-ink); font-size: 1.125rem; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }
+}
+
+.hw-refresh {
+  order: 2;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--nv-field-line);
+  background: var(--nv-surface);
+
+  &.is-busy mat-icon { animation: hw-spin 0.9s linear infinite; }
+}
+
+.hw-range {
+  display: flex;
+  flex: 1 1 100%;
+  order: 3;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+
+  &__to {
+    flex: none;
+    display: grid;
+    color: var(--nv-ink-3);
+
+    mat-icon { width: 16px; height: 16px; font-size: 16px; }
+  }
+}
+
+// "FROM | Wed 23 Dec  [cal]": a button that opens the date picker.
+.hw-date {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+
+  &__btn {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 38px;
+    padding: 0;
+    border: 1px solid var(--nv-field-line);
+    border-radius: 10px;
+    background: var(--nv-surface);
+    color: var(--nv-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover { border-color: var(--nv-ink-3); }
+    &:focus-visible { outline: none; border-color: var(--nv-primary); box-shadow: 0 0 0 3px var(--nv-primary-soft); }
+
+    mat-icon { flex: none; width: 17px; height: 17px; margin: 0 8px 0 auto; color: var(--nv-ink-3); font-size: 17px; }
+  }
+
+  &__label {
+    flex: none;
+    align-self: stretch;
+    display: grid;
+    place-items: center;
+    width: 46px;
+    border-right: 1px solid var(--nv-line);
+    border-radius: 9px 0 0 9px;
+    background: var(--nv-surface-2);
+    color: var(--nv-ink-3);
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  &__value {
+    min-width: 0;
+    padding: 0 6px 0 9px;
+    overflow: hidden;
+    font-size: 0.875rem;
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  // The real date input: hidden along the bottom edge so the calendar
+  // opens right under the box.
+  &__input {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.hw-quick {
+  display: flex;
+  flex: 1 1 100%;
+  order: 4;
+
+  button { flex: 1 1 0; padding: 0 10px; }
+}
+
+@container hw (min-width: 620px) {
+  .hw-range { flex: 1 1 330px; }
+  .hw-quick { flex: 0 0 auto; }
+}
+
+@container hw (min-width: 940px) {
+  .hw-top__title { flex: none; margin-right: 4px; }
+  .hw-range { flex: 0 1 410px; order: 2; }
+  .hw-quick { order: 3; }
+  .hw-refresh { order: 4; margin-left: auto; }
+}
+
+@container hw (max-width: 419px) {
+  .hw-date__label { width: 42px; letter-spacing: 0.04em; }
+  .hw-date__value { padding: 0 4px 0 8px; font-size: 0.8125rem; }
+  .hw-date__btn mat-icon { display: none; }
+  .hw-quick button { padding: 0 6px; font-size: 0.75rem; }
+}
+
+// ── Diary card ──────────────────────────────────────────────────────────
+// Everything inside sits on a 28px ruled line, like writing in a notebook.
+
+.hw-diary {
+  --rule: 28px;
+  --line: rgba(var(--brand-rgb), 0.13);
+  --margin: rgba(211, 47, 47, 0.34);
+  --m: var(--nv-primary);
+  --m-ink: var(--nv-primary-ink);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rule) 32px;
+  margin-bottom: 14px;
+  padding: 14px 64px var(--rule) 60px;
+  overflow: hidden;
+  border: 1px solid var(--nv-line);
+  border-radius: 16px;
+  background:
+    linear-gradient(90deg, transparent 45px, var(--margin) 45px, var(--margin) 47px, transparent 47px),
+    repeating-linear-gradient(180deg, transparent 0 calc(var(--rule) - 1px), var(--line) calc(var(--rule) - 1px) var(--rule)) 0 14px / 100% var(--rule),
+    var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+  animation: hw-rise 0.35s ease-out backwards;
+
+  &[data-mood='red'] { --m: var(--nv-red); --m-ink: var(--nv-red-ink); }
+  &[data-mood='amber'] { --m: var(--nv-amber); --m-ink: var(--nv-amber-ink); }
+  &[data-mood='green'] { --m: var(--nv-green); --m-ink: var(--nv-green-ink); }
+  &[data-mood='none'] { --m: #6B7280; --m-ink: var(--nv-ink-2); }
+
+  // Punched holes down the left edge.
+  // Starts one rule down so the top hole is never cut in half.
+  &__holes {
+    position: absolute;
+    top: 14px;
+    bottom: 0;
+    left: 12px;
+    width: 18px;
+    background: radial-gradient(circle at 9px 14px, var(--nv-page) 0 5px, rgba(0, 0, 0, 0.14) 5.5px, transparent 7px) 0 0 / 18px var(--rule) repeat-y;
+  }
+
+  // Ribbon bookmark hanging from the top edge; its colour says how things stand.
+  &__ribbon {
+    position: absolute;
+    top: 0;
+    right: 20px;
+    display: grid;
+    justify-items: center;
+    width: 38px;
+    height: 56px;
+    padding-top: 10px;
+    background: var(--m);
+    color: #fff;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+    filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.18));
+    animation: hw-ribbon 0.5s 0.1s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+
+    mat-icon { width: 20px; height: 20px; font-size: 20px; }
+  }
+
+  &[data-mood='brand'] &__ribbon { background: var(--nv-primary-fill); color: var(--nv-on-primary); }
+
+  &__main { min-width: 0; }
+
+  &__kicker {
+    margin: 0;
+    color: var(--nv-ink-3);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: var(--rule);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  h2 {
+    margin: 0;
+    color: var(--nv-ink);
+    font-size: 1.375rem;
+    font-weight: 800;
+    line-height: var(--rule);
+    letter-spacing: -0.01em;
+
+  }
+
+  // The number, in the ribbon's colour, set a little crooked like a marker tag.
+  &__count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 32px;
+    height: var(--rule);
+    margin-right: 9px;
+    padding: 0 8px;
+    border-radius: 8px;
+    background: var(--m);
+    box-shadow: 0 3px 8px color-mix(in srgb, var(--m) 35%, transparent);
+    color: #fff;
+    font-size: 1.0625rem;
+    font-weight: 900;
+    line-height: 1;
+    vertical-align: top;
+    transform: rotate(-4deg);
+
+    mat-icon { width: 19px; height: 19px; font-size: 19px; }
+  }
+
+  &[data-mood='brand'] &__count { background: var(--nv-primary-fill); color: var(--nv-on-primary); }
+
+  &__sub {
+    margin: 0;
+    color: var(--nv-ink-2);
+    font-size: 0.875rem;
+    line-height: var(--rule);
+  }
+
+  &__teachers {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: var(--rule);
+    color: var(--nv-ink-2);
+    font-size: 0.8125rem;
+    font-weight: 600;
+
+    > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  }
+
+  &__try {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+}
+
+// Overlapping teacher initials.
+.hw-faces {
+  display: flex;
+  flex: none;
+  padding-left: 6px;
+
+  i {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin-left: -6px;
+    border-radius: 50%;
+    background: var(--nv-primary-fill);
+    color: var(--nv-on-primary);
+    box-shadow: 0 0 0 2px var(--nv-surface);
+    font-size: 0.5625rem;
+    font-style: normal;
+    font-weight: 800;
+  }
+}
+
+.hw-try {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px 0 10px;
+  border: 1px solid var(--nv-primary);
+  border-radius: 999px;
+  background: var(--nv-surface);
+  color: var(--nv-primary-ink);
+  font: 700 0.8125rem/1 var(--font-sans);
+  cursor: pointer;
+
+  mat-icon { width: 17px; height: 17px; font-size: 17px; }
+  &:hover { background: var(--nv-primary-soft); }
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; }
+}
+
+// One tick box per homework, sitting on the ruled lines.
+.hw-track {
+  min-width: 0;
+
+  &__head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0;
+    line-height: var(--rule);
+
+    span { color: var(--nv-ink); font-size: 0.875rem; font-weight: 800; }
+    small { color: var(--nv-ink-3); font-size: 0.6875rem; font-weight: 600; }
+  }
+
+  &__boxes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 4px;
+    margin: 0;
+    padding: 1px 0 0;
+    list-style: none;
+
+    li { display: flex; }
+  }
+
+  &__more { margin: 0; color: var(--nv-ink-3); font-size: 0.6875rem; line-height: var(--rule); }
+}
+
+.hw-box {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1.5px solid var(--s);
+  border-radius: 7px;
+  background: var(--s);
+  color: #fff;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+  animation: hw-tick 0.35s calc(var(--i, 0) * 30ms + 0.15s) cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+
+  mat-icon { width: 16px; height: 16px; font-size: 16px; font-weight: 700; }
+
+  &:hover { transform: translateY(-2px) scale(1.08); }
+  &:focus-visible { outline: 2px solid var(--nv-ink); outline-offset: 2px; }
+
+  &[data-s='HALF'] { background: linear-gradient(135deg, var(--s) 50%, var(--nv-surface) 50%); }
+  &[data-s='PENDING'] {
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--nv-primary) 70%, transparent);
+    background: var(--nv-surface);
+    color: var(--nv-primary-ink);
+
+    mat-icon { width: 14px; height: 14px; font-size: 14px; }
+  }
+}
+
+@container hw (min-width: 760px) {
+  .hw-diary {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 340px);
+    padding-right: 76px;
+  }
+
+  // Track sits beside the words, behind a dashed line.
+  .hw-track {
+    padding-left: 24px;
+    border-left: 1px dashed var(--nv-field-line);
+  }
+}
+
+@container hw (max-width: 559px) {
+  .hw-diary {
+    gap: 0;
+    padding: 14px 16px 14px 46px;
+    background:
+      linear-gradient(90deg, transparent 35px, var(--margin) 35px, var(--margin) 37px, transparent 37px),
+      repeating-linear-gradient(180deg, transparent 0 calc(var(--rule) - 1px), var(--line) calc(var(--rule) - 1px) var(--rule)) 0 14px / 100% var(--rule),
+      var(--nv-surface);
+
+    &__holes { left: 7px; width: 16px; background-position: -1px 0; }
+    &__ribbon { right: 12px; width: 32px; height: 46px; padding-top: 8px; }
+    &__ribbon mat-icon { width: 17px; height: 17px; font-size: 17px; }
+    &__kicker { padding-right: 40px; }
+    h2 { padding-right: 34px; font-size: 1.25rem; }
+  }
+}
+
+// ── Filter chips (also the legend) ──────────────────────────────────────
+
+.hw-filters {
+  display: flex;
+  gap: 6px;
+  margin: 0 -2px 6px;
+  padding: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar { display: none; }
+}
+
+.hw-filter {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--nv-line);
+  border-radius: 999px;
+  background: var(--nv-surface);
+  color: var(--nv-ink-2);
+  font: 700 0.8125rem/1 var(--font-sans);
+  cursor: pointer;
+
+  i { width: 9px; height: 9px; border-radius: 50%; background: var(--s); }
+
+  b {
+    display: grid;
+    place-items: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--nv-surface-2);
+    color: var(--nv-ink);
+    font-size: 0.6875rem;
+  }
+
+  &[data-s='PENDING'] i { background: transparent; box-shadow: inset 0 0 0 2px var(--nv-primary); }
+
+  &:hover:not(:disabled) { border-color: var(--s); color: var(--nv-ink); }
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; }
+  &:disabled { opacity: 0.45; cursor: default; }
+
+  &[aria-pressed='true'] {
+    border-color: transparent;
+    background: var(--s-fill);
+    color: var(--s-on);
+
+    i { background: currentColor; box-shadow: none; }
+    b { background: rgba(255, 255, 255, 0.25); color: inherit; }
+  }
+}
+
+.hw-more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--nv-surface-2);
+  color: var(--nv-ink-2);
+  font-size: 0.8125rem;
+
+  mat-icon { flex: none; width: 17px; height: 17px; color: var(--nv-primary-ink); font-size: 17px; }
+}
+
+// ── Day groups and homework cards ───────────────────────────────────────
+
+.hw-day { margin-top: 14px; }
+
+.hw-day__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0 2px 6px;
+  border-bottom: 1px dashed var(--nv-field-line);
+
+  span { color: var(--nv-ink); font-size: 1rem; font-weight: 800; }
+  small { color: var(--nv-ink-3); font-size: 0.8125rem; font-weight: 600; }
+  em { margin-left: auto; color: var(--nv-ink-3); font-size: 0.75rem; font-style: normal; font-weight: 600; }
+}
+
+// One sheet per day; each homework is one line on it.
+.hw-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--nv-line);
+  border-radius: 14px;
+  background: var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+  list-style: none;
+  animation: hw-rise 0.3s ease-out backwards;
+
+  li + li { border-top: 1px dashed var(--nv-field-line); }
+}
+
+.hw-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+  width: 100%;
+  padding: 10px 16px 10px 18px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+
+  // Status mark down the left edge.
+  &::before {
+    content: '';
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    left: 0;
+    width: 4px;
+    border-radius: 0 4px 4px 0;
+    background: var(--s);
+  }
+
+  &[data-s='PENDING']::before { background: var(--nv-primary-fill); }
+
+  &:hover { background: color-mix(in srgb, var(--s) 7%, transparent); }
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: -3px; }
+
+  &__face {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--nv-primary-soft);
+    color: var(--nv-primary-ink);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+  }
+
+  &__body {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  &__top {
+    display: flex;
+    align-items: center;
+    gap: 2px 8px;
+    min-width: 0;
+  }
+
+  &__title {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--nv-ink);
+    font-size: 0.9375rem;
+    font-weight: 800;
+    line-height: 1.35;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .hw-new { flex: none; }
+
+  &__meta {
+    display: inline-flex;
+    flex: none;
+    gap: 12px;
+    margin-left: auto;
+    padding-left: 8px;
+    color: var(--nv-ink-3);
+    font-size: 0.75rem;
+    font-weight: 600;
+
+    span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+    mat-icon { width: 14px; height: 14px; font-size: 14px; }
+  }
+
+  // One line of the homework; the full text opens on tap.
+  &__text {
+    overflow: hidden;
+    color: var(--nv-ink-2);
+    font-size: 0.875rem;
+    line-height: 1.4;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  // Small stamp in a row: just the word and the day; a pending slot says "Pending".
+  .hw-stamp {
+    --sz: 56px;
+    margin: -5px 0;
+
+    &__word { max-width: 46px; font-size: 0.625rem; }
+    &__date { font-size: 0.5rem; }
+    &[data-s='PENDING'] .hw-stamp__word { font-size: 0.5625rem; }
+    &[data-s='PENDING'] .hw-stamp__date { display: none; }
+  }
+}
+
+.hw-new {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--nv-red);
+  color: #fff;
+  font-size: 0.5625rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+// Teacher's remark as a sticky note with a strip of tape.
+.hw-note {
+  position: relative;
+  display: block;
+  align-self: flex-start;
+  max-width: 100%;
+  margin: 8px 0 2px;
+  padding: 9px 12px 10px;
+  border-radius: 3px 3px 3px 12px;
+  background: #FFF1A8;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.1);
+  color: #4A3B00;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  transform: rotate(-0.8deg);
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    left: 18px;
+    width: 40px;
+    height: 13px;
+    border: 1px solid rgba(0, 0, 0, 0.05);
+    background: rgba(255, 255, 255, 0.6);
+    transform: rotate(-4deg);
+  }
+
+  b {
+    display: block;
+    margin-bottom: 2px;
+    color: #8A6A00;
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  &--big { margin: 14px 4px 0; font-size: 0.9375rem; }
+
+  // One-line version inside a list row.
+  &--line {
+    display: flex;
+    align-items: baseline;
+    justify-self: start;
+    gap: 6px;
+    margin: 5px 0 1px;
+    padding: 4px 10px 5px;
+    border-radius: 3px 3px 3px 9px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+    transform: rotate(-0.4deg);
+
+    &::before { top: -4px; left: 12px; width: 26px; height: 9px; }
+    b { flex: none; margin: 0; }
+    span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  }
+}
+
+:host-context(body.dark-theme) .hw-note {
+  background: #3B3418;
+  color: #F4E7AE;
+
+  &::before { background: rgba(255, 255, 255, 0.14); }
+  b { color: #E6C65A; }
+}
+
+// Rubber stamp: the teacher's mark. A pending one is an empty dashed slot.
+.hw-stamp {
+  --sz: 72px;
+  display: grid;
+  flex: none;
+  place-content: center;
+  justify-items: center;
+  gap: 1px;
+  width: var(--sz);
+  height: var(--sz);
+  border: 2px solid var(--s);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2.5px var(--nv-surface), inset 0 0 0 3.5px var(--s);
+  color: var(--s-ink);
+  text-align: center;
+  text-transform: uppercase;
+  opacity: 0.92;
+  transform: rotate(-12deg);
+  animation: hw-stamp 0.45s 0.2s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+
+  &__word { max-width: 58px; font-size: 0.75rem; font-weight: 900; line-height: 1.05; letter-spacing: 0.03em; }
+  &__date { max-width: 60px; font-size: 0.5625rem; font-weight: 700; line-height: 1.1; letter-spacing: 0.04em; opacity: 0.85; }
+
+  &[data-s='PENDING'] {
+    border: 2px dashed var(--nv-field-line);
+    box-shadow: none;
+    color: var(--nv-ink-3);
+    opacity: 1;
+    transform: none;
+    animation: none;
+
+    .hw-stamp__word { font-size: 0.625rem; }
+  }
+
+  &--big { --sz: 84px; }
+  &--big .hw-stamp__word { max-width: 66px; font-size: 0.8125rem; }
+  &--big .hw-stamp__date { font-size: 0.625rem; }
+}
+
+@container hw (max-width: 559px) {
+  .hw-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 10px;
+    padding: 10px 12px 10px 14px;
+
+    &__face { display: none; }
+
+    // Teacher and time drop under the title, like a message list.
+    &__top { flex-wrap: wrap; }
+    &__meta { flex-basis: 100%; order: 3; margin-left: 0; padding-left: 0; }
+
+    .hw-stamp { --sz: 52px; margin: 0; }
+    .hw-stamp__word { max-width: 42px; }
+  }
+}
+
+// ── Reading popup ───────────────────────────────────────────────────────
+
+.hw-sheet {
+  padding: 14px 20px 18px;
+  color: var(--nv-ink);
+  font-family: var(--font-sans);
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  &__kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--nv-ink-3);
+    font-size: 0.8125rem;
+    font-weight: 700;
+
+    mat-icon { width: 17px; height: 17px; color: var(--nv-primary-ink); font-size: 17px; }
+  }
+
+  &__title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin: 2px 0 12px;
+
+    h2 { margin: 0; font-size: 1.375rem; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+  }
+
+  // The homework text written on ruled paper.
+  &__paper {
+    --rule: 28px;
+    padding: 14px 16px 14px 44px;
+    border: 1px solid var(--nv-line);
+    border-radius: 12px;
+    background:
+      linear-gradient(90deg, transparent 31px, rgba(211, 47, 47, 0.34) 31px, rgba(211, 47, 47, 0.34) 33px, transparent 33px),
+      repeating-linear-gradient(180deg, transparent 0 calc(var(--rule) - 1px), var(--nv-line) calc(var(--rule) - 1px) var(--rule)) 0 14px / 100% var(--rule),
+      var(--nv-surface);
+  }
+
+  &__text {
+    margin: 0;
+    font-size: 1rem;
+    line-height: var(--rule);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  &__status {
+    margin: 14px 0 0;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--s-soft);
+    color: var(--s-ink);
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  &__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  &__teacher {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.9375rem;
+    font-weight: 700;
+
+    i {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--nv-primary-soft);
+      color: var(--nv-primary-ink);
+      font-size: 0.75rem;
+      font-style: normal;
+      font-weight: 800;
+    }
+
+    small { display: block; color: var(--nv-ink-3); font-size: 0.625rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+  }
+
+  &__close { margin-left: auto; }
+}
+
+@media (max-width: 599px) {
+  .hw-sheet { padding: 12px 16px 16px; }
+  .hw-sheet__title h2 { font-size: 1.1875rem; }
+  .hw-stamp--big { --sz: 70px; }
+}
+
+// The sheet lives in the overlay, outside this page, so :host-context
+// cannot reach it; these two rules are global but only match .hw-sheet.
+::ng-deep body.dark-theme .hw-sheet .hw-note {
+  background: #3B3418;
+  color: #F4E7AE;
+
+  &::before { background: rgba(255, 255, 255, 0.14); }
+  b { color: #E6C65A; }
+}
+
+:host-context(body.dark-theme) {
+  .hw-diary { --line: rgba(255, 255, 255, 0.07); --margin: rgba(255, 110, 110, 0.3); }
+  .hw-diary__holes { background-image: radial-gradient(circle at 9px 14px, var(--nv-page) 0 5px, rgba(255, 255, 255, 0.1) 5.5px, transparent 7px); }
+}
+
+@keyframes hw-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes hw-ribbon { from { transform: translateY(-100%); } }
+@keyframes hw-tick { from { opacity: 0; transform: scale(0.4); } }
+@keyframes hw-stamp { from { opacity: 0; transform: rotate(-12deg) scale(1.7); } }
+@keyframes hw-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hw-diary, .hw-diary__ribbon, .hw-box, .hw-list, .hw-stamp, .hw-refresh.is-busy mat-icon { animation: none; }
+}

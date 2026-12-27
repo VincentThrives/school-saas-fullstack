@@ -20,6 +20,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -351,6 +352,36 @@ public class NotificationService {
                 notificationRepository.save(n);
             }
         });
+    }
+
+    /**
+     * Marks every unread notification in the caller's inbox as read.
+     * Uses the same audience rules as {@link #countUnread}, so the bell
+     * drops to zero afterwards. $addToSet only adds this user to readBy;
+     * nothing else on the notification changes. Returns how many changed.
+     */
+    public long markAllRead(String userId) {
+        String role = roleOf(userId);
+        List<String> ids;
+        if (isAdminLikeRole(role)) {
+            Query q = new Query(new Criteria().andOperator(
+                    Criteria.where("readBy").nin(userId),
+                    new Criteria().orOperator(
+                            Criteria.where("recipientType").in("ALL", "ROLE", "CLASS"),
+                            new Criteria().andOperator(
+                                    Criteria.where("recipientType").is("INDIVIDUAL"),
+                                    Criteria.where("recipientIds").in(userId)))));
+            q.fields().include("_id");
+            ids = mongoTemplate.find(q, Notification.class).stream().map(Notification::getNotificationId).toList();
+        } else {
+            ids = notificationRepository.findUnreadForUser(userId, role, classIdsOf(userId), sectionIdsOf(userId))
+                    .stream().map(Notification::getNotificationId).toList();
+        }
+        if (ids.isEmpty()) return 0;
+        return mongoTemplate.updateMulti(
+                new Query(Criteria.where("_id").in(ids)),
+                new Update().addToSet("readBy", userId),
+                Notification.class).getModifiedCount();
     }
 
     public long countUnread(String userId) {

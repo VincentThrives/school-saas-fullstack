@@ -1,0 +1,123 @@
+<div class="nv-page st">
+  <header class="nv-head st-head">
+    <span class="nv-head__icon"><mat-icon>calendar_month</mat-icon></span>
+    <div class="nv-head__text">
+      <h1>My timetable</h1>
+      <p *ngIf="subtitle">{{ subtitle }}</p>
+    </div>
+    <div class="nv-head__actions st-actions">
+      <button type="button" class="nv-btn nv-btn--outline" (click)="print.emit()" aria-label="Print timetable" title="Print">
+        <mat-icon>print</mat-icon><span>Print</span>
+      </button>
+      <button type="button" class="nv-btn nv-btn--primary" (click)="download.emit()" aria-label="Download timetable as PDF" title="Download PDF">
+        <mat-icon>download</mat-icon><span>Download PDF</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="nv-loading" *ngIf="loading"><mat-spinner diameter="38"></mat-spinner></div>
+
+  <div class="st-card st-empty" *ngIf="!loading && !days.length">
+    <mat-icon>event_busy</mat-icon>
+    <b>Timetable not ready yet</b>
+    <p>Your school hasn't published your class timetable. Please check back later.</p>
+  </div>
+
+  <ng-container *ngIf="!loading && days.length">
+    <!-- Day tabs (or the week label) and the Day / Week switch -->
+    <div class="st-bar">
+      <div class="st-tabs" role="tablist" aria-label="Day" *ngIf="view === 'day'">
+        <button type="button" role="tab" *ngFor="let d of days"
+                [attr.aria-selected]="d.key === selected" [class.is-today]="d.key === todayKey"
+                (click)="selected = d.key">
+          <b>{{ d.short }}</b>
+          <small>{{ d.key === todayKey ? 'Today' : d.classes + (d.classes === 1 ? ' class' : ' classes') }}</small>
+        </button>
+      </div>
+      <p class="st-bar__note" *ngIf="view === 'week'">
+        <ng-container *ngIf="hasToday"><i></i> Today is highlighted</ng-container>
+      </p>
+      <div class="nv-segment st-switch" role="group" aria-label="View">
+        <button type="button" [attr.aria-pressed]="view === 'day'" (click)="showView('day')"><mat-icon>view_agenda</mat-icon> Day</button>
+        <button type="button" [attr.aria-pressed]="view === 'week'" (click)="showView('week')"><mat-icon>calendar_view_week</mat-icon> Week</button>
+      </div>
+    </div>
+
+    <!-- One day as a list -->
+    <section class="st-card st-day" [class.st-off]="view !== 'day'" *ngIf="plan as p" aria-live="polite">
+      <header class="st-day__head">
+        <h2>{{ p.label }} <span class="st-pill" *ngIf="p.key === todayKey">Today</span></h2>
+        <p>{{ p.classes }} {{ p.classes === 1 ? 'class' : 'classes' }}<ng-container *ngIf="p.span"> · {{ p.span }}</ng-container></p>
+      </header>
+
+      <ol class="st-list">
+        <li *ngFor="let s of p.slots" [attr.data-kind]="s.kind" [attr.data-state]="state(p, s)">
+          <span class="st-list__time">{{ s.start }}<small>{{ s.end }}</small></span>
+          <span class="st-list__dot" aria-hidden="true"></span>
+
+          <div class="st-list__card" [ngSwitch]="s.kind">
+            <div class="st-list__top" *ngSwitchCase="'lunch'">
+              <mat-icon>restaurant</mat-icon><b>Lunch break</b>
+            </div>
+
+            <div class="st-list__top" *ngSwitchCase="'free'">
+              <b>{{ s.to > s.from ? 'Free periods' : 'Free period' }}</b>
+              <span class="st-list__n">{{ periodLabel(s) }}</span>
+            </div>
+
+            <ng-container *ngSwitchDefault>
+              <div class="st-list__top">
+                <b>{{ s.title }}</b>
+                <span class="st-now" *ngIf="state(p, s) === 'now'">Now</span>
+                <span class="st-list__n">{{ periodLabel(s) }}</span>
+              </div>
+              <p class="st-list__meta" *ngIf="s.teacher || s.room">
+                <span *ngIf="s.teacher"><mat-icon>person</mat-icon>{{ s.teacher }}</span>
+                <span *ngIf="s.room"><mat-icon>meeting_room</mat-icon>Room {{ s.room }}</span>
+              </p>
+              <div class="st-list__bar" *ngIf="state(p, s) === 'now'"><span [style.width.%]="progress(s)"></span></div>
+            </ng-container>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <!-- The whole week as a grid. Always in the page so Print shows the full week. -->
+    <section class="st-card st-week" [class.st-off]="view !== 'week'" aria-label="Week timetable">
+      <div class="st-week__scroll">
+        <table class="st-grid">
+          <thead>
+            <tr>
+              <th class="st-grid__p" scope="col">Period</th>
+              <th scope="col" *ngFor="let d of days" [class.is-today]="d.key === todayKey">
+                {{ d.label }}<small *ngIf="d.key === todayKey">Today</small>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <ng-container *ngFor="let r of weekRows">
+              <tr class="st-grid__lunch" *ngIf="r.kind === 'lunch'">
+                <td [attr.colspan]="days.length + 1"><mat-icon>restaurant</mat-icon>{{ r.label }}</td>
+              </tr>
+
+              <tr *ngIf="r.kind === 'period'">
+                <th class="st-grid__p" scope="row"><b>{{ r.n }}</b><small>{{ r.time }}</small></th>
+                <td *ngFor="let c of r.cells"
+                    [class.is-today]="c.dayKey === todayKey" [class.is-now]="isNow(c)"
+                    [class.is-free]="c.free" [class.is-none]="c.none">
+                  <small class="st-grid__lunchnote" *ngIf="c.lunch"><mat-icon>restaurant</mat-icon>Lunch {{ c.lunch }}</small>
+                  <ng-container *ngIf="!c.free">
+                    <b>{{ c.title }}</b>
+                    <span *ngIf="c.teacher">{{ c.teacher }}</span>
+                    <small class="st-grid__time" *ngIf="c.time">{{ c.time }}</small>
+                  </ng-container>
+                  <span class="st-grid__free" *ngIf="c.free && !c.none">Free</span>
+                </td>
+              </tr>
+            </ng-container>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </ng-container>
+</div>

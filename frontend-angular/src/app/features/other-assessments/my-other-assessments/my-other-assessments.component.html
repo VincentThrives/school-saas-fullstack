@@ -1,177 +1,291 @@
-<div class="my-oa">
-  <app-page-header
-    title="Other Assessments"
-    subtitle="Weekly CETs, mocks and other practice tests"
-    [breadcrumbs]="[
-      { label: 'Dashboard', link: '/dashboard' },
-      { label: 'Other Assessments' }
-    ]"
-  ></app-page-header>
+<div class="nv-page oa">
+  <header class="nv-head">
+    <span class="nv-head__icon"><mat-icon>quiz</mat-icon></span>
+    <div class="nv-head__text">
+      <h1>Other assessments</h1>
+      <p>Weekly CETs, mocks and other practice tests</p>
+    </div>
+  </header>
 
-  <div class="my-oa-loading" *ngIf="isLoading">
+  <div class="nv-loading" *ngIf="isLoading">
     <mat-spinner diameter="36"></mat-spinner>
   </div>
 
-  <div class="my-oa-empty" *ngIf="!isLoading && rows.length === 0">
+  <section class="oa-card oa-empty" *ngIf="!isLoading && rows.length === 0">
     <mat-icon>assignment</mat-icon>
-    <h3>No assessments yet</h3>
+    <h2>No assessments yet</h2>
     <p>Weekly CETs and mock tests will appear here once your school posts them.</p>
-  </div>
+  </section>
 
   <ng-container *ngIf="!isLoading && rows.length > 0">
-    <!-- Search + type filter — scales cleanly past 30+ rows. -->
-    <mat-card class="my-oa-filters">
-      <mat-card-content>
-        <div class="my-oa-filter-row">
-          <mat-form-field appearance="outline" class="my-oa-search-field">
-            <mat-label>Search</mat-label>
-            <mat-icon matPrefix>search</mat-icon>
-            <input matInput [(ngModel)]="searchQuery" (ngModelChange)="onFilterChange()"
-                   placeholder="Name or type" />
-          </mat-form-field>
 
-          <mat-form-field appearance="outline" class="my-oa-type-field">
-            <mat-label>Type</mat-label>
-            <mat-select [(ngModel)]="typeFilter" (selectionChange)="onFilterChange()">
-              <mat-option value="all">All types</mat-option>
-              <mat-option *ngFor="let t of availableTypes" [value]="t">{{ t }}</mat-option>
-            </mat-select>
-          </mat-form-field>
-
-          <span class="my-oa-count">
-            <mat-icon>fact_check</mat-icon>
-            {{ filteredRows.length }} of {{ rows.length }}
+    <!-- ── Podium: medal for the latest test + rank journey ── -->
+    <section class="oa-podium" *ngIf="hero as h" aria-label="Latest result">
+      <div class="oa-latest-card">
+        <button type="button" class="oa-medal" [attr.data-medal]="medalOf(h.myRank)" (click)="openDetails(h)"
+                [attr.aria-label]="'Open ' + rowLabel(h)">
+          <span class="oa-medal__ribbon" aria-hidden="true"><i></i><i></i></span>
+          <span class="oa-medal__disc">
+            <ng-container *ngIf="h.myRank !== null; else scoreMedal">
+              <small>Rank</small><b>{{ h.myRank }}</b>
+            </ng-container>
+            <ng-template #scoreMedal><small>Score</small><b class="is-pct">{{ percentage(h) | number:'1.0-0' }}%</b></ng-template>
           </span>
-        </div>
-      </mat-card-content>
-    </mat-card>
+        </button>
 
-    <div class="my-oa-no-match" *ngIf="filteredRows.length === 0">
-      <mat-icon>search_off</mat-icon>
-      <span>Nothing matches your search. Try a different word or reset the filter.</span>
-    </div>
-
-    <!-- Card list — one clickable card per row. Click opens the
-         details popup with the subject-wise breakdown. -->
-    <div class="my-oa-list" *ngIf="visibleRows.length > 0">
-      <button type="button"
-              class="my-oa-item"
-              *ngFor="let r of visibleRows; let i = index"
-              (click)="openDetails(r)">
-        <div class="my-oa-item-main">
-          <div class="my-oa-item-title">
-            <span class="my-oa-latest-chip" *ngIf="i === 0">LATEST</span>
-            <span class="my-oa-item-name">{{ r.name }}</span>
-            <span class="my-oa-item-type" *ngIf="r.type">{{ r.type }}</span>
-          </div>
-          <div class="my-oa-item-sub">
-            <span class="my-oa-item-date">
-              <mat-icon class="mini">event</mat-icon>
-              {{ formatDate(r.testDate) }}
+        <div class="oa-latest-card__text">
+          <span class="oa-eyebrow">Latest test · {{ formatDate(h.testDate) }}{{ h.type ? ' · ' + h.type : '' }}</span>
+          <h2 [title]="h.name">{{ h.name }}</h2>
+          <p>{{ heroLine }}</p>
+          <div class="oa-latest-card__score" [attr.data-tone]="toneOf(h)">
+            <span class="oa-latest-card__marks"><b>{{ totalObtained(h) }}</b>/{{ totalMax(h) }}</span>
+            <span class="oa-pct">{{ percentage(h) | number:'1.0-1' }}%</span>
+            <span class="oa-change" *ngIf="heroTrend as t" [class.is-up]="t.up">
+              <mat-icon>{{ t.up ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>{{ t.text }}
             </span>
           </div>
+          <button type="button" class="nv-btn nv-btn--soft nv-btn--sm oa-latest-card__open" (click)="openDetails(h)">
+            See subject marks<mat-icon>chevron_right</mat-icon>
+          </button>
         </div>
-        <div class="my-oa-item-right">
-          <div class="my-oa-item-score">{{ totalObtained(r) }} / {{ totalMax(r) }}</div>
-          <div class="my-oa-item-pct">{{ percentage(r) }}%</div>
-          <div class="my-oa-item-rank" *ngIf="r.myRank !== null">
-            <mat-icon class="mini">emoji_events</mat-icon>
-            Rank {{ r.myRank }}<span *ngIf="r.rankedCount"> / {{ r.rankedCount }}</span>
+      </div>
+
+      <!-- Rank over time: rank 1 at the top. -->
+      <div class="oa-journey">
+        <div class="oa-journey__head">
+          <h3>Rank journey</h3>
+          <span>Higher on the line means a better rank</span>
+        </div>
+        <div class="oa-plot" *ngIf="journey.length > 1; else journeyWait">
+          <span class="oa-plot__axis" aria-hidden="true"><b>#1</b><b>#{{ journeyMax }}</b></span>
+          <div class="oa-plot__in">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <line class="oa-plot__grid" x1="0" y1="20" x2="100" y2="20"></line>
+            <line class="oa-plot__grid" x1="0" y1="76" x2="100" y2="76"></line>
+            <path class="oa-plot__area" [attr.d]="journeyArea"></path>
+            <polyline class="oa-plot__line" [attr.points]="journeyLine"></polyline>
+          </svg>
+          <button type="button" class="oa-pt" *ngFor="let p of journey; let last = last"
+                  [style.left.%]="p.x" [style.top.%]="p.y" [attr.data-medal]="medalOf(p.rank)" [class.is-last]="last"
+                  [attr.data-tip]="p.row.name" [attr.aria-label]="'Open ' + rowLabel(p.row)" (click)="openDetails(p.row)">
+            <span class="oa-pt__rank">#{{ p.rank }}</span>
+          </button>
+          <span class="oa-plot__date" *ngFor="let p of journey; let i = index; let last = last" [style.left.%]="p.x"
+                [class.is-minor]="journey.length > 6 && i % 2 === 1 && !last">
+            {{ dateParts(p.row.testDate).day }} {{ dateParts(p.row.testDate).month }}
+          </span>
           </div>
         </div>
-        <mat-icon class="my-oa-item-arrow">chevron_right</mat-icon>
-      </button>
-    </div>
+        <ng-template #journeyWait>
+          <p class="oa-journey__wait">
+            <mat-icon aria-hidden="true">timeline</mat-icon>
+            Your rank journey starts after your next test.
+          </p>
+        </ng-template>
+      </div>
 
-    <!-- Pagination — prev/next arrows plus a "1–5 of 12" label. Only
-         renders when there's more than one page to walk. -->
-    <div class="my-oa-pager" *ngIf="totalPages > 1">
-      <button mat-icon-button
-              (click)="prevPage()"
-              [disabled]="currentPage === 1"
-              matTooltip="Previous">
-        <mat-icon>chevron_left</mat-icon>
-      </button>
-      <span class="my-oa-pager-label">
-        {{ pageStart }}–{{ pageEnd }} of {{ filteredRows.length }}
-      </span>
-      <button mat-icon-button
-              (click)="nextPage()"
-              [disabled]="currentPage === totalPages"
-              matTooltip="Next">
-        <mat-icon>chevron_right</mat-icon>
-      </button>
+      <ul class="oa-stats" aria-label="Summary">
+        <li><mat-icon>assignment_turned_in</mat-icon><b>{{ marked.length }}</b>{{ marked.length === 1 ? 'test' : 'tests' }}</li>
+        <li [attr.data-tone]="toneFor(avgPct)"><mat-icon>percent</mat-icon><b>{{ avgPct | number:'1.0-1' }}%</b>average</li>
+        <li *ngIf="bestRank !== null"><mat-icon>military_tech</mat-icon>Best rank<b>#{{ bestRank }}</b></li>
+        <li *ngIf="firstPlaces" data-tone="good"><mat-icon>emoji_events</mat-icon>First in<b>{{ firstPlaces }}</b>{{ firstPlaces === 1 ? 'test' : 'tests' }}</li>
+        <li *ngIf="bestSubject"><mat-icon>star</mat-icon>Best subject<b>{{ bestSubject.name }}</b></li>
+      </ul>
+    </section>
+
+    <div class="oa-grid">
+      <!-- ── Every test, month by month ── -->
+      <section class="oa-card oa-tl" aria-label="All tests">
+        <header class="oa-card__head">
+          <h2>All tests</h2>
+          <span class="oa-count" aria-live="polite">
+            <mat-icon>fact_check</mat-icon>{{ filteredRows.length }} of {{ rows.length }}
+          </span>
+        </header>
+
+        <!-- Search + type filter — scales cleanly past 30+ rows. -->
+        <div class="oa-tools">
+          <label class="nv-search oa-search">
+            <mat-icon>search</mat-icon>
+            <input class="nv-input" type="search" placeholder="Search name or type" aria-label="Search tests"
+                   [(ngModel)]="searchQuery" (ngModelChange)="onFilterChange()" />
+          </label>
+          <mat-select class="nv-select oa-type" panelClass="nv-select-panel" aria-label="Type"
+                      [(ngModel)]="typeFilter" (selectionChange)="onFilterChange()">
+            <mat-option value="all">All types</mat-option>
+            <mat-option *ngFor="let t of availableTypes" [value]="t">{{ t }}</mat-option>
+          </mat-select>
+        </div>
+
+        <div class="oa-nomatch" *ngIf="filteredRows.length === 0">
+          <mat-icon>search_off</mat-icon>
+          <span>Nothing matches your search. Try a different word or reset the filter.</span>
+          <button type="button" class="nv-btn nv-btn--soft nv-btn--sm" (click)="clearFilters()">Reset</button>
+        </div>
+
+        <div class="oa-month" *ngFor="let g of visibleGroups; trackBy: trackGroup">
+          <h3>{{ g.label }}</h3>
+          <ol>
+            <li *ngFor="let r of g.rows; trackBy: trackRow" [attr.data-tone]="toneOf(r)">
+              <button type="button" class="oa-test" (click)="openDetails(r)" [attr.aria-label]="'Open ' + rowLabel(r)">
+                <span class="oa-disc" *ngIf="r.myRank !== null; else noRank" [attr.data-medal]="medalOf(r.myRank)">
+                  <small>#</small>{{ r.myRank }}
+                </span>
+                <ng-template #noRank>
+                  <span class="oa-disc" data-medal="none"><mat-icon>hourglass_top</mat-icon></span>
+                </ng-template>
+
+                <span class="oa-test__main">
+                  <span class="oa-test__title">
+                    <span class="oa-latest" *ngIf="r === rows[0]">Latest</span>
+                    <b>{{ r.name }}</b>
+                    <span class="oa-type-chip" *ngIf="r.type">{{ r.type }}</span>
+                  </span>
+                  <span class="oa-test__meta">
+                    {{ formatDate(r.testDate) }}<ng-container *ngIf="r.myRank !== null && r.rankedCount"> · rank {{ r.myRank }} of {{ r.rankedCount }}</ng-container>
+                  </span>
+                  <span class="oa-test__subs">
+                    <span class="oa-sub" *ngFor="let s of r.subjects"
+                          [attr.data-tone]="markFor(r, s.subjectId) === null ? 'none' : toneFor(subjectPct(r, s))">
+                      {{ s.subjectName }}
+                      <span *ngIf="markFor(r, s.subjectId) !== null; else subNone"><b>{{ markFor(r, s.subjectId) }}</b>/{{ s.maxMarks }}</span>
+                      <ng-template #subNone><i>not marked</i></ng-template>
+                    </span>
+                  </span>
+                </span>
+
+                <span class="oa-test__score" *ngIf="hasMarks(r); else notMarked">
+                  <span class="oa-test__marks"><b>{{ totalObtained(r) }}</b>/{{ totalMax(r) }}</span>
+                  <span class="oa-pct">{{ percentage(r) | number:'1.0-1' }}%</span>
+                </span>
+                <ng-template #notMarked>
+                  <span class="oa-test__score"><span class="oa-wait">Not marked yet</span></span>
+                </ng-template>
+                <mat-icon class="oa-test__arrow" aria-hidden="true">chevron_right</mat-icon>
+              </button>
+            </li>
+          </ol>
+        </div>
+
+        <!-- Pages — only when there is more than one page. -->
+        <nav class="oa-pager" *ngIf="totalPages > 1" aria-label="Pages">
+          <button type="button" class="nv-icon-btn" (click)="prevPage()" [disabled]="currentPage === 1" aria-label="Previous page">
+            <mat-icon>chevron_left</mat-icon>
+          </button>
+          <span>{{ pageStart }}–{{ pageEnd }} of {{ filteredRows.length }}</span>
+          <button type="button" class="nv-icon-btn" (click)="nextPage()" [disabled]="currentPage === totalPages" aria-label="Next page">
+            <mat-icon>chevron_right</mat-icon>
+          </button>
+        </nav>
+      </section>
+
+      <aside class="oa-side">
+        <!-- ── What we noticed ── -->
+        <section class="oa-card oa-notes" *ngIf="insights.length" aria-label="What we noticed">
+          <header class="oa-card__head"><h2>What we noticed</h2></header>
+          <ul>
+            <li *ngFor="let n of insights" [attr.data-tone]="n.tone">
+              <span class="oa-notes__icon"><mat-icon>{{ n.icon }}</mat-icon></span>
+              <p>{{ n.text }}</p>
+            </li>
+          </ul>
+        </section>
+
+        <!-- ── By subject ── -->
+        <section class="oa-card oa-subjects" *ngIf="subjectStats.length" aria-label="By subject">
+          <header class="oa-card__head">
+            <h2>By subject</h2>
+            <span class="oa-card__hint">Average of all tests</span>
+          </header>
+          <ul>
+            <li *ngFor="let s of subjectStats" [attr.data-tone]="s.tone">
+              <span class="oa-donut" aria-hidden="true">
+                <svg viewBox="0 0 36 36">
+                  <circle class="oa-donut__track" cx="18" cy="18" r="15.9155"></circle>
+                  <circle class="oa-donut__value" cx="18" cy="18" r="15.9155"
+                          [attr.stroke-dasharray]="(s.pct > 100 ? 100 : s.pct) + ' 100'"></circle>
+                </svg>
+                <b>{{ s.pct | number:'1.0-0' }}</b>
+              </span>
+              <span class="oa-subj__text">
+                <b [title]="s.name">{{ s.name }}</b>
+                <small>{{ s.pct | number:'1.0-1' }}% · {{ s.tests }} {{ s.tests === 1 ? 'test' : 'tests' }}</small>
+              </span>
+              <small class="oa-flag oa-flag--best" *ngIf="s === bestSubject"><mat-icon>star</mat-icon>Best</small>
+              <small class="oa-flag oa-flag--weak" *ngIf="s === weakSubject"><mat-icon>menu_book</mat-icon>Practise more</small>
+            </li>
+          </ul>
+        </section>
+      </aside>
     </div>
   </ng-container>
 
-  <!-- Details popup — full subject-wise breakdown for the tapped
-       assessment. Same overlay pattern used elsewhere in the app
-       (Homework detail popup, etc.) so it feels familiar. -->
-  <div class="my-oa-overlay" *ngIf="opened" (click)="closeDetails()">
-    <div class="my-oa-dialog" (click)="$event.stopPropagation()">
-      <div class="my-oa-dialog-head">
-        <div class="my-oa-dialog-title">
-          <span class="my-oa-name">{{ opened.name }}</span>
-          <span class="my-oa-type" *ngIf="opened.type">{{ opened.type }}</span>
+  <!-- ── Test details popup (opened with MatDialog so it covers the whole
+       screen, traps focus and closes on Esc / backdrop click) ── -->
+  <ng-template #detailTpl>
+    <div class="nv-dialog oa-dialog" *ngIf="opened as o" [attr.aria-label]="o.name">
+      <header class="oa-dialog__head">
+        <div class="oa-dialog__title">
+          <span class="oa-type-chip" *ngIf="o.type">{{ o.type }}</span>
+          <h2>{{ o.name }}</h2>
+          <p><mat-icon>event</mat-icon>{{ formatDate(o.testDate) }}</p>
         </div>
-        <button mat-icon-button class="my-oa-dialog-close"
-                (click)="closeDetails()" aria-label="Close">
+        <button type="button" class="nv-icon-btn" (click)="closeDetails()" aria-label="Close">
           <mat-icon>close</mat-icon>
         </button>
-      </div>
+      </header>
 
-      <div class="my-oa-dialog-meta">
-        <span>
-          <mat-icon class="mini">event</mat-icon>
-          {{ formatDate(opened.testDate) }}
-        </span>
-      </div>
+      <div class="oa-dialog__body">
+        <div class="oa-summary" [attr.data-tone]="toneOf(o)">
+          <div class="oa-summary__score">
+            <ng-container *ngIf="hasMarks(o); else noMarks">
+              <b>{{ totalObtained(o) }}<small> / {{ totalMax(o) }}</small></b>
+              <span class="oa-pct">{{ percentage(o) | number:'1.0-1' }}%</span>
+              <span class="oa-summary__tone">{{ toneLabel(toneOf(o)) }}</span>
+              <span class="oa-change" *ngIf="changeFrom(o) as c" [class.is-up]="c > 0">
+                <mat-icon>{{ c > 0 ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>{{ c > 0 ? c : -c }}% from {{ previousOf(o)?.name }}
+              </span>
+            </ng-container>
+            <ng-template #noMarks><b class="oa-summary__wait">Not marked yet</b></ng-template>
+          </div>
+          <div class="oa-rankcard" *ngIf="o.myRank !== null">
+            <span class="oa-disc" [attr.data-medal]="medalOf(o.myRank)"><small>#</small>{{ o.myRank }}</span>
+            <span>
+              <b>Rank {{ o.myRank }}</b>
+              <small *ngIf="o.rankedCount">out of {{ o.rankedCount }} student{{ o.rankedCount === 1 ? '' : 's' }}</small>
+            </span>
+          </div>
+        </div>
 
-      <div class="my-oa-dialog-total">
-        <div class="my-oa-score">{{ totalObtained(opened) }} / {{ totalMax(opened) }}</div>
-        <div class="my-oa-percent">{{ percentage(opened) }}%</div>
-      </div>
+        <ul class="oa-dsubs">
+          <li *ngFor="let s of o.subjects" [attr.data-tone]="markFor(o, s.subjectId) === null ? 'none' : toneFor(subjectPct(o, s))">
+            <div class="oa-dsubs__row">
+              <b>{{ s.subjectName }}</b>
+              <ng-container *ngIf="markFor(o, s.subjectId) !== null; else subWait">
+                <span class="oa-bar"><span [style.width.%]="subjectPct(o, s) > 100 ? 100 : subjectPct(o, s)"></span></span>
+                <span class="oa-dsubs__marks"><b>{{ markFor(o, s.subjectId) }}</b> / {{ s.maxMarks }}</span>
+              </ng-container>
+              <ng-template #subWait><span class="oa-wait">Not marked yet</span></ng-template>
+            </div>
+            <p class="oa-dsubs__remark" *ngIf="remarkFor(o, s.subjectId)">{{ remarkFor(o, s.subjectId) }}</p>
+          </li>
+        </ul>
 
-      <div class="my-oa-dialog-rank" *ngIf="opened.myRank !== null">
-        <mat-icon>emoji_events</mat-icon>
-        <div class="my-oa-rank-text">
-          <span class="my-oa-rank-value">Rank {{ opened.myRank }}</span>
-          <span class="my-oa-rank-sub" *ngIf="opened.rankedCount">
-            out of {{ opened.rankedCount }} student{{ opened.rankedCount === 1 ? '' : 's' }}
-          </span>
+        <div class="oa-remark" *ngIf="o.remark">
+          <mat-icon>chat</mat-icon>
+          <span><b>Teacher's note</b>{{ o.remark }}</span>
         </div>
       </div>
 
-      <table class="my-oa-subjects">
-        <thead>
-          <tr>
-            <th>Subject</th>
-            <th class="my-oa-num">Marks</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let s of opened.subjects">
-            <td class="my-oa-subject">{{ s.subjectName }}</td>
-            <td class="my-oa-num">
-              <span *ngIf="markFor(opened, s.subjectId) !== null">
-                {{ markFor(opened, s.subjectId) }} / {{ s.maxMarks }}
-              </span>
-              <span *ngIf="markFor(opened, s.subjectId) === null" class="my-oa-pending">
-                Not marked yet
-              </span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div class="my-oa-remark" *ngIf="opened.remark">
-        <mat-icon>info</mat-icon>
-        <span>{{ opened.remark }}</span>
-      </div>
-
-      <div class="my-oa-dialog-actions">
-        <button mat-flat-button color="primary" (click)="closeDetails()">Close</button>
-      </div>
+      <footer class="oa-dialog__foot">
+        <button type="button" class="nv-btn nv-btn--sm" (click)="step(1)" [disabled]="!canGoOlder">
+          <mat-icon>chevron_left</mat-icon>Older
+        </button>
+        <button type="button" class="nv-btn nv-btn--sm" (click)="step(-1)" [disabled]="!canGoNewer">
+          Newer<mat-icon>chevron_right</mat-icon>
+        </button>
+        <button type="button" class="nv-btn nv-btn--primary nv-btn--sm oa-dialog__close" (click)="closeDetails()">Close</button>
+      </footer>
     </div>
-  </div>
+  </ng-template>
 </div>

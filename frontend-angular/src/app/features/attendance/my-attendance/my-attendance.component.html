@@ -1,106 +1,253 @@
-<div class="my-attendance">
-  <app-page-header
-    title="My Attendance"
-    subtitle="Read-only view of your attendance for this academic year"
-    [breadcrumbs]="[
-      { label: 'Dashboard', link: '/dashboard' },
-      { label: 'My Attendance' }
-    ]"
-  ></app-page-header>
+<div class="nv-page ma">
+  <header class="nv-head">
+    <span class="nv-head__icon"><mat-icon>fact_check</mat-icon></span>
+    <div class="nv-head__text">
+      <h1>My attendance</h1>
+      <p>{{ subtitle || 'How often you came to school this year' }}</p>
+    </div>
+  </header>
 
-  <div class="loading-row" *ngIf="isLoading" style="display:flex;justify-content:center;padding:24px;">
+  <div class="nv-loading" *ngIf="isLoading">
     <mat-spinner diameter="36"></mat-spinner>
   </div>
 
-  <div class="empty" *ngIf="!isLoading && (notFound || !summary)" style="padding:24px;text-align:center;color:var(--ink-muted, #888);">
-    <mat-icon>info</mat-icon>
-    <p>No attendance data found.</p>
+  <div class="ma-card ma-empty" *ngIf="!isLoading && notFound">
+    <mat-icon>person_off</mat-icon>
+    <h2>We couldn't find your student record</h2>
+    <p>Please ask the school office to link your login to your student record.</p>
   </div>
 
-  <ng-container *ngIf="!isLoading && summary">
-    <!-- Overall summary (always shown) -->
-    <mat-card class="summary-card" style="margin-bottom:16px;padding:16px;">
-      <h3 style="margin:0 0 12px;">Overall Attendance</h3>
-      <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center;">
-        <div [ngClass]="percentClass(summary.attendance.overall.percentage || 0)" style="font-size:32px;font-weight:600;">
-          {{ summary.attendance.overall.percentage || 0 }}%
-        </div>
-        <div style="display:flex;gap:24px;flex-wrap:wrap;">
-          <div><strong>{{ summary.attendance.overall.present || 0 }}</strong> Present</div>
-          <div><strong>{{ summary.attendance.overall.absent || 0 }}</strong> Absent</div>
-          <div><strong>{{ summary.attendance.overall.late || 0 }}</strong> Late / Half-day</div>
-          <div><strong>{{ summary.attendance.overall.total || 0 }}</strong> Total Days</div>
-        </div>
-      </div>
-      <div style="margin-top:8px;color:var(--ink-muted, #888);font-size:12px;">
-        Mode: {{ attendanceMode === 'SUBJECT_WISE' ? 'Subject-wise' : 'Day-wise' }}
-      </div>
-    </mat-card>
+  <div class="ma-grid" *ngIf="!isLoading && !notFound">
+    <div class="ma-main">
 
-    <!-- Subject-wise breakdown (only when mode is SUBJECT_WISE and data exists) -->
-    <mat-card *ngIf="attendanceMode === 'SUBJECT_WISE' && summary.attendance.bySubject?.length" class="subject-card" style="padding:16px;">
-      <h3 style="margin:0 0 12px;">Subject-wise Attendance</h3>
-      <!-- Mobile cards: one per subject (< 600px) -->
-      <div class="responsive-cards">
-        <div class="r-card" *ngFor="let row of summary.attendance.bySubject">
-          <div class="r-card__header">
-            <span class="r-card__title">{{ row.subjectName || row.subjectId }}</span>
-            <span class="r-card__big" [ngClass]="percentClass(row.percentage)">{{ row.percentage }}%</span>
+      <!-- ── Headline: the percentage and what it means ── -->
+      <section class="ma-card ma-hero" [attr.data-tone]="tone" aria-label="Attendance this year">
+        <div class="ma-ring">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="ma-ring__track" cx="60" cy="60" r="52"></circle>
+            <circle class="ma-ring__value" cx="60" cy="60" r="52"
+                    [attr.stroke-dasharray]="ringLength" [attr.stroke-dashoffset]="ringOffset"
+                    [style.--ring-length]="ringLength"></circle>
+          </svg>
+          <div class="ma-ring__text">
+            <ng-container *ngIf="overall.total; else noDays">
+              <b>{{ pct | number:'1.0-1' }}<small>%</small></b>
+              <span>{{ overall.present }} of {{ overall.total }}<br>{{ unitWords }}</span>
+            </ng-container>
+            <ng-template #noDays><b>–</b><span>No {{ unitWords }} yet</span></ng-template>
           </div>
-          <div class="r-card__inline">
-            <span><strong>{{ row.present }}</strong> Present</span>
-            <span><strong>{{ row.absent }}</strong> Absent</span>
-            <span><strong>{{ row.total }}</strong> Total</span>
+        </div>
+
+        <div class="ma-hero__info">
+          <div class="ma-hero__top">
+            <span class="ma-tone">{{ toneLabel }}</span>
+            <span class="ma-target">School target {{ target }}%</span>
           </div>
-          <div class="r-card__actions">
-            <button mat-stroked-button color="primary" type="button" (click)="viewSubject(row)">
-              <mat-icon>visibility</mat-icon> View
+          <p class="ma-hero__advice">{{ advice }}</p>
+
+          <ng-container *ngIf="overall.total">
+            <div class="ma-split" role="img"
+                 [attr.aria-label]="'Present ' + overall.present + ', late ' + overall.late + ', half day ' + overall.halfDay + ', absent ' + overall.absent">
+              <ng-container *ngFor="let s of split">
+                <span *ngIf="s.count" [attr.data-kind]="s.key" [style.flex-grow]="s.pct"></span>
+              </ng-container>
+              <i class="ma-split__target" [style.left.%]="target" aria-hidden="true"></i>
+            </div>
+            <dl class="ma-counts">
+              <div *ngFor="let s of split" [attr.data-kind]="s.key">
+                <dt><i aria-hidden="true"></i>{{ s.label }}</dt>
+                <dd>{{ s.count }}</dd>
+              </div>
+            </dl>
+          </ng-container>
+        </div>
+      </section>
+
+      <!-- ── Calendar ── -->
+      <section class="ma-card ma-cal" *ngIf="hasDays && overall.total" aria-label="Attendance calendar">
+        <header class="ma-card__head">
+          <h2>{{ monthTitle }}</h2>
+          <div class="ma-cal__nav">
+            <button type="button" (click)="moveMonth(-1)" [disabled]="monthIndex <= 0" aria-label="Previous month">
+              <mat-icon>chevron_left</mat-icon>
+            </button>
+            <button type="button" (click)="moveMonth(1)" [disabled]="monthIndex >= months.length - 1" aria-label="Next month">
+              <mat-icon>chevron_right</mat-icon>
             </button>
           </div>
-        </div>
-      </div>
+        </header>
 
-      <table mat-table [dataSource]="summary.attendance.bySubject" class="subject-table responsive-table" style="width:100%;">
-        <ng-container matColumnDef="subjectName">
-          <th mat-header-cell *matHeaderCellDef>Subject</th>
-          <td mat-cell *matCellDef="let row">{{ row.subjectName || row.subjectId }}</td>
-        </ng-container>
-        <ng-container matColumnDef="present">
-          <th mat-header-cell *matHeaderCellDef>Present</th>
-          <td mat-cell *matCellDef="let row">{{ row.present }}</td>
-        </ng-container>
-        <ng-container matColumnDef="absent">
-          <th mat-header-cell *matHeaderCellDef>Absent</th>
-          <td mat-cell *matCellDef="let row">{{ row.absent }}</td>
-        </ng-container>
-        <ng-container matColumnDef="total">
-          <th mat-header-cell *matHeaderCellDef>Total</th>
-          <td mat-cell *matCellDef="let row">{{ row.total }}</td>
-        </ng-container>
-        <ng-container matColumnDef="percentage">
-          <th mat-header-cell *matHeaderCellDef>Percentage</th>
-          <td mat-cell *matCellDef="let row" [ngClass]="percentClass(row.percentage)">
-            {{ row.percentage }}%
-          </td>
-        </ng-container>
-        <ng-container matColumnDef="actions">
-          <th mat-header-cell *matHeaderCellDef>Actions</th>
-          <td mat-cell *matCellDef="let row">
-            <button mat-stroked-button color="primary" type="button" (click)="viewSubject(row)">
-              <mat-icon>visibility</mat-icon>
-              View
+        <p class="ma-cal__sum">
+          <span><i data-s="PRESENT"></i>{{ monthCounts.present }} present</span>
+          <span><i data-s="ABSENT"></i>{{ monthCounts.absent }} absent</span>
+          <span *ngIf="monthCounts.partial"><i data-s="PARTIAL"></i>{{ monthCounts.partial }} missed some classes</span>
+          <span *ngIf="monthCounts.late"><i data-s="LATE"></i>{{ monthCounts.late }} {{ unit === 'day' ? 'late or half day' : 'late' }}</span>
+          <span class="ma-cal__pct" *ngIf="month?.total">{{ month?.pct }}% this month</span>
+        </p>
+
+        <div class="ma-cal__grid" role="grid" [attr.aria-label]="monthTitle">
+          <span class="ma-cal__wd" *ngFor="let w of weekHead" role="columnheader">{{ w }}</span>
+          <ng-container *ngFor="let c of cells">
+            <span class="ma-cal__blank" *ngIf="!c.inMonth" aria-hidden="true"></span>
+            <button *ngIf="c.inMonth" type="button" class="ma-day" role="gridcell"
+                    [attr.data-s]="c.status" [class.is-today]="c.today" [class.is-picked]="c.date === selected"
+                    [attr.aria-pressed]="c.date === selected"
+                    [attr.aria-label]="longDate(c.date) + ': ' + statusLabel(c.status) + (c.label ? ', ' + c.label : '')"
+                    [title]="statusLabel(c.status) + (c.label ? ' · ' + c.label : '')"
+                    (click)="pick(c)">
+              {{ c.day }}
             </button>
-          </td>
-        </ng-container>
-        <tr mat-header-row *matHeaderRowDef="subjectColumns"></tr>
-        <tr mat-row *matRowDef="let row; columns: subjectColumns;"></tr>
-      </table>
-    </mat-card>
+          </ng-container>
+        </div>
 
+        <!-- What the picked day was -->
+        <div class="ma-cal__detail" *ngIf="selected; else legend" aria-live="polite">
+          <div class="ma-cal__detail-top">
+            <b>{{ longDate(selected) }}</b>
+            <span class="ma-pill" [attr.data-s]="selectedCell?.status">{{ statusLabel(selectedCell?.status || 'NONE') }}</span>
+          </div>
+          <p *ngIf="selectedCell?.label" class="ma-cal__note"><mat-icon>celebration</mat-icon>{{ selectedCell?.label }}</p>
+          <p *ngIf="selectedDay?.remarks" class="ma-cal__note"><mat-icon>chat_bubble_outline</mat-icon>{{ selectedDay?.remarks }}</p>
+          <ul class="ma-periods" *ngIf="selectedDay?.periods?.length">
+            <li *ngFor="let p of selectedDay?.periods">
+              <span>Period {{ p.periodNumber }}</span>
+              <b>{{ p.subjectName || 'Class' }}</b>
+              <span class="ma-pill" [attr.data-s]="p.status">{{ statusLabel(p.status) }}</span>
+            </li>
+          </ul>
+        </div>
+        <ng-template #legend>
+          <ul class="ma-legend" aria-label="What the colours mean">
+            <li><i data-s="PRESENT"></i>Present</li>
+            <li><i data-s="ABSENT"></i>Absent</li>
+            <li><i data-s="LATE"></i>{{ unit === 'day' ? 'Late / half day' : 'Late' }}</li>
+            <li *ngIf="unit === 'class'"><i data-s="PARTIAL"></i>Missed some classes</li>
+            <li><i data-s="HOLIDAY"></i>Holiday</li>
+            <li class="ma-legend__hint">Tap a day to see more</li>
+          </ul>
+        </ng-template>
+      </section>
 
-    <mat-card *ngIf="attendanceMode === 'SUBJECT_WISE' && !summary.attendance.bySubject?.length"
-              style="padding:16px;color:var(--ink-muted, #888);">
-      No subject-wise records yet.
-    </mat-card>
-  </ng-container>
+      <!-- ── Subject-wise (only when the school takes attendance per period) ── -->
+      <section class="ma-card ma-subj" *ngIf="attendanceMode === 'SUBJECT_WISE'" aria-label="Attendance by subject">
+        <header class="ma-card__head">
+          <h2>By subject</h2>
+          <span class="ma-muted">Lowest first</span>
+        </header>
+        <ul class="ma-subj__list" *ngIf="subjects.length; else noSubjects">
+          <li *ngFor="let s of subjects" [attr.data-tone]="toneOf(s.percentage)">
+            <a [routerLink]="['/my-attendance', s.subjectId]">
+              <div class="ma-subj__top">
+                <b>{{ s.subjectName }}</b>
+                <span class="ma-subj__pct">{{ s.percentage | number:'1.0-1' }}%</span>
+              </div>
+              <div class="ma-bar-h"><span [style.width.%]="s.percentage"></span><i [style.left.%]="target"></i></div>
+              <div class="ma-subj__meta">
+                <span>{{ s.present }} of {{ plural(s.total, 'class') }} · {{ s.absent }} missed</span>
+                <span class="ma-subj__go">See dates <mat-icon>chevron_right</mat-icon></span>
+              </div>
+            </a>
+          </li>
+        </ul>
+        <ng-template #noSubjects>
+          <p class="ma-none"><mat-icon>menu_book</mat-icon>No subject attendance yet.</p>
+        </ng-template>
+      </section>
+    </div>
+
+    <aside class="ma-side">
+
+      <!-- ── Plan ahead ── -->
+      <section class="ma-card ma-plan" *ngIf="overall.total" [attr.data-tone]="projectedTone" aria-label="Plan ahead">
+        <header class="ma-card__head">
+          <h2><mat-icon>insights</mat-icon>Plan ahead</h2>
+        </header>
+        <label class="ma-plan__q" for="ma-plan-range">
+          If you attend the next <b>{{ plural(plan) }}</b> without a break
+        </label>
+        <input id="ma-plan-range" class="ma-plan__range" type="range" min="1" [max]="planMax" step="1"
+               [(ngModel)]="plan" [style.--fill.%]="(plan - 1) / (planMax - 1) * 100">
+        <div class="ma-plan__out">
+          <span>Attendance becomes</span>
+          <b>{{ projected | number:'1.0-1' }}%</b>
+          <em [class.is-up]="projected >= pct">{{ projected >= pct ? '+' : '' }}{{ projected - pct | number:'1.0-1' }}%</em>
+        </div>
+        <p class="ma-plan__note" *ngIf="neededToReach">
+          <ng-container *ngIf="projected >= target; else stillLow">That takes you above {{ target }}%.</ng-container>
+          <ng-template #stillLow>{{ plural(neededToReach) }} in a row are needed to reach {{ target }}%.</ng-template>
+          <button type="button" class="ma-link" *ngIf="plan !== neededToReach" (click)="plan = neededToReach">Show me</button>
+        </p>
+        <p class="ma-plan__note" *ngIf="!neededToReach">You are above {{ target }}%. Keep it up to stay there.</p>
+      </section>
+
+      <!-- ── What we noticed ── -->
+      <section class="ma-card ma-notes" *ngIf="hasDays && insights.length" aria-label="What we noticed">
+        <header class="ma-card__head"><h2>What we noticed</h2></header>
+        <ul>
+          <li *ngFor="let n of insights" [attr.data-tone]="n.tone">
+            <span class="ma-notes__icon"><mat-icon>{{ n.icon }}</mat-icon></span>
+            <p>{{ n.text }}</p>
+          </li>
+        </ul>
+      </section>
+
+      <!-- ── Month by month ── -->
+      <section class="ma-card ma-trend" *ngIf="hasDays && months.length > 1 && overall.total" aria-label="Month by month">
+        <header class="ma-card__head">
+          <h2>Month by month</h2>
+          <span class="ma-muted">Dashed line is {{ target }}%</span>
+        </header>
+        <div class="ma-bars">
+          <i class="ma-bars__target" [style.--t]="target / 100" aria-hidden="true"></i>
+          <button type="button" class="ma-bar" *ngFor="let m of months"
+                  [class.is-on]="m.key === monthKey" [class.is-empty]="!m.total"
+                  [attr.data-tip]="m.total ? m.present + ' of ' + plural(m.total) + ' present' : 'No attendance taken'"
+                  [attr.aria-label]="m.label + ': ' + (m.total ? m.pct + '%, ' + m.present + ' of ' + plural(m.total) + ' present' : 'no attendance taken')"
+                  (click)="showMonth(m.key)">
+            <span class="ma-bar__track" [style.--h.%]="m.total ? m.pct : 0">
+              <span class="ma-bar__val">{{ m.total ? (m.pct | number:'1.0-0') + '%' : '–' }}</span>
+              <span class="ma-bar__fill"></span>
+            </span>
+            <span class="ma-bar__label">{{ m.label }}</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ── Days missed ── -->
+      <section class="ma-card ma-missed" *ngIf="hasDays && overall.total" aria-label="Days missed">
+        <header class="ma-card__head">
+          <h2>Days missed <span class="ma-count">{{ missed.length }}</span></h2>
+        </header>
+        <ul class="ma-missed__list" *ngIf="missed.length; else noMissed">
+          <li *ngFor="let d of missedList">
+            <button type="button" (click)="showMonth(d.date.slice(0, 7)); selected = d.date">
+              <span class="ma-date" [attr.data-s]="d.status">
+                <b>{{ shortDate(d.date).day }}</b><small>{{ shortDate(d.date).month }}</small>
+              </span>
+              <span class="ma-missed__text">
+                <b>{{ shortDate(d.date).weekday }}</b>
+                <span *ngIf="d.status === 'ABSENT' && !d.periods.length">{{ d.remarks || 'Absent all day' }}</span>
+                <span *ngIf="d.status === 'ABSENT' && d.periods.length">Missed all {{ plural(d.total, 'class') }}</span>
+                <span *ngIf="d.status === 'PARTIAL'">Missed {{ missedSubjects(d) }} ({{ d.absent }} of {{ d.total }})</span>
+              </span>
+              <mat-icon class="ma-missed__go">chevron_right</mat-icon>
+            </button>
+          </li>
+        </ul>
+        <button type="button" class="ma-more" *ngIf="missed.length > 6" (click)="showAllMissed = !showAllMissed">
+          {{ showAllMissed ? 'Show less' : 'Show all ' + missed.length }}
+        </button>
+        <ng-template #noMissed>
+          <p class="ma-none ma-none--good"><mat-icon>emoji_events</mat-icon>No days missed this year. Well done!</p>
+        </ng-template>
+      </section>
+
+      <!-- Nothing taken yet -->
+      <section class="ma-card ma-empty" *ngIf="!overall.total">
+        <mat-icon>event_available</mat-icon>
+        <h2>No attendance yet</h2>
+        <p>Your calendar, days missed and tips will show here once your class starts taking attendance.</p>
+      </section>
+    </aside>
+  </div>
 </div>

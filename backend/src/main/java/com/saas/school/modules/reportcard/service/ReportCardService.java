@@ -2269,7 +2269,16 @@ public class ReportCardService {
              Document doc = new Document(pdf, PageSize.A4)) {
 
             doc.setMargins(28, 32, 28, 32);
-            Tenant tenant = tenantRepository.findById(tenantId).orElse(null);
+            // Tenants live in the central DB: clear the tenant context for the
+            // lookup (as the per-exam PDF does), then put it back.
+            String currentTenant = com.saas.school.config.mongodb.TenantContext.getTenantId();
+            com.saas.school.config.mongodb.TenantContext.clear();
+            Tenant tenant;
+            try {
+                tenant = tenantRepository.findById(tenantId).orElse(null);
+            } finally {
+                if (currentTenant != null) com.saas.school.config.mongodb.TenantContext.setTenantId(currentTenant);
+            }
             String schoolName = tenant != null ? tenant.getSchoolName() : "School";
 
             // Header
@@ -2387,12 +2396,14 @@ public class ReportCardService {
                 }
                 doc.add(rollup);
             }
-
-            return baos.toByteArray();
         } catch (Exception e) {
             logger.error("Failed to render Final PDF for studentId={}: {}", studentId, e.getMessage(), e);
             throw new RuntimeException("Failed to generate Final PDF: " + e.getMessage(), e);
         }
+        // Read the bytes only after the document is closed: closing writes the
+        // end of the file. Reading them inside the block sent a cut-off PDF
+        // that viewers could not open ("Failed to load PDF document").
+        return baos.toByteArray();
     }
 
     // ── Per-component aggregation helpers ─────────────────────────────

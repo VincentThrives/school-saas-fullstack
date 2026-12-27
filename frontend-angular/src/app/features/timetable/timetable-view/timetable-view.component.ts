@@ -11,6 +11,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatChipsModule } from '@angular/material/chips';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { DragScrollDirective } from '../../../shared/directives/drag-scroll.directive';
+import { StudentTimetableComponent } from '../student-timetable/student-timetable.component';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SubjectService } from '../../../core/services/subject.service';
@@ -38,6 +39,7 @@ import {
     MatChipsModule,
     PageHeaderComponent,
     DragScrollDirective,
+    StudentTimetableComponent,
   ],
   templateUrl: './timetable-view.component.html',
   styleUrl: './timetable-view.component.scss',
@@ -56,6 +58,10 @@ export class TimetableViewComponent implements OnInit {
   isTeacherView = false;
   isStudentView = false;
   teacherTimetables: Timetable[] = [];
+  /** Goes up when subject or teacher names arrive, so the student view redraws with them. */
+  namesVersion = 0;
+  /** False until the first timetable request has been made, so students see a spinner, not "not ready". */
+  timetableAsked = false;
 
   days: string[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -82,6 +88,8 @@ export class TimetableViewComponent implements OnInit {
           this.selectedAcademicYearId = params['academicYearId'];
           this.onClassChange();
           this.loadTimetable();
+        } else {
+          this.timetableAsked = true;
         }
       });
     });
@@ -100,6 +108,10 @@ export class TimetableViewComponent implements OnInit {
 
   get selectedSectionName(): string {
     return this.sections.find(s => s.sectionId === this.selectedSectionId)?.name || '';
+  }
+
+  get selectedYearLabel(): string {
+    return this.academicYears.find(y => y.academicYearId === this.selectedAcademicYearId)?.label || '';
   }
 
   onClassChange(resetSection = false): void {
@@ -125,6 +137,7 @@ export class TimetableViewComponent implements OnInit {
 
   loadTimetable(): void {
     if (!this.selectedClassId || !this.selectedSectionId || !this.selectedAcademicYearId) return;
+    this.timetableAsked = true;
     this.isLoading = true;
     this.api.getTimetable(this.selectedClassId, this.selectedSectionId, this.selectedAcademicYearId).subscribe({
       next: (res) => {
@@ -172,6 +185,7 @@ export class TimetableViewComponent implements OnInit {
               }
             });
           });
+          this.namesVersion++;
         },
       });
     }
@@ -199,6 +213,7 @@ export class TimetableViewComponent implements OnInit {
               }
             });
           });
+          this.namesVersion++;
         },
       });
     }

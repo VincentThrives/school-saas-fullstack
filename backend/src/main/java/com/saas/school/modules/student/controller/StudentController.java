@@ -92,6 +92,16 @@ public class StudentController {
                 studentService.getMySubjectAttendanceDetail(userId, subjectId)));
     }
 
+    /** Every attendance mark for the logged-in student this year (calendar on My Attendance). */
+    @GetMapping("/me/attendance/days")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ResponseEntity<ApiResponse<MyAttendanceDays>> meAttendanceDays(
+            @AuthenticationPrincipal String userId,
+            @RequestParam(required = false) String academicYearId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                studentService.getMyAttendanceDays(userId, academicYearId)));
+    }
+
     /** One-call endpoint used by the teacher's "My Students" page. */
     @GetMapping("/my-class")
     @PreAuthorize("hasAnyRole('TEACHER','PRINCIPAL','SCHOOL_ADMIN')")

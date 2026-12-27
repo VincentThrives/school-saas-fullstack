@@ -1,4 +1,197 @@
-<div class="events-list-container">
+<!-- Students get a calendar-style page; admins, teachers and parents keep the cards below. -->
+<div class="nv-page ev" *ngIf="isStudentView">
+  <!-- ── One compact row: title, year, month, refresh ── -->
+  <header class="ev-top">
+    <div class="ev-top__title">
+      <span class="nv-head__icon"><mat-icon>celebration</mat-icon></span>
+      <h1>Events &amp; holidays</h1>
+    </div>
+
+    <div class="ev-top__filters">
+      <label class="ev-pick ev-pick--year">
+        <span class="ev-pick__label">Year</span>
+        <mat-select class="nv-select" panelClass="nv-select-panel" aria-label="Academic year"
+                    [(ngModel)]="selectedAcademicYearId" (selectionChange)="onFilterChange()">
+          <mat-select-trigger>{{ selectedYear?.label || 'All years' }}<span class="ev-pick__now" *ngIf="selectedYear?.current"> (Current)</span></mat-select-trigger>
+          <mat-option value="">All years</mat-option>
+          <mat-option *ngFor="let ay of academicYears" [value]="ay.academicYearId">
+            {{ ay.label }}{{ ay.current ? ' (Current)' : '' }}
+          </mat-option>
+        </mat-select>
+      </label>
+
+      <label class="ev-pick ev-pick--month">
+        <span class="ev-pick__label">Month</span>
+        <mat-select class="nv-select" panelClass="nv-select-panel" aria-label="Month"
+                    [(ngModel)]="selectedMonth" (selectionChange)="onStudentMonthChange()">
+          <mat-option *ngFor="let m of months" [value]="m.value">{{ m.label }}</mat-option>
+        </mat-select>
+      </label>
+    </div>
+
+    <button type="button" class="nv-icon-btn ev-refresh" matTooltip="Refresh" aria-label="Refresh"
+            [class.is-busy]="!bothLoaded" (click)="refresh()">
+      <mat-icon>refresh</mat-icon>
+    </button>
+  </header>
+
+  <div class="nv-loading" *ngIf="!bothLoaded && !yearMonths.length"><mat-spinner diameter="36"></mat-spinner></div>
+
+  <div class="ev-stage" *ngIf="bothLoaded || yearMonths.length">
+    <!-- ── Poster: what's next, with a flip-clock countdown ── -->
+    <section class="ev-poster" *ngIf="nextUp as n; else caughtUp" [attr.data-type]="n.type" [attr.data-state]="n.state"
+             [attr.aria-label]="(n.kind === 'holiday' ? 'Next holiday: ' : 'Next event: ') + n.e.title + ', ' + n.status">
+      <mat-icon class="ev-poster__art" aria-hidden="true">{{ n.icon }}</mat-icon>
+      <div class="ev-poster__head">
+        <span class="ev-poster__label">
+          <ng-container *ngIf="n.state === 'now'; else nextLabel">{{ n.kind === 'holiday' ? 'Holiday today' : 'Happening today' }}</ng-container>
+          <ng-template #nextLabel>{{ n.kind === 'holiday' ? 'Next holiday' : 'Next event' }}</ng-template>
+        </span>
+        <span class="ev-poster__tag">{{ n.kind === 'holiday' ? (n.days > 1 ? n.days + ' days off' : 'Day off') : n.typeLabel }}</span>
+      </div>
+
+      <h2>{{ n.e.title }}</h2>
+      <p class="ev-poster__when"><mat-icon>{{ n.days > 1 ? 'date_range' : 'today' }}</mat-icon>{{ n.when }}</p>
+      <p class="ev-poster__desc" *ngIf="n.e.description">{{ n.e.description }}</p>
+
+      <div class="ev-poster__count" [ngSwitch]="true">
+        <ng-container *ngSwitchCase="n.state === 'now'">
+          <span class="ev-live"><i aria-hidden="true"></i>{{ n.days > 1 ? 'On now' : 'Today' }}</span>
+          <small *ngIf="n.days > 1">till {{ n.end | date: 'EEE d MMM' }}</small>
+        </ng-container>
+        <ng-container *ngSwitchCase="n.diff === 1">
+          <span class="ev-live ev-live--soon">Tomorrow</span>
+        </ng-container>
+        <ng-container *ngSwitchDefault>
+          <span class="ev-flip" aria-hidden="true"><b *ngFor="let d of n.digits; let i = index" [style.--i]="i">{{ d }}</b></span>
+          <small>days<br>to go</small>
+        </ng-container>
+      </div>
+
+      <button type="button" class="ev-poster__also" *ngIf="nextOther as o"
+              (click)="setStudentTab(o.kind === 'holiday' ? 'holidays' : 'events')">
+        <mat-icon>{{ o.icon }}</mat-icon>
+        <span><b>{{ o.kind === 'holiday' ? 'Next holiday' : 'Next event' }}:</b> {{ o.e.title }} · {{ o.dow }} {{ o.start.getDate() }} {{ o.mon }} · {{ statusInline(o) }}</span>
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+    </section>
+
+    <!-- Nothing still to come: say so, and show the last thing that happened. -->
+    <ng-template #caughtUp>
+      <section class="ev-poster ev-poster--done" data-type="DONE">
+        <mat-icon class="ev-poster__art" aria-hidden="true">event_available</mat-icon>
+        <div class="ev-poster__head"><span class="ev-poster__label">All caught up</span></div>
+        <h2>Nothing new after today</h2>
+        <p class="ev-poster__desc">{{ nothingNextText }}</p>
+        <p class="ev-poster__last" *ngIf="lastPast as l">
+          <mat-icon>history</mat-icon>
+          <span>Last one: <b>{{ l.e.title }}</b> · {{ l.dow }} {{ l.start.getDate() }} {{ l.mon }}</span>
+        </p>
+      </section>
+    </ng-template>
+
+    <!-- ── Year at a glance: every month, every holiday and event ── -->
+    <section class="ev-year" *ngIf="yearMonths.length" aria-label="Year at a glance">
+      <header class="ev-year__head">
+        <h3>{{ yearTitle }}</h3>
+        <span class="ev-year__legend" aria-hidden="true"><i class="is-hol"></i>Holiday<i class="is-ev"></i>Event</span>
+        <span class="ev-year__done" *ngIf="yearDoneText">{{ yearDoneText }}</span>
+      </header>
+      <div class="ev-year__scroll" #yearScroll>
+        <div class="ev-year__grid" [style.--n]="yearMonths.length">
+          <button type="button" class="ev-mon" *ngFor="let mo of yearMonths" [attr.data-state]="mo.state"
+                  [class.is-picked]="mo.picked" [attr.aria-pressed]="mo.picked" [attr.aria-label]="mo.aria"
+                  (click)="pickMonth(mo)">
+            <span class="ev-mon__name">{{ mo.label }}<small *ngIf="mo.yearTag">{{ mo.yearTag }}</small></span>
+            <span class="ev-mon__marks">
+              <i *ngFor="let k of mo.marks" class="ev-mark" [class.is-hol]="k.kind === 'holiday'" [attr.data-type]="k.type"
+                 [matTooltip]="k.title">{{ k.day }}</i>
+              <em *ngIf="mo.more">+{{ mo.more }}</em>
+            </span>
+            <span class="ev-mon__now" *ngIf="mo.state === 'now'">Now</span>
+          </button>
+          <!-- Inside the grid so it scrolls with the months on phones. -->
+          <div class="ev-year__track" aria-hidden="true">
+            <span class="ev-year__fill" [style.width.%]="yearFill"></span>
+            <span class="ev-year__today" *ngIf="yearFill > 0 && yearFill < 100" [style.left.%]="yearFill"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ── Events / holidays switch ── -->
+  <div class="ev-bar">
+    <div class="nv-segment ev-switch" role="group" aria-label="Show events or holidays">
+      <button type="button" [attr.aria-pressed]="studentTab === 'events'" (click)="setStudentTab('events')">
+        <mat-icon>event</mat-icon>Events<span class="ev-switch__n">{{ evCount.events }}</span>
+      </button>
+      <button type="button" [attr.aria-pressed]="studentTab === 'holidays'" (click)="setStudentTab('holidays')">
+        <mat-icon>beach_access</mat-icon>Holidays<span class="ev-switch__n">{{ evCount.holidays }}</span>
+      </button>
+    </div>
+    <button type="button" class="ev-clear" *ngIf="selectedMonth" (click)="selectedMonth = ''; onStudentMonthChange()">
+      {{ monthLabel }}<mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <!-- ── Tickets, month by month ── -->
+  <ng-container *ngIf="studentTab === 'events' ? isLoading : isLoadingHolidays; else evList">
+    <div class="nv-loading"><mat-spinner diameter="36"></mat-spinner></div>
+  </ng-container>
+
+  <ng-template #evList>
+    <ng-container *ngIf="evLists[studentTab] as L">
+      <div class="nv-empty ev-empty" *ngIf="!L.upcomingCount && !L.pastCount">
+        <mat-icon>{{ studentTab === 'holidays' ? 'beach_access' : 'event_busy' }}</mat-icon>
+        <h3>{{ studentTab === 'holidays' ? 'No holidays' : 'No events' }} {{ forWhen }}</h3>
+        <p>The school has not added any {{ studentTab === 'holidays' ? 'holidays' : 'events' }} here yet. Try another month or year.</p>
+      </div>
+
+      <ng-container *ngIf="L.upcomingCount">
+        <h3 class="ev-section">Coming up <span>{{ L.upcomingCount }}</span></h3>
+        <ng-container *ngTemplateOutlet="groupsTpl; context: { groups: L.upcoming }"></ng-container>
+      </ng-container>
+
+      <ng-container *ngIf="L.pastCount">
+        <h3 class="ev-section ev-section--past">Already over <span>{{ L.pastCount }}</span></h3>
+        <ng-container *ngTemplateOutlet="groupsTpl; context: { groups: L.past }"></ng-container>
+      </ng-container>
+    </ng-container>
+  </ng-template>
+
+  <ng-template #groupsTpl let-groups="groups">
+    <section class="ev-group" *ngFor="let g of groups">
+      <h4 class="ev-group__head">{{ g.label }}<span>{{ g.count }}</span></h4>
+      <ol class="ev-tickets">
+        <li class="ev-ticket" *ngFor="let it of g.items; trackBy: trackItem; let i = index" [style.--i]="i"
+            [attr.data-type]="it.type" [attr.data-state]="it.state">
+          <div class="ev-ticket__stub" aria-hidden="true">
+            <small>{{ it.mon }}</small><b>{{ it.day }}</b><small>{{ it.dow }}</small>
+          </div>
+          <div class="ev-ticket__body">
+            <h5><mat-icon aria-hidden="true">{{ it.icon }}</mat-icon><span>{{ it.e.title }}</span></h5>
+            <p *ngIf="it.e.description">{{ it.e.description }}</p>
+            <div class="ev-ticket__meta">
+              <span class="ev-tag">{{ it.kind === 'holiday' ? (it.days > 1 ? it.days + ' days off' : 'Day off') : it.typeLabel }}</span>
+              <!-- Single days already show on the stub. -->
+              <span class="ev-ticket__when" *ngIf="it.days > 1"><mat-icon>date_range</mat-icon>{{ it.when }}</span>
+              <span class="ev-status ev-status--inline" [attr.data-state]="it.state">
+                <i *ngIf="it.state === 'now'" aria-hidden="true"></i>{{ it.status }}
+              </span>
+            </div>
+          </div>
+          <span class="ev-status ev-status--side" [attr.data-state]="it.state">
+            <i *ngIf="it.state === 'now'" aria-hidden="true"></i>
+            <mat-icon *ngIf="it.state === 'past'" aria-hidden="true">check_circle</mat-icon>{{ it.status }}
+          </span>
+        </li>
+      </ol>
+    </section>
+  </ng-template>
+</div>
+
+<div class="events-list-container" *ngIf="!isStudentView">
   <app-page-header
     title="Events & Holidays"
     subtitle="Manage school events and holidays"

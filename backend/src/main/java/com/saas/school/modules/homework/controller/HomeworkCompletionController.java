@@ -122,4 +122,14 @@ public class HomeworkCompletionController {
             @AuthenticationPrincipal String userId) {
         return ResponseEntity.ok(ApiResponse.success(service.statusForUser(homeworkIds, userId)));
     }
+
+    /** Student's own entry per homework — status plus the teacher's
+     *  remark and when it was marked. Read-only. */
+    @PostMapping("/my-entries")
+    @PreAuthorize("hasAnyRole('STUDENT','PARENT')")
+    public ResponseEntity<ApiResponse<Map<String, HomeworkCompletionService.MyEntry>>> myEntries(
+            @RequestBody java.util.List<String> homeworkIds,
+            @AuthenticationPrincipal String userId) {
+        return ResponseEntity.ok(ApiResponse.success(service.myEntriesForUser(homeworkIds, userId)));
+    }
 }

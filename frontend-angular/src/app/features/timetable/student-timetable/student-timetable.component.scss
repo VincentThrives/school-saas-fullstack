@@ -1,0 +1,455 @@
+// Student timetable. Colours come from the --nv-* and --brand-* tokens, so it
+// follows the chosen theme and dark mode like the rest of the app.
+
+:host { display: block; }
+
+.st-head { margin-bottom: 14px; }
+
+// On phones Print and Download stay small icons beside the title.
+@media (max-width: 599px) {
+  .st-head { flex-wrap: nowrap; gap: 12px; }
+  .st-head .nv-head__text { flex: 1 1 0; }
+
+  .st-actions {
+    flex-wrap: nowrap;
+    width: auto !important;
+
+    .nv-btn { min-width: 40px; padding: 0 10px; }
+    .nv-btn span { display: none; }
+  }
+}
+
+.st-card {
+  min-width: 0;
+  border: 1px solid var(--nv-line);
+  border-radius: 18px;
+  background: var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+  animation: st-rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.st-off { display: none; }
+
+.st-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 40px 20px;
+  text-align: center;
+
+  mat-icon { width: 36px; height: 36px; color: var(--nv-ink-3); font-size: 36px; }
+  b { color: var(--nv-ink); font-size: 1rem; }
+  p { max-width: 360px; margin: 0; color: var(--nv-ink-2); font-size: 0.875rem; }
+}
+
+// ── Day tabs and the Day / Week switch ──────────────────────────────────
+
+.st-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+
+  @media (max-width: 599px) {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  &__note {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--nv-ink-2);
+    font-size: 0.8125rem;
+
+    i { width: 12px; height: 12px; border: 1px solid rgba(var(--brand-rgb), 0.45); border-radius: 4px; background: var(--nv-primary-soft); }
+  }
+}
+
+.st-switch {
+  flex: none;
+  align-self: center;
+
+  button { display: inline-flex; align-items: center; gap: 6px; }
+  mat-icon { width: 16px; height: 16px; font-size: 16px; }
+}
+
+.st-tabs {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar { display: none; }
+
+  @media (max-width: 599px) {
+    margin: 0 -12px;
+    padding: 2px 12px;
+    scroll-padding-inline: 12px;
+  }
+
+  button {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    min-width: 64px;
+    padding: 8px 12px;
+    border: 1px solid var(--nv-line);
+    border-radius: 14px;
+    background: var(--nv-surface);
+    color: var(--nv-ink);
+    font: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+
+    b { font-size: 0.9375rem; font-weight: 700; }
+    small { color: var(--nv-ink-3); font-size: 0.6875rem; font-weight: 600; white-space: nowrap; }
+
+    &:hover { border-color: rgba(var(--brand-rgb), 0.5); }
+    &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; }
+
+    &.is-today small { color: var(--nv-primary-ink); }
+
+    &[aria-selected='true'] {
+      border-color: transparent;
+      background: var(--nv-primary-fill);
+      box-shadow: 0 6px 16px rgba(var(--brand-rgb), 0.22);
+
+      b, small { color: var(--nv-on-primary); }
+    }
+  }
+}
+
+// ── One day ─────────────────────────────────────────────────────────────
+
+.st-day {
+  padding: 16px 18px 18px;
+
+  &__head {
+    margin-bottom: 14px;
+
+    h2 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      color: var(--nv-ink);
+      font-size: 1.125rem;
+      font-weight: 700;
+    }
+
+    p { margin: 2px 0 0; color: var(--nv-ink-2); font-size: 0.8125rem; }
+  }
+}
+
+.st-pill, .st-now {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--nv-primary-fill);
+  color: var(--nv-on-primary);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.st-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 70px 20px minmax(0, 1fr);
+    align-items: start;
+    gap: 0 10px;
+    padding-bottom: 8px;
+
+    // The line joining the dots.
+    &::before {
+      content: '';
+      position: absolute;
+      top: 16px;
+      bottom: -4px;
+      left: 89px;
+      width: 2px;
+      background: var(--nv-line);
+    }
+
+    &:last-child { padding-bottom: 0; }
+    &:last-child::before { display: none; }
+  }
+
+  &__time {
+    padding-top: 9px;
+    color: var(--nv-ink);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    white-space: nowrap;
+
+    small { display: block; color: var(--nv-ink-3); font-size: 0.75rem; font-weight: 500; }
+  }
+
+  &__dot {
+    position: relative;
+    z-index: 1;
+    justify-self: center;
+    width: 12px;
+    height: 12px;
+    margin-top: 13px;
+    border: 2px solid var(--nv-primary);
+    border-radius: 50%;
+    background: var(--nv-surface);
+  }
+
+  &__card {
+    min-width: 0;
+    padding: 9px 12px;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    background: var(--nv-surface-2);
+  }
+
+  &__top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    b {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      color: var(--nv-ink);
+      font-size: 0.9375rem;
+      font-weight: 700;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    > mat-icon { flex: none; width: 18px; height: 18px; color: var(--nv-amber-ink); font-size: 18px; }
+  }
+
+  &__n { flex: none; color: var(--nv-ink-3); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin: 4px 0 0;
+    color: var(--nv-ink-2);
+    font-size: 0.8125rem;
+
+    span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+    mat-icon { flex: none; width: 15px; height: 15px; color: var(--nv-ink-3); font-size: 15px; }
+  }
+
+  &__bar {
+    height: 4px;
+    margin-top: 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(var(--brand-rgb), 0.18);
+
+    span { display: block; height: 100%; border-radius: inherit; background: var(--nv-primary); transition: width 0.6s ease; }
+  }
+
+  // Free periods: a slim dashed row.
+  li[data-kind='free'] {
+    .st-list__card { padding: 6px 12px; border: 1px dashed var(--nv-line); background: transparent; }
+    .st-list__top b { color: var(--nv-ink-3); font-weight: 500; }
+    .st-list__dot { border-color: var(--nv-field-line); }
+  }
+
+  // Lunch: a warm slim row.
+  li[data-kind='lunch'] {
+    .st-list__card { padding: 6px 12px; background: var(--nv-amber-soft); }
+    .st-list__top b { color: var(--nv-amber-ink); font-weight: 600; }
+    .st-list__dot { border-color: var(--nv-amber); }
+  }
+
+  // Today only: past classes fade, the class now stands out.
+  li[data-state='past'] {
+    .st-list__card, .st-list__time { opacity: 0.55; }
+    .st-list__dot { border-color: var(--nv-field-line); background: var(--nv-field-line); }
+  }
+
+  li[data-state='now'][data-kind='class'] {
+    .st-list__card {
+      border-color: rgba(var(--brand-rgb), 0.45);
+      background: var(--nv-primary-soft);
+      box-shadow: 0 6px 18px rgba(var(--brand-rgb), 0.18);
+    }
+
+    .st-list__dot { background: var(--nv-primary); box-shadow: 0 0 0 4px rgba(var(--brand-rgb), 0.2); }
+  }
+
+  @media (max-width: 599px) {
+    li { grid-template-columns: 62px 16px minmax(0, 1fr); gap: 0 8px; }
+    li::before { left: 77px; }
+  }
+}
+
+// ── The whole week ──────────────────────────────────────────────────────
+
+.st-week { overflow: hidden; }
+
+.st-week__scroll { overflow-x: auto; }
+
+.st-grid {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+
+  th, td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--nv-line);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    padding: 12px 10px;
+    background: var(--nv-surface-2);
+    color: var(--nv-ink-2);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+
+    small {
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--nv-primary-fill);
+      color: var(--nv-on-primary);
+      font-size: 0.625rem;
+    }
+
+    &.is-today { background: var(--nv-primary-soft); color: var(--nv-primary-ink); }
+  }
+
+  // Period number and the usual time.
+  &__p {
+    width: 128px;
+    border-right: 1px solid var(--nv-line);
+
+    b { display: block; color: var(--nv-ink); font-size: 0.9375rem; }
+    small { display: block; color: var(--nv-ink-3); font-size: 0.6875rem; font-weight: 500; white-space: nowrap; }
+  }
+
+  tbody th.st-grid__p { background: var(--nv-surface); }
+
+  td {
+    color: var(--nv-ink);
+
+    b {
+      display: -webkit-box;
+      overflow: hidden;
+      font-size: 0.8125rem;
+      font-weight: 700;
+      line-height: 1.3;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    > span { display: block; overflow: hidden; margin-top: 2px; color: var(--nv-ink-2); font-size: 0.75rem; text-overflow: ellipsis; white-space: nowrap; }
+
+    &.is-today { background: rgba(var(--brand-rgb), 0.07); }
+
+    &.is-now {
+      background: var(--nv-primary-soft);
+      box-shadow: inset 3px 0 0 var(--nv-primary);
+    }
+  }
+
+  &__free { color: var(--nv-ink-3) !important; font-size: 0.75rem !important; }
+
+  &__time {
+    display: block;
+    margin-top: 3px;
+    color: var(--nv-ink-3);
+    font-size: 0.6875rem;
+    white-space: nowrap;
+  }
+
+  &__lunchnote {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 4px;
+    color: var(--nv-amber-ink);
+    font-size: 0.6875rem;
+    font-weight: 600;
+
+    mat-icon { width: 13px; height: 13px; font-size: 13px; }
+  }
+
+  &__lunch td {
+    padding: 6px 10px;
+    background: var(--nv-amber-soft);
+    color: var(--nv-amber-ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-align: center;
+
+    mat-icon { width: 15px; height: 15px; margin-right: 6px; font-size: 15px; vertical-align: -3px; }
+  }
+
+  tbody tr:last-child > * { border-bottom: 0; }
+}
+
+// ── Print: the full week, no buttons ────────────────────────────────────
+
+@media print {
+  // Dark ink on paper, even when the app is in dark mode.
+  :host {
+    --nv-ink: #1A1A1A;
+    --nv-ink-2: #444444;
+    --nv-ink-3: #6B6B6B;
+    --nv-surface: #FFFFFF;
+    --nv-surface-2: #F3F3F3;
+    --nv-line: #D9D9D9;
+    --nv-page: #FFFFFF;
+  }
+
+  .nv-page { margin: 0; padding: 0; min-height: 0; background: #FFFFFF; }
+  .st-actions, .st-bar, .st-day, .nv-head__icon { display: none !important; }
+
+  .st-week, .st-week.st-off {
+    display: block !important;
+    border: 0;
+    box-shadow: none;
+    animation: none;
+  }
+
+  .st-week__scroll { overflow: visible; }
+  .st-grid { min-width: 0; font-size: 11px; }
+  .st-grid thead th { position: static; padding: 8px 6px; }
+  .st-grid th, .st-grid td { padding: 6px; }
+  .st-grid__p { width: 92px; }
+  .st-grid__p small, .st-grid__time { white-space: normal; }
+  .st-grid td.is-today, .st-grid td.is-now, .st-grid thead th.is-today { background: transparent; box-shadow: none; }
+  .st-grid thead th small { display: none; }
+}
+
+@keyframes st-rise { from { opacity: 0; transform: translateY(8px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

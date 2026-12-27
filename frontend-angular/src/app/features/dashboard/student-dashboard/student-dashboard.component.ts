@@ -1,364 +1,456 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { MatListModule } from '@angular/material/list';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatTableModule } from '@angular/material/table';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { StatCardComponent } from '../../../shared/components/stat-card/stat-card.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { ApiService } from '../../../core/services/api.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { SubjectService } from '../../../core/services/subject.service';
 
-interface ScheduleRow {
-  periodNumber: number;
-  startTime: string;
-  endTime: string;
-  subjectName: string;
-  teacherName: string;
+/** One period of today's timetable. Times are kept as written and also as minutes since midnight. */
+interface Period {
+  n: number;
+  start: string;
+  end: string;
+  startMin: number;
+  endMin: number;
+  subject: string;
+  teacher: string;
   room: string;
+  /** No subject or activity in this slot. */
+  free: boolean;
 }
 
-interface RecentMarkRow {
+interface MarkRow {
   exam: string;
+  subject: string;
   marks: number;
-  total: number;
+  max: number;
+  pct: number;
   grade: string;
+  date: string;
 }
 
-interface McqRow {
-  examId: string;
+interface UpcomingRow {
   title: string;
-  duration: number;
-  subjectName: string;
-}
-
-interface UpcomingEventRow {
-  id: string;
-  title: string;
-  date: string;       // ISO yyyy-MM-dd
+  date: string;
   kind: 'event' | 'holiday';
-  description?: string;
+  day: string;
+  month: string;
+  when: string;
 }
 
+interface SubjectAttendance { name: string; pct: number; present: number; total: number }
+
+interface QuickLink { icon: string; label: string; path: string; badge?: number; feature?: string }
+
+type Tone = 'good' | 'watch' | 'low' | 'none';
+
+/** Attendance needed to sit exams in most schools. */
+const TARGET = 75;
+
+/**
+ * The student's home screen. It answers "what do I need to know right now?"
+ * first: a short brief for today, the class happening now or next, and how
+ * attendance stands against 75%. Timetable, homework, marks and upcoming days
+ * follow, each linking to its full page.
+ */
 @Component({
   selector: 'app-student-dashboard',
   standalone: true,
-  imports: [
-    CommonModule,
-    RouterLink,
-    MatCardModule,
-    MatIconModule,
-    MatListModule,
-    MatChipsModule,
-    MatTableModule,
-    MatProgressSpinnerModule,
-    StatCardComponent,
-    PageHeaderComponent,
-  ],
+  imports: [CommonModule, RouterLink, MatIconModule, MatProgressSpinnerModule],
   templateUrl: './student-dashboard.component.html',
   styleUrl: './student-dashboard.component.scss',
 })
-export class StudentDashboardComponent implements OnInit {
+export class StudentDashboardComponent implements OnInit, OnDestroy {
   isLoading = true;
 
-  stats = {
-    attendancePercentage: 0,
-    unreadNotifications: 0,
-    /** Homework rows the student has for today. Feeds the dashboard
-     *  Homework tile; tapping the tile goes to /homework. */
-    todaysHomework: 0,
-    /** How many of today's homework this student has been marked done
-     *  on. Drives the "N pending, M done" line under the tile. */
-    todaysHomeworkDone: 0,
-  };
+  firstName = '';
+  classLine = '';
 
-  /** Student's first name for the personalised "Hi, Ravi" greeting
-   *  at the top of the dashboard. Falls back to empty string so the
-   *  header renders "Hi, Student" gracefully before the profile
-   *  fetch completes. */
-  studentFirstName = '';
+  attendance = { pct: 0, present: 0, absent: 0, late: 0, total: 0 };
+  homework = { total: 0, done: 0 };
+  unread = 0;
 
-  /** Name half of the header greeting — bold, primary size. */
-  get greetingName(): string {
-    return `Hi, ${this.studentFirstName || 'Student'}`;
-  }
+  periods: Period[] = [];
+  marks: MarkRow[] = [];
+  upcoming: UpcomingRow[] = [];
+  subjects: SubjectAttendance[] = [];
+  /** Only schools that take attendance per subject get the subject card. */
+  subjectWise = false;
 
-  /** Time-of-day tail — rendered as a smaller, muted line next to
-   *  the name so the whole greeting reads as one visual unit but the
-   *  emphasis stays on the student's name. */
-  get greetingTail(): string {
-    const h = new Date().getHours();
-    if (h < 12) return 'Good morning!';
-    if (h < 17) return 'Good afternoon!';
-    return 'Good evening!';
-  }
+  /** Minutes since midnight, refreshed every half minute so "now" and "next" stay right. */
+  now = minutesNow();
+  private timer?: ReturnType<typeof setInterval>;
 
-  /** Refresh the tile's "M done" number after the notification list
-   *  fetch. Two-step because the batched status endpoint needs the
-   *  actual notificationIds — we ask for a fuller page here (size 50,
-   *  same page the Homework page uses) so we can count. */
-  private loadTodaysHomeworkDoneCount(todayStr: string): void {
-    this.api.getHomeworkNotifications(todayStr, 0, 50, false).subscribe({
-      next: (res) => {
-        const rows = (res?.data as any)?.content || [];
-        const ids = rows.map((r: any) => r.notificationId).filter(Boolean);
-        if (ids.length === 0) { this.stats.todaysHomeworkDone = 0; return; }
-        this.api.getMyHomeworkStatusBatch(ids).subscribe({
-          next: (statusRes) => {
-            const map = (statusRes?.data as any) || {};
-            this.stats.todaysHomeworkDone = Object.values(map).filter((v) => !!v).length;
-          },
-          error: () => { this.stats.todaysHomeworkDone = 0; },
-        });
-      },
-      error: () => { this.stats.todaysHomeworkDone = 0; },
-    });
-  }
+  /** Ring around the attendance figure: r = 52 in a 120 box. */
+  readonly ringLength = 2 * Math.PI * 52;
 
-  /** Short one-liner under the count. Shows pending / done breakdown
-   *  when the student has homework; falls back to "Nothing today"
-   *  when the day is clear. */
-  get homeworkSubtitle(): string {
-    const total = this.stats.todaysHomework;
-    const done = this.stats.todaysHomeworkDone;
-    if (total === 0) return 'Nothing today';
-    const pending = Math.max(0, total - done);
-    if (pending === 0) return `All ${total} done · tap`;
-    if (done === 0) return `${pending} to do · tap`;
-    return `${pending} pending, ${done} done`;
-  }
-
-  todaySchedule: ScheduleRow[] = [];
-  recentMarks: RecentMarkRow[] = [];
-  upcomingMcqExams: McqRow[] = [];
-  /** Upcoming events + holidays merged into one chronological list. */
-  upcomingEvents: UpcomingEventRow[] = [];
-  /** Same data, split for the two-column "Events & Holidays" card. */
-  upcomingEventsOnly: UpcomingEventRow[] = [];
-  upcomingHolidaysOnly: UpcomingEventRow[] = [];
-  /** Per-subject attendance breakdown shown in the right-side dashboard card. */
-  subjectAttendance: { subjectName: string; percentage: number; present: number; total: number }[] = [];
-
-  scheduleColumns = ['period', 'time', 'subject', 'teacher', 'room'];
-
-  private readonly DAY_KEYS = ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
-
-  constructor(
-    private api: ApiService,
-    private subjectService: SubjectService,
-  ) {}
+  constructor(private api: ApiService, private auth: AuthService, private subjectService: SubjectService) {}
 
   ngOnInit(): void {
-    // Today's date in yyyy-MM-dd for the homework filter — matches
-    // the backend @DateTimeFormat(ISO.DATE) parser.
-    const today = new Date();
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    this.timer = setInterval(() => (this.now = minutesNow()), 30_000);
+    this.load();
+  }
 
+  ngOnDestroy(): void {
+    clearInterval(this.timer);
+  }
+
+  // ── Header ────────────────────────────────────────────────────────────
+
+  get greeting(): string {
+    const h = new Date().getHours();
+    return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  }
+
+  get dateLine(): string {
+    return new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+
+  // ── Today's classes ───────────────────────────────────────────────────
+
+  get classes(): Period[] { return this.periods.filter(p => !p.free); }
+
+  get current(): Period | undefined {
+    return this.classes.find(p => p.startMin <= this.now && this.now < p.endMin);
+  }
+
+  get next(): Period | undefined {
+    return this.classes.find(p => p.startMin > this.now);
+  }
+
+  /** Where the school day is for this student. */
+  get dayState(): 'none' | 'before' | 'during' | 'between' | 'after' {
+    const list = this.classes;
+    if (!list.length) return 'none';
+    if (this.current) return 'during';
+    if (this.now < list[0].startMin) return 'before';
+    return this.next ? 'between' : 'after';
+  }
+
+  /** How far through the current class we are, 0–100. */
+  get currentProgress(): number {
+    const p = this.current;
+    if (!p || p.endMin <= p.startMin) return 0;
+    return Math.round(((this.now - p.startMin) / (p.endMin - p.startMin)) * 100);
+  }
+
+  periodState(p: Period): 'past' | 'now' | 'later' {
+    if (this.now >= p.endMin) return 'past';
+    return this.now >= p.startMin ? 'now' : 'later';
+  }
+
+  /** "in 25 min", "in 2 h 10 min". */
+  inTime(minutes: number): string {
+    if (minutes < 60) return `in ${minutes} min`;
+    const h = Math.floor(minutes / 60), m = minutes % 60;
+    return m ? `in ${h} h ${m} min` : `in ${h} h`;
+  }
+
+  // ── Attendance ────────────────────────────────────────────────────────
+
+  get attendanceTone(): Tone {
+    if (!this.attendance.total) return 'none';
+    const pct = this.attendance.pct;
+    return pct >= TARGET ? 'good' : pct >= 60 ? 'watch' : 'low';
+  }
+
+  get attendanceLabel(): string {
+    return { good: 'On track', watch: 'Needs care', low: 'Below 75%', none: 'Not started' }[this.attendanceTone];
+  }
+
+  /** What the student can do about it, in days. */
+  get attendanceAdvice(): string {
+    const { present, total } = this.attendance;
+    if (!total) return 'Attendance will show here once your class starts taking it.';
+    if ((present / total) * 100 < TARGET) {
+      const need = Math.ceil((TARGET / 100 * total - present) / (1 - TARGET / 100));
+      return `Attend the next ${need} ${need === 1 ? 'day' : 'days'} in a row to reach ${TARGET}%.`;
+    }
+    const spare = Math.floor(present / (TARGET / 100) - total);
+    return spare >= 1
+      ? `You can miss up to ${spare} ${spare === 1 ? 'day' : 'days'} and stay above ${TARGET}%.`
+      : `You are right at ${TARGET}%. Try not to miss a day.`;
+  }
+
+  get ringOffset(): number {
+    return this.ringLength * (1 - Math.min(100, Math.max(0, this.attendance.pct)) / 100);
+  }
+
+  // ── Homework ──────────────────────────────────────────────────────────
+
+  get homeworkPending(): number { return Math.max(0, this.homework.total - this.homework.done); }
+
+  get homeworkDonePct(): number {
+    return this.homework.total ? Math.round((this.homework.done / this.homework.total) * 100) : 0;
+  }
+
+  // ── Marks ─────────────────────────────────────────────────────────────
+
+  get marksAverage(): number | null {
+    if (!this.marks.length) return null;
+    return Math.round(this.marks.reduce((sum, m) => sum + m.pct, 0) / this.marks.length);
+  }
+
+  markTone(pct: number): Tone {
+    return pct >= 75 ? 'good' : pct >= 40 ? 'watch' : 'low';
+  }
+
+  pctTone(pct: number): Tone {
+    return pct >= TARGET ? 'good' : pct >= 60 ? 'watch' : 'low';
+  }
+
+  // ── Today's brief ─────────────────────────────────────────────────────
+
+  /** Two or three plain sentences about today, built from the data on this page. */
+  get brief(): { icon: string; text: string }[] {
+    const lines: { icon: string; text: string }[] = [];
+    const list = this.classes, n = list.length;
+
+    switch (this.dayState) {
+      case 'none':
+        lines.push({ icon: 'wb_sunny', text: 'No classes today.' });
+        break;
+      case 'before':
+        lines.push({ icon: 'schedule', text: `${n} ${n === 1 ? 'class' : 'classes'} today, starting with ${list[0].subject} at ${list[0].start}.` });
+        break;
+      case 'during': {
+        const left = list.filter(p => p.startMin > this.now).length;
+        lines.push({ icon: 'schedule', text: `You're in ${this.current!.subject} now. ${left ? `${left} more ${left === 1 ? 'class' : 'classes'} after this.` : 'This is the last class today.'}` });
+        break;
+      }
+      case 'between':
+        lines.push({ icon: 'schedule', text: `Next up: ${this.next!.subject} at ${this.next!.start}.` });
+        break;
+      case 'after':
+        lines.push({ icon: 'task_alt', text: n === 1 ? 'Today\'s class is over.' : `All ${n} classes are over for today.` });
+        break;
+    }
+
+    if (!this.homework.total) lines.push({ icon: 'menu_book', text: 'No homework given for today.' });
+    else if (this.homeworkPending) lines.push({ icon: 'menu_book', text: `${this.homeworkPending} homework ${this.homeworkPending === 1 ? 'task' : 'tasks'} still to finish.` });
+    else lines.push({ icon: 'menu_book', text: 'All of today\'s homework is done. Nice work!' });
+
+    // Attendance has its own card beside this, so the brief ends with what's coming.
+    const u = this.upcoming[0];
+    if (u) {
+      const when = /^(Today|Tomorrow|In )/.test(u.when) ? u.when.toLowerCase() : `on ${u.when}`;
+      lines.push({ icon: u.kind === 'holiday' ? 'beach_access' : 'event', text: `${u.title} ${when}.` });
+    }
+    return lines;
+  }
+
+  // ── Shortcuts ─────────────────────────────────────────────────────────
+
+  get quickLinks(): QuickLink[] {
+    const links: QuickLink[] = [
+      { icon: 'calendar_month', label: 'Timetable', path: '/timetable', feature: 'timetable' },
+      { icon: 'event_available', label: 'Attendance', path: '/my-attendance', feature: 'attendance' },
+      { icon: 'insights', label: 'Marks', path: '/my-marks', feature: 'exams' },
+      { icon: 'description', label: 'Report card', path: '/my-report-card', feature: 'report_cards' },
+      { icon: 'menu_book', label: 'Homework', path: '/homework', badge: this.homeworkPending, feature: 'notifications' },
+      { icon: 'celebration', label: 'Events', path: '/events', feature: 'events' },
+      { icon: 'notifications', label: 'Alerts', path: '/notifications', badge: this.unread, feature: 'notifications' },
+    ];
+    return links.filter(l => !l.feature || this.auth.isFeatureEnabled(l.feature));
+  }
+
+  // ── Loading ───────────────────────────────────────────────────────────
+
+  private load(): void {
+    const today = isoToday();
     forkJoin({
       me: this.api.getMyStudentProfile().pipe(catchError(() => of({ data: null } as any))),
       summary: this.api.getMyProfileSummary().pipe(catchError(() => of({ data: null } as any))),
-      mcq: this.api.getAvailableMcqExams().pipe(catchError(() => of({ data: [] as any[] } as any))),
       unread: this.api.getUnreadNotificationCount().pipe(catchError(() => of({ data: 0 } as any))),
-      events: this.api.getEvents().pipe(catchError(() => of({ data: [] as any[] } as any))),
-      holidays: this.api.getHolidays().pipe(catchError(() => of({ data: [] as any[] } as any))),
-      homework: this.api.getHomeworkNotifications(todayStr, 0, 1)
+      events: this.api.getEvents().pipe(catchError(() => of({ data: [] } as any))),
+      holidays: this.api.getHolidays().pipe(catchError(() => of({ data: [] } as any))),
+      homework: this.api.getHomeworkNotifications(today, 0, 1)
         .pipe(catchError(() => of({ data: { content: [], totalElements: 0 } } as any))),
-    }).subscribe(({ me, summary, mcq, unread, events, holidays, homework }) => {
+      mode: this.api.getAttendanceMode().pipe(catchError(() => of({ data: { mode: 'DAY_WISE' } } as any))),
+    }).subscribe(({ me, summary, unread, events, holidays, homework, mode }) => {
+      this.subjectWise = mode?.data?.mode === 'SUBJECT_WISE';
       const profile = me?.data as any;
-      // First name feeds the personalised "Hi, <name>" header title.
-      this.studentFirstName = (profile?.firstName || '').trim();
-      this.stats.attendancePercentage = (summary?.data as any)?.attendance?.overall?.percentage ?? 0;
-      this.stats.unreadNotifications = (unread?.data as any) ?? 0;
-      // totalElements gives the true count even though we asked for
-      // just 1 row (page size 1) — cheap way to get "how many today?"
-      this.stats.todaysHomework = (homework?.data as any)?.totalElements ?? 0;
-      // Follow-up: fetch every id for today so we can batch the
-      // done/pending status and show "N pending, M done" on the tile.
-      if (this.stats.todaysHomework > 0) {
-        this.loadTodaysHomeworkDoneCount(todayStr);
-      } else {
-        this.stats.todaysHomeworkDone = 0;
-      }
+      const data = summary?.data as any;
+      const info = data?.student || {};
 
-      // Subject-wise attendance for the dashboard "Attendance Overview" card
-      const bySubject: any[] = (summary?.data as any)?.attendance?.bySubject || [];
-      this.subjectAttendance = bySubject
-        .map((s) => ({
-          subjectName: s.subjectName || s.subjectId || '-',
-          percentage: s.percentage ?? 0,
-          present: s.present ?? 0,
-          total: s.total ?? 0,
-        }))
-        .sort((a, b) => a.subjectName.localeCompare(b.subjectName));
+      this.firstName = (profile?.firstName || '').trim() || (info.name || '').split(' ')[0] || '';
+      this.classLine = [
+        [info.className || profile?.className, info.sectionName || profile?.sectionName].filter(Boolean).join(' · '),
+        info.rollNumber || profile?.rollNumber ? `Roll ${info.rollNumber || profile?.rollNumber}` : '',
+      ].filter(Boolean).join('  ·  ');
 
-      // Recent marks (top 5 from profile-summary's exams)
-      const exams: any[] = (summary?.data as any)?.exams || [];
-      this.recentMarks = exams
-        .filter((e) => e.marksObtained != null)
-        .slice(0, 5)
-        .map((e) => ({
-          exam: e.examName || 'Exam',
-          marks: e.marksObtained || 0,
-          total: e.maxMarks || 100,
-          grade: e.grade || '-',
-        }));
-
-      // Available MCQs (kept on the model for the existing stat-card binding,
-      // even though the bottom-row card now shows events & holidays).
-      const mcqList: any[] = (mcq?.data as any[]) || [];
-      this.upcomingMcqExams = mcqList.slice(0, 5).map((m) => ({
-        examId: m.examId || m.id,
-        title: m.title || m.name || 'MCQ',
-        duration: m.durationMinutes || m.duration || 0,
-        subjectName: m.subjectName || this.subjectService.getSubjectName(m.subjectId) || '-',
-      }));
-
-      // Merge events + holidays, filter to today-or-later, sort, take next 5.
-      // Holidays are stored as the same entity-type as events on the backend
-      // (the same `gandhi jayanthi` row comes back from BOTH endpoints), so
-      // dedupe by id first, then by (date+title) as a fallback. Holiday wins
-      // when the same item is on both — that's the more specific label.
-      const today = this.todayStr();
-      const eventList: any[] = (events?.data as any[]) || [];
-      const holidayList: any[] = (holidays?.data as any[]) || [];
-
-      const seenIds = new Set<string>();
-      const seenKey = new Set<string>();
-      const combined: UpcomingEventRow[] = [];
-      const pushIfNew = (row: UpcomingEventRow) => {
-        if (row.id && seenIds.has(row.id)) return;
-        const key = `${row.date}::${(row.title || '').toLowerCase()}`;
-        if (seenKey.has(key)) return;
-        if (row.id) seenIds.add(row.id);
-        seenKey.add(key);
-        combined.push(row);
+      const overall = data?.attendance?.overall || {};
+      this.attendance = {
+        pct: overall.percentage ?? 0,
+        present: overall.present ?? 0,
+        absent: overall.absent ?? 0,
+        late: overall.late ?? 0,
+        total: overall.total ?? 0,
       };
+      this.unread = Number(unread?.data) || 0;
 
-      // Process holidays FIRST so they claim shared entries with the
-      // 'holiday' kind label. Past entries are filtered out — the dashboard
-      // card is meant to show what's coming up, not history.
-      holidayList.forEach((h) => {
-        const date = h.startDate || h.date;
-        if (!date) return;
-        const endDate = h.endDate || date;
-        if (endDate < today) return;
-        pushIfNew({
-          id: h.id || h.holidayId || h.eventId,
-          title: h.title || h.name || 'Holiday',
-          date,
-          kind: 'holiday',
-          description: h.description,
-        });
-      });
-      eventList.forEach((e) => {
-        const date = e.date || e.startDate || e.eventDate;
-        if (!date) return;
-        const endDate = e.endDate || date;
-        if (endDate < today) return;
-        // Skip events already claimed as holidays.
-        if (e.type === 'HOLIDAY' || e.kind === 'HOLIDAY' || e.isHoliday) return;
-        pushIfNew({
-          id: e.id || e.eventId,
-          title: e.title || e.name || 'Event',
-          date,
-          kind: 'event',
-          description: e.description,
-        });
-      });
-      // Soonest first.
-      combined.sort((a, b) => a.date.localeCompare(b.date));
-      this.upcomingEvents = combined.slice(0, 5);
+      this.subjects = (data?.attendance?.bySubject || [])
+        .map((s: any) => ({ name: s.subjectName || '-', pct: s.percentage ?? 0, present: s.present ?? 0, total: s.total ?? 0 }))
+        .sort((a: SubjectAttendance, b: SubjectAttendance) => a.pct - b.pct);
 
-      // Split for the two-column dashboard card. Top 3 each by date.
-      this.upcomingEventsOnly = combined
-        .filter(r => r.kind === 'event')
-        .slice(0, 3);
-      this.upcomingHolidaysOnly = combined
-        .filter(r => r.kind === 'holiday')
-        .slice(0, 3);
-
-      // Today's timetable for student's class+section
-      if (profile?.classId && profile?.sectionId && profile?.academicYearId) {
-        this.api.getTimetable(profile.classId, profile.sectionId, profile.academicYearId).subscribe({
-          next: (res) => {
-            this.todaySchedule = this.extractToday((res?.data as any)?.schedule || []);
-            this.isLoading = false;
-          },
-          error: () => { this.isLoading = false; },
+      this.marks = ((data?.exams || []) as any[])
+        .filter(e => e.marksObtained != null && e.maxMarks > 0)
+        .sort((a, b) => (b.examDate || '').localeCompare(a.examDate || ''))
+        .slice(0, 5)
+        .map(e => {
+          const subject = e.subjectName || this.subjectService.getSubjectName(e.subjectId) || '';
+          return {
+          exam: examWithoutSubject(e.examName || 'Exam', subject),
+          subject,
+          marks: e.marksObtained,
+          max: e.maxMarks,
+          pct: Math.round((e.marksObtained / e.maxMarks) * 100),
+          grade: e.grade || '',
+          date: e.examDate || '',
+          };
         });
-      } else {
+
+      this.upcoming = upcomingDays(asList(events?.data), asList(holidays?.data), today);
+
+      this.homework.total = (homework?.data as any)?.totalElements ?? 0;
+      if (this.homework.total) this.loadHomeworkDone(today);
+
+      const classId = profile?.classId || info.classId;
+      const sectionId = profile?.sectionId || info.sectionId;
+      const yearId = profile?.academicYearId || info.academicYearId;
+      if (!classId || !sectionId || !yearId) {
         this.isLoading = false;
+        return;
       }
+      this.api.getTimetable(classId, sectionId, yearId).subscribe({
+        next: res => {
+          this.periods = this.todaysPeriods((res?.data as any)?.schedule || []);
+          this.isLoading = false;
+        },
+        error: () => { this.isLoading = false; },
+      });
     });
   }
 
-  private extractToday(schedule: any[]): ScheduleRow[] {
-    const dayKey = this.DAY_KEYS[new Date().getDay()];
-    const today = (schedule || []).find((d) => (d?.dayOfWeek || '').toUpperCase() === dayKey);
-    if (!today?.periods) return [];
-    return (today.periods as any[])
-      .map((p) => ({
-        periodNumber: p.periodNumber,
-        startTime: p.startTime,
-        endTime: p.endTime,
-        subjectName: p.subjectName || this.subjectService.getSubjectName(p.subjectId) || '-',
-        teacherName: p.teacherName || '-',
-        room: p.roomNumber || p.room || '-',
-      }))
-      .sort((a, b) => a.periodNumber - b.periodNumber);
+  /** Counts today's homework the student has marked done. */
+  private loadHomeworkDone(today: string): void {
+    this.api.getHomeworkNotifications(today, 0, 50, false).subscribe({
+      next: res => {
+        const ids = (((res?.data as any)?.content || []) as any[]).map(r => r.notificationId).filter(Boolean);
+        if (!ids.length) return;
+        this.api.getMyHomeworkStatusBatch(ids).subscribe({
+          next: status => { this.homework.done = Object.values((status?.data as any) || {}).filter(Boolean).length; },
+          error: () => {},
+        });
+      },
+      error: () => {},
+    });
   }
 
-  isGoodAttendance(): boolean {
-    return this.stats.attendancePercentage >= 75;
+  private todaysPeriods(schedule: any[]): Period[] {
+    const day = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'][new Date().getDay()];
+    const today = schedule.find(d => (d?.dayOfWeek || '').toUpperCase() === day);
+    return ((today?.periods || []) as any[])
+      .map(p => {
+        const subject = (p.subjectName || this.subjectService.getSubjectName(p.subjectId) || p.activityLabel || '').trim();
+        const label = p.componentLabel || p.subPartLabel;
+        return {
+          n: p.periodNumber,
+          start: p.startTime || '',
+          end: p.endTime || '',
+          startMin: toMinutes(p.startTime),
+          endMin: toMinutes(p.endTime),
+          subject: subject && subject !== '-' ? (label ? `${subject} (${label})` : subject) : 'Free period',
+          teacher: p.teacherName && p.teacherName !== '-' ? p.teacherName : '',
+          room: p.roomNumber || p.room || '',
+          free: !subject || subject === '-',
+        };
+      })
+      .sort((a, b) => a.n - b.n);
   }
+}
 
-  isGradeA(grade: string): boolean {
-    return (grade || '').toString().startsWith('A');
-  }
+// ── Helpers ───────────────────────────────────────────────────────────────
 
-  private todayStr(): string {
-    const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  }
+/** "FA1 · Science" under "Science" says it twice, so keep just "FA1". */
+function examWithoutSubject(exam: string, subject: string): string {
+  if (!subject) return exam;
+  const esc = subject.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const short = exam.replace(new RegExp(`\\s*[·•|:,–—-]?\\s*(?<![\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])\\s*[·•|:,–—-]?\\s*`, 'iu'), ' ').trim();
+  return short || exam;
+}
 
-  /** Format an ISO date as "DD" / "MMM" parts for the date badge. */
-  dayPart(iso: string): string {
-    if (!iso) return '';
-    const d = new Date(iso);
-    return String(d.getDate()).padStart(2, '0');
-  }
-  monthPart(iso: string): string {
-    if (!iso) return '';
-    const d = new Date(iso);
-    return d.toLocaleDateString(undefined, { month: 'short' }).toUpperCase();
-  }
-  /** "Today" / "Tomorrow" / "In N days" / formatted date for the meta line.
-   *  Only handles upcoming dates — the dashboard filters past entries before
-   *  this is called. */
-  whenLabel(iso: string): string {
-    if (!iso) return '';
-    const today = new Date(); today.setHours(0,0,0,0);
-    const target = new Date(iso); target.setHours(0,0,0,0);
-    const diff = Math.round((target.getTime() - today.getTime()) / 86400000);
-    if (diff === 0) return 'Today';
-    if (diff === 1) return 'Tomorrow';
-    if (diff > 1 && diff <= 7) return `In ${diff} days`;
-    return target.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
-  }
+/** A plain list, or the rows of a paged answer. */
+function asList(data: any): any[] {
+  return Array.isArray(data) ? data : Array.isArray(data?.content) ? data.content : [];
+}
 
-  /** Color variant for a percentage chip — reuses the existing chip classes
-   *  (success / warning / etc.) declared in the dashboard SCSS. */
-  pctClass(p: number): string {
-    if (p >= 75) return 'student-dashboard__chip--success';
-    if (p >= 60) return 'student-dashboard__chip--primary';
-    return 'student-dashboard__chip--warning';
-  }
+function minutesNow(): number {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+/** "08:30", "8:30 AM", "13:05" → minutes since midnight. */
+function toMinutes(value: string | null | undefined): number {
+  const m = (value || '').trim().match(/^(\d{1,2}):(\d{2})\s*(am|pm)?/i);
+  if (!m) return -1;
+  let h = +m[1];
+  const ap = (m[3] || '').toLowerCase();
+  if (ap === 'pm' && h < 12) h += 12;
+  if (ap === 'am' && h === 12) h = 0;
+  return h * 60 + +m[2];
+}
+
+function isoToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** "2026-12-30" as a local calendar date, so no time zone can move it a day. */
+function localDate(iso: string): Date {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
+function whenLabel(iso: string): string {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const diff = Math.round((localDate(iso).getTime() - today.getTime()) / 86_400_000);
+  if (diff <= 0) return 'Today';
+  if (diff === 1) return 'Tomorrow';
+  if (diff <= 7) return `In ${diff} days`;
+  return localDate(iso).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+/**
+ * Coming events and holidays, soonest first, up to five. The same day can come
+ * back from both lists; it is shown once, as a holiday.
+ */
+function upcomingDays(events: any[], holidays: any[], today: string): UpcomingRow[] {
+  const seen = new Set<string>();
+  const rows: UpcomingRow[] = [];
+  const add = (item: any, kind: 'event' | 'holiday') => {
+    const date = (item.startDate || item.date || item.eventDate || '').slice(0, 10);
+    if (!date || (item.endDate || date).slice(0, 10) < today) return;
+    if (kind === 'event' && (item.type === 'HOLIDAY' || item.kind === 'HOLIDAY' || item.isHoliday)) return;
+    const title = item.title || item.name || (kind === 'holiday' ? 'Holiday' : 'Event');
+    const id = item.id || item.holidayId || item.eventId;
+    const key = `${date}::${title.toLowerCase()}`;
+    if ((id && seen.has(id)) || seen.has(key)) return;
+    if (id) seen.add(id);
+    seen.add(key);
+    const d = localDate(date < today ? today : date);
+    rows.push({
+      title, date, kind,
+      day: String(d.getDate()),
+      month: d.toLocaleDateString('en-IN', { month: 'short' }).toUpperCase(),
+      when: whenLabel(date < today ? today : date),
+    });
+  };
+  holidays.forEach(h => add(h, 'holiday'));
+  events.forEach(e => add(e, 'event'));
+  return rows.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
 }

@@ -79,6 +79,12 @@ public class NotificationController {
         return ResponseEntity.ok(ApiResponse.success(null, "Marked as read"));
     }
 
+    /** Marks everything in the caller's inbox as read; returns how many changed. */
+    @PatchMapping("/read-all")
+    public ResponseEntity<ApiResponse<Long>> markAllRead(@AuthenticationPrincipal String userId) {
+        return ResponseEntity.ok(ApiResponse.success(notificationService.markAllRead(userId), "Marked all as read"));
+    }
+
     @GetMapping("/unread-count")
     public ResponseEntity<ApiResponse<Long>> unreadCount(@AuthenticationPrincipal String userId) {
         return ResponseEntity.ok(ApiResponse.success(notificationService.countUnread(userId)));

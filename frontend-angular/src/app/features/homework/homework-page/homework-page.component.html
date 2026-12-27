@@ -1,4 +1,201 @@
-<div class="homework-page">
+<!-- Students get a homework-diary page; teachers, admins and parents keep the cards below. -->
+<ng-container *ngIf="isStudentView">
+<div class="nv-page hw">
+  <!-- ── Top row: title, the days shown, quick picks, refresh ── -->
+  <header class="hw-top">
+    <div class="hw-top__title">
+      <span class="nv-head__icon"><mat-icon>menu_book</mat-icon></span>
+      <h1>Homework</h1>
+    </div>
+
+    <div class="hw-range" role="group" aria-label="Days to show">
+      <!-- Each box opens the same date picker as before. The real input is
+           hidden under the box so the calendar opens right below it. -->
+      <div class="hw-date">
+        <button type="button" class="hw-date__btn" (click)="fromPicker.open()" [attr.aria-label]="'From ' + shortDate(fromDate) + '. Change'">
+          <span class="hw-date__label">From</span>
+          <span class="hw-date__value">{{ shortDate(fromDate) }}</span>
+          <mat-icon>calendar_month</mat-icon>
+        </button>
+        <input class="hw-date__input" tabindex="-1" aria-hidden="true" [matDatepicker]="fromPicker" [max]="toDate"
+               [(ngModel)]="fromDate" (dateChange)="onDateChange()" />
+        <mat-datepicker #fromPicker></mat-datepicker>
+      </div>
+      <span class="hw-range__to" aria-hidden="true"><mat-icon>arrow_forward</mat-icon></span>
+      <div class="hw-date">
+        <button type="button" class="hw-date__btn" (click)="toPicker.open()" [attr.aria-label]="'To ' + shortDate(toDate) + '. Change'">
+          <span class="hw-date__label">To</span>
+          <span class="hw-date__value">{{ shortDate(toDate) }}</span>
+          <mat-icon>calendar_month</mat-icon>
+        </button>
+        <input class="hw-date__input" tabindex="-1" aria-hidden="true" [matDatepicker]="toPicker" [min]="fromDate"
+               [(ngModel)]="toDate" (dateChange)="onDateChange()" />
+        <mat-datepicker #toPicker></mat-datepicker>
+      </div>
+    </div>
+
+    <div class="nv-segment hw-quick" role="group" aria-label="Quick pick">
+      <button type="button" [attr.aria-pressed]="quickRange === 'days4'" (click)="setQuickRange('days4')">Last 4 days</button>
+      <button type="button" [attr.aria-pressed]="quickRange === 'week'" (click)="setQuickRange('week')">This week</button>
+      <button type="button" [attr.aria-pressed]="quickRange === 'month'" (click)="setQuickRange('month')">This month</button>
+    </div>
+
+    <button type="button" class="nv-icon-btn hw-refresh" matTooltip="Refresh" aria-label="Refresh"
+            [class.is-busy]="isLoading" (click)="load()">
+      <mat-icon>refresh</mat-icon>
+    </button>
+  </header>
+
+  <div class="nv-loading" *ngIf="isLoading && !hwItems.length"><mat-spinner diameter="36"></mat-spinner></div>
+
+  <ng-container *ngIf="!isLoading || hwItems.length">
+    <!-- ── Diary card: one plain sentence, a tick box per homework, the teachers ── -->
+    <section class="hw-diary" [attr.data-mood]="diary.mood" aria-live="polite">
+      <span class="hw-diary__holes" aria-hidden="true"></span>
+      <span class="hw-diary__ribbon" aria-hidden="true"><mat-icon>{{ diary.icon }}</mat-icon></span>
+
+      <div class="hw-diary__main">
+        <p class="hw-diary__kicker">Homework diary · {{ shortDate(fromDate) }} – {{ shortDate(toDate) }}</p>
+        <h2><span class="hw-diary__count" *ngIf="diary.count || diary.mood === 'green'" aria-hidden="true">
+          <ng-container *ngIf="diary.count; else tick">{{ diary.count }}</ng-container>
+          <ng-template #tick><mat-icon>check</mat-icon></ng-template>
+        </span><span class="cdk-visually-hidden" *ngIf="diary.count">{{ diary.count }} </span>{{ diary.title }}</h2>
+        <p class="hw-diary__sub">{{ diary.sub }}</p>
+
+        <div class="hw-diary__teachers" *ngIf="diary.teachers.length">
+          <span class="hw-faces" aria-hidden="true">
+            <i *ngFor="let t of diary.teachers">{{ t.initials }}</i>
+          </span>
+          <span>{{ diary.teacherText }}</span>
+        </div>
+
+        <div class="hw-diary__try" *ngIf="!hwItems.length">
+          <button type="button" class="hw-try" *ngIf="quickRange !== 'week'" (click)="setQuickRange('week')">
+            <mat-icon>date_range</mat-icon>See this week
+          </button>
+          <button type="button" class="hw-try" *ngIf="quickRange !== 'month'" (click)="setQuickRange('month')">
+            <mat-icon>calendar_month</mat-icon>See this month
+          </button>
+        </div>
+      </div>
+
+      <!-- One box per homework, oldest first. Tap a box to read it. -->
+      <div class="hw-track" *ngIf="hwItems.length">
+        <p class="hw-track__head">
+          <span>{{ hwCounts.DONE }} of {{ hwCounts.ALL }} done</span>
+          <small>Oldest to newest</small>
+        </p>
+        <ol class="hw-track__boxes">
+          <li *ngFor="let it of hwTrack | slice: -trackMax; let i = index; trackBy: trackHw">
+            <button type="button" class="hw-box" [attr.data-s]="it.status" [style.--i]="i"
+                    [matTooltip]="shortDate(it.at) + ' · ' + it.title + ' · ' + it.statusLabel"
+                    [attr.aria-label]="it.title + ', ' + shortDate(it.at) + ', ' + it.statusLabel" (click)="openItem(it)">
+              <mat-icon *ngIf="it.status !== 'HALF'">{{ it.status === 'DONE' ? 'check' : it.status === 'NOT_DONE' ? 'close' : 'edit' }}</mat-icon>
+            </button>
+          </li>
+        </ol>
+        <p class="hw-track__more" *ngIf="hwTrack.length > trackMax">Showing the newest {{ trackMax }} boxes</p>
+      </div>
+    </section>
+
+    <ng-container *ngIf="hwItems.length">
+      <!-- ── Filters: the status names double as the legend ── -->
+      <div class="hw-filters" role="group" aria-label="Show">
+        <button type="button" *ngFor="let f of hwFilters" class="hw-filter" [attr.data-s]="f.key"
+                [attr.aria-pressed]="hwFilter === f.key" [disabled]="f.key !== 'ALL' && !hwCounts[f.key]"
+                (click)="setHwFilter(f.key)">
+          <i *ngIf="f.key !== 'ALL'" aria-hidden="true"></i>{{ f.label }}<b>{{ hwCounts[f.key] }}</b>
+        </button>
+      </div>
+
+      <p class="hw-more" *ngIf="hasMore">
+        <mat-icon>info</mat-icon>Showing the newest {{ hwItems.length }}. Pick fewer days to see older homework.
+      </p>
+
+      <!-- ── Diary pages, newest day first ── -->
+      <section class="hw-day" *ngFor="let d of hwDays">
+        <h3 class="hw-day__head">
+          <span>{{ d.label }}</span>
+          <small *ngIf="d.label !== 'Undated'">{{ d.sub }}</small>
+          <em>{{ d.items.length }} homework</em>
+        </h3>
+
+        <ol class="hw-list">
+          <li *ngFor="let it of d.items; trackBy: trackHw">
+            <button type="button" class="hw-row" [attr.data-s]="it.status" (click)="openItem(it)"
+                    [attr.aria-label]="it.title + ', ' + it.statusLabel + (it.unread ? ', new' : '') + '. Open'">
+              <span class="hw-row__face" aria-hidden="true">{{ it.initials || '?' }}</span>
+
+              <span class="hw-row__body">
+                <span class="hw-row__top">
+                  <span class="hw-row__title">{{ it.title }}</span>
+                  <span class="hw-new" *ngIf="it.unread">New</span>
+                  <span class="hw-row__meta">
+                    <span *ngIf="it.teacher"><mat-icon>person</mat-icon>{{ it.teacher }}</span>
+                    <span *ngIf="it.time"><mat-icon>schedule</mat-icon>{{ it.time }}</span>
+                  </span>
+                </span>
+                <span class="hw-row__text" *ngIf="it.text">{{ it.text }}</span>
+                <span class="hw-note hw-note--line" *ngIf="it.remark"><b>Teacher's note</b><span>{{ it.remark }}</span></span>
+              </span>
+
+              <span class="hw-stamp" [attr.data-s]="it.status" aria-hidden="true">
+                <span class="hw-stamp__word">{{ it.status === 'PENDING' ? 'Pending' : it.statusLabel }}</span>
+                <span class="hw-stamp__date">{{ it.status === 'PENDING' ? 'Not checked' : (it.checked || 'Checked') }}</span>
+              </span>
+            </button>
+          </li>
+        </ol>
+      </section>
+    </ng-container>
+  </ng-container>
+
+</div>
+
+  <!-- ── Reading popup. Opened through MatDialog so it sits above the whole
+       app (top bar included): a bottom sheet on phones, a card on laptops. ── -->
+  <ng-template #hwSheet>
+    <div class="hw-sheet" *ngIf="openedItem as it" [attr.data-s]="it.status">
+      <div class="hw-sheet__head">
+        <span class="hw-sheet__kicker"><mat-icon>menu_book</mat-icon>Homework · {{ shortDate(it.at) }}{{ it.time ? ', ' + it.time : '' }}</span>
+        <button type="button" class="nv-icon-btn" aria-label="Close" (click)="closeItem()"><mat-icon>close</mat-icon></button>
+      </div>
+
+      <div class="hw-sheet__title">
+        <h2>{{ it.title }}</h2>
+        <span class="hw-stamp hw-stamp--big" [attr.data-s]="it.status">
+          <span class="hw-stamp__word">{{ it.status === 'PENDING' ? 'Pending' : it.statusLabel }}</span>
+          <span class="hw-stamp__date">{{ it.status === 'PENDING' ? 'Not checked' : (it.checked || 'Checked') }}</span>
+        </span>
+      </div>
+
+      <div class="hw-sheet__paper">
+        <p class="hw-sheet__text">{{ it.text || 'No details were added.' }}</p>
+      </div>
+
+      <div class="hw-note hw-note--big" *ngIf="it.remark"><b>Teacher's note</b>{{ it.remark }}</div>
+
+      <p class="hw-sheet__status">
+        <ng-container [ngSwitch]="it.status">
+          <ng-container *ngSwitchCase="'DONE'">Your teacher checked it and marked it done.</ng-container>
+          <ng-container *ngSwitchCase="'HALF'">Your teacher marked it half done. Finish the rest and show your teacher.</ng-container>
+          <ng-container *ngSwitchCase="'NOT_DONE'">Your teacher marked it not done. Finish it and show your teacher.</ng-container>
+          <ng-container *ngSwitchDefault>Your teacher has not checked it yet.</ng-container>
+        </ng-container>
+      </p>
+
+      <div class="hw-sheet__foot">
+        <span class="hw-sheet__teacher" *ngIf="it.teacher">
+          <i aria-hidden="true">{{ it.initials }}</i>
+          <span><small>Given by</small>{{ it.teacher }}</span>
+        </span>
+        <button mat-flat-button color="primary" class="hw-sheet__close" (click)="closeItem()">Close</button>
+      </div>
+    </div>
+  </ng-template>
+</ng-container>
+
+<div class="homework-page" *ngIf="!isStudentView">
   <app-page-header
     title="Homework"
     [subtitle]="isTeacherMode ? 'Homework posted on this date' : 'Homework assigned by your teachers'"

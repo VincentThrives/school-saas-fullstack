@@ -1465,6 +1465,19 @@ body.dark-theme {
   }
 }
 
+// ── Student timetable print ──
+// The rule above hides the whole app area on every print. On the student
+// timetable, bring the page back (without the side menu and top bar) so
+// Print and Download PDF give the week's timetable instead of a blank sheet.
+@media print {
+  body:has(app-student-timetable) {
+    .mat-sidenav-container { display: block !important; }
+    .mat-sidenav, app-header { display: none !important; }
+    .mat-sidenav-content { margin: 0 !important; }
+    .content-wrapper { padding: 0 !important; }
+  }
+}
+
 /* Sticky search box inside a searchable mat-select panel. mat-select
    renders in a CDK overlay outside the component's view encapsulation,
    so the styles have to live in this global stylesheet (component SCSS

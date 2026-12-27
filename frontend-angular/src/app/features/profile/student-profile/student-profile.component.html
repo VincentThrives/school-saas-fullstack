@@ -1,145 +1,273 @@
-<div class="profile-page">
-  <app-page-header title="My Profile" subtitle="Your school record and personal details"></app-page-header>
+<div class="nv-page sp">
+  <header class="sp-top">
+    <span class="nv-head__icon"><mat-icon>person</mat-icon></span>
+    <div class="sp-top__text">
+      <h1>My Profile</h1>
+      <p>Your school record and personal details</p>
+    </div>
+  </header>
 
-  <div class="profile-loading" *ngIf="isLoading">
-    <mat-spinner diameter="36"></mat-spinner>
-  </div>
+  <div class="nv-loading" *ngIf="isLoading"><mat-spinner diameter="36"></mat-spinner></div>
 
-  <ng-container *ngIf="!isLoading && student">
-    <!-- ─── Identity (read-only school record) ─────────── -->
-    <mat-card class="profile-card">
-      <div class="card-header">
-        <mat-icon class="card-icon">badge</mat-icon>
-        <h3 class="card-title">School Record</h3>
-        <span class="card-pill pill-readonly">Read-only</span>
-      </div>
+  <div class="sp-body" *ngIf="!isLoading && student">
+    <!-- ── Left: ID card, what can't be changed here, profile check ── -->
+    <div class="sp-side">
+      <section class="sp-id" [class.is-flipped]="flipped" aria-label="Student ID card">
+        <div class="sp-id__flip" (click)="toggleFlip()">
+          <!-- Front -->
+          <article class="sp-id__face sp-id__front" [attr.aria-hidden]="flipped ? 'true' : null">
+            <header class="sp-id__band">
+              <span class="sp-id__logo">
+                <img *ngIf="school?.logoUrl; else logoLetter" [src]="school!.logoUrl" alt="" />
+                <ng-template #logoLetter>{{ schoolInitial }}</ng-template>
+              </span>
+              <span class="sp-id__school">
+                <b>{{ school?.schoolName || 'School' }}</b>
+                <small>Student ID card</small>
+              </span>
+              <span class="sp-id__year" *ngIf="yearLabel">{{ yearLabel }}</span>
+            </header>
+            <div class="sp-id__main">
+              <span class="sp-id__photo">
+                <img *ngIf="photoUrl; else photoLetters" [src]="photoUrl" alt="" (error)="photoBroken = true" />
+                <ng-template #photoLetters>{{ initials }}</ng-template>
+              </span>
+              <div class="sp-id__who">
+                <h2>{{ fullName }}</h2>
+                <span class="sp-id__class"><mat-icon>school</mat-icon>{{ classLabel }}</span>
+                <dl class="sp-id__grid">
+                  <div><dt>Roll No.</dt><dd>{{ student.rollNumber || '-' }}</dd></div>
+                  <div><dt>Admission No.</dt><dd>{{ student.admissionNumber || '-' }}</dd></div>
+                  <div class="sp-id__blood"><dt>Blood</dt><dd><mat-icon>water_drop</mat-icon>{{ student.bloodGroup || '-' }}</dd></div>
+                  <div class="sp-id__wide"><dt>Date of birth</dt><dd>{{ formatDob(student.dateOfBirth) }}</dd></div>
+                  <div><dt>Gender</dt><dd>{{ genderText }}</dd></div>
+                </dl>
+              </div>
+            </div>
+            <span class="sp-id__seal" aria-hidden="true">{{ schoolInitial }}</span>
+          </article>
 
-      <div class="identity">
-        <div class="avatar">
-          <img *ngIf="user?.profilePhotoUrl" [src]="user!.profilePhotoUrl" alt="Profile" />
-          <span *ngIf="!user?.profilePhotoUrl">{{ studentInitial }}</span>
+          <!-- Back -->
+          <article class="sp-id__face sp-id__back" [attr.aria-hidden]="flipped ? null : 'true'">
+            <header class="sp-id__return">
+              <small>If found, please return to</small>
+              <b>{{ school?.schoolName || 'School' }}</b>
+              <span *ngIf="school?.address">{{ school!.address }}</span>
+              <span *ngIf="school?.contactPhone"><mat-icon>call</mat-icon>{{ school!.contactPhone }}</span>
+            </header>
+            <dl class="sp-id__back-list">
+              <div>
+                <dt><mat-icon>family_restroom</mat-icon>Parent</dt>
+                <dd>{{ student.parentName || 'Not added' }}</dd>
+              </div>
+              <div>
+                <dt><mat-icon>call</mat-icon>In emergency</dt>
+                <dd>{{ student.parentPhone || 'Not added' }}</dd>
+              </div>
+              <div>
+                <dt><mat-icon>home</mat-icon>Home</dt>
+                <dd>{{ addressLines.length ? addressLines.join(', ') : 'Not added' }}</dd>
+              </div>
+            </dl>
+          </article>
         </div>
-        <div class="identity-grid">
-          <div class="field"><label>Name</label><span>{{ student.firstName }} {{ student.lastName }}</span></div>
-          <div class="field"><label>Admission No.</label><span>{{ student.admissionNumber || '-' }}</span></div>
-          <div class="field"><label>Roll No.</label><span>{{ student.rollNumber || '-' }}</span></div>
-          <div class="field"><label>Date of Birth</label><span>{{ formatDob(student.dateOfBirth) }}</span></div>
-          <div class="field"><label>Gender</label><span>{{ student.gender || '-' }}</span></div>
-          <div class="field"><label>Class</label><span>{{ className }}</span></div>
-        </div>
-      </div>
+        <button type="button" class="sp-id__turn" (click)="toggleFlip()">
+          <mat-icon>flip</mat-icon>{{ flipped ? 'Show front' : 'Show back' }}
+        </button>
+      </section>
 
-      <div class="readonly-hint">
+      <p class="sp-note">
         <mat-icon>info</mat-icon>
         <span>Need to fix your name, date of birth, or class? Contact your school admin.</span>
-      </div>
-    </mat-card>
+      </p>
 
-    <!-- ─── Personal Details (editable) ─────────── -->
-    <mat-card class="profile-card">
-      <div class="card-header">
-        <mat-icon class="card-icon">person</mat-icon>
-        <h3 class="card-title">Personal Details</h3>
-        <div class="card-actions">
-          <button mat-stroked-button *ngIf="!isEditing" (click)="startEdit()">
-            <mat-icon>edit</mat-icon>
-            Edit
-          </button>
-          <button mat-button *ngIf="isEditing" [disabled]="isSaving" (click)="cancelEdit()">Cancel</button>
-          <button mat-flat-button color="primary" *ngIf="isEditing" [disabled]="isSaving" (click)="save()">
-            {{ isSaving ? 'Saving…' : 'Save' }}
+      <!-- What is filled in and what is missing -->
+      <section class="sp-check" [class.is-done]="!missing.length">
+        <header>
+          <h3>Profile check</h3>
+          <span class="sp-check__count"><b>{{ doneCount }}</b> of {{ checks.length }} filled</span>
+        </header>
+        <div class="sp-check__bar" role="img" [attr.aria-label]="doneCount + ' of ' + checks.length + ' details filled'">
+          <i *ngFor="let c of checks" [class.is-on]="c.done"></i>
+        </div>
+        <p class="sp-check__ok" *ngIf="!missing.length"><mat-icon>verified</mat-icon>Everything is filled in. Thank you!</p>
+        <div class="sp-check__todo" *ngIf="missing.length">
+          <button type="button" class="sp-add" *ngFor="let c of missing" (click)="fillIn(c.key)">
+            <mat-icon>{{ c.icon }}</mat-icon>Add {{ c.label.toLowerCase() }}
           </button>
         </div>
-      </div>
+      </section>
+    </div>
 
-      <!-- Read-only view -->
-      <div class="details-grid" *ngIf="!isEditing">
-        <div class="field"><label>Phone</label><span>{{ student.phone || '-' }}</span></div>
-        <div class="field"><label>Email</label><span>{{ student.email || '-' }}</span></div>
-        <div class="field"><label>Blood Group</label><span>{{ student.bloodGroup || '-' }}</span></div>
-        <div class="field span-2">
-          <label>Address</label>
-          <span *ngIf="student.address; else noAddr">
-            {{ student.address.street }}<ng-container *ngIf="student.address.street && student.address.city">, </ng-container>
-            {{ student.address.city }}<ng-container *ngIf="student.address.city && student.address.state">, </ng-container>
-            {{ student.address.state }} {{ student.address.zip }}
+    <!-- ── Right: personal details and password ── -->
+    <div class="sp-main">
+      <section class="sp-card">
+        <header class="sp-card__head">
+          <span class="sp-card__icon"><mat-icon>contact_page</mat-icon></span>
+          <h3>Personal details</h3>
+          <span class="sp-card__actions">
+            <button mat-stroked-button *ngIf="!isEditing" (click)="startEdit()">
+              <mat-icon>edit</mat-icon>
+              Edit
+            </button>
+            <button mat-button *ngIf="isEditing" [disabled]="isSaving" (click)="cancelEdit()">Cancel</button>
+            <button mat-flat-button color="primary" *ngIf="isEditing" [disabled]="isSaving" (click)="save()">
+              {{ isSaving ? 'Saving…' : 'Save' }}
+            </button>
           </span>
-          <ng-template #noAddr><span>-</span></ng-template>
+        </header>
+
+        <!-- Read-only view -->
+        <div class="sp-view" *ngIf="!isEditing">
+          <section class="sp-group">
+            <h4><mat-icon>person</mat-icon>You</h4>
+            <dl>
+              <div class="sp-row">
+                <dt>Phone</dt>
+                <dd *ngIf="student.phone; else addPhone"><a [href]="'tel:' + student.phone">{{ student.phone }}</a></dd>
+                <ng-template #addPhone><dd class="is-empty">Not added <button type="button" (click)="fillIn('phone')">Add</button></dd></ng-template>
+              </div>
+              <div class="sp-row">
+                <dt>Email</dt>
+                <dd *ngIf="student.email; else addEmail"><a [href]="'mailto:' + student.email">{{ student.email }}</a></dd>
+                <ng-template #addEmail><dd class="is-empty">Not added <button type="button" (click)="fillIn('email')">Add</button></dd></ng-template>
+              </div>
+              <div class="sp-row">
+                <dt>Blood group</dt>
+                <dd *ngIf="student.bloodGroup; else addBlood"><span class="sp-blood"><mat-icon>water_drop</mat-icon>{{ student.bloodGroup }}</span></dd>
+                <ng-template #addBlood><dd class="is-empty">Not added <button type="button" (click)="fillIn('bloodGroup')">Add</button></dd></ng-template>
+              </div>
+            </dl>
+          </section>
+
+          <section class="sp-group">
+            <h4><mat-icon>home</mat-icon>Home address</h4>
+            <p class="sp-address" *ngIf="addressLines.length; else addAddress">
+              <ng-container *ngFor="let l of addressLines; let last = last">{{ l }}<br *ngIf="!last" /></ng-container>
+            </p>
+            <ng-template #addAddress><p class="sp-address is-empty">Not added <button type="button" (click)="fillIn('address')">Add</button></p></ng-template>
+          </section>
+
+          <section class="sp-group">
+            <h4><mat-icon>family_restroom</mat-icon>Parent / emergency contact</h4>
+            <dl>
+              <div class="sp-row">
+                <dt>Name</dt>
+                <dd *ngIf="student.parentName; else addPName">{{ student.parentName }}</dd>
+                <ng-template #addPName><dd class="is-empty">Not added <button type="button" (click)="fillIn('parentName')">Add</button></dd></ng-template>
+              </div>
+              <div class="sp-row">
+                <dt>Phone</dt>
+                <dd *ngIf="student.parentPhone; else addPPhone"><a [href]="'tel:' + student.parentPhone">{{ student.parentPhone }}</a></dd>
+                <ng-template #addPPhone><dd class="is-empty">Not added <button type="button" (click)="fillIn('parentPhone')">Add</button></dd></ng-template>
+              </div>
+              <div class="sp-row">
+                <dt>Email</dt>
+                <dd *ngIf="student.parentEmail; else addPEmail"><a [href]="'mailto:' + student.parentEmail">{{ student.parentEmail }}</a></dd>
+                <ng-template #addPEmail><dd class="is-empty">Not added <button type="button" (click)="fillIn('parentEmail')">Add</button></dd></ng-template>
+              </div>
+            </dl>
+          </section>
         </div>
-        <div class="field"><label>Parent Name</label><span>{{ student.parentName || '-' }}</span></div>
-        <div class="field"><label>Parent Phone</label><span>{{ student.parentPhone || '-' }}</span></div>
-        <div class="field"><label>Parent Email</label><span>{{ student.parentEmail || '-' }}</span></div>
-      </div>
 
-      <!-- Edit form -->
-      <div class="details-grid form-grid" *ngIf="isEditing">
-        <mat-form-field appearance="outline">
-          <mat-label>Phone</mat-label>
-          <input matInput [(ngModel)]="edit.phone" inputmode="tel" maxlength="15" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Email</mat-label>
-          <input matInput [(ngModel)]="edit.email" type="email" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Blood Group</mat-label>
-          <input matInput [(ngModel)]="edit.bloodGroup" maxlength="3" />
-        </mat-form-field>
-        <mat-form-field appearance="outline" class="span-2">
-          <mat-label>Profile Photo URL</mat-label>
-          <input matInput [(ngModel)]="edit.profilePhotoUrl" />
-        </mat-form-field>
+        <!-- Edit form -->
+        <form class="sp-form" *ngIf="isEditing" (ngSubmit)="save()">
+          <section class="sp-group">
+            <h4><mat-icon>person</mat-icon>You</h4>
+            <div class="sp-photo-field">
+              <span class="sp-photo-field__preview">
+                <img *ngIf="edit.profilePhotoUrl && !previewBroken; else previewLetters" [src]="edit.profilePhotoUrl" alt="" (error)="previewBroken = true" (load)="previewBroken = false" />
+                <ng-template #previewLetters>{{ initials }}</ng-template>
+              </span>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Profile Photo URL</mat-label>
+                <input matInput id="sp-photo" name="photo" [(ngModel)]="edit.profilePhotoUrl" (ngModelChange)="previewBroken = false" placeholder="https://…" />
+                <mat-hint *ngIf="edit.profilePhotoUrl && previewBroken" class="sp-warn-text">This link does not open a picture.</mat-hint>
+                <mat-hint *ngIf="!edit.profilePhotoUrl">Paste a link to your photo. It shows on your ID card.</mat-hint>
+              </mat-form-field>
+            </div>
+            <div class="sp-fields">
+              <mat-form-field appearance="outline">
+                <mat-label>Phone</mat-label>
+                <input matInput id="sp-phone" name="phone" [(ngModel)]="edit.phone" inputmode="tel" maxlength="15" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="is-wide-phone">
+                <mat-label>Email</mat-label>
+                <input matInput id="sp-email" name="email" [(ngModel)]="edit.email" type="email" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Blood Group</mat-label>
+                <mat-select id="sp-bloodGroup" name="bloodGroup" [(ngModel)]="edit.bloodGroup">
+                  <mat-option value="">Not known</mat-option>
+                  <mat-option *ngFor="let g of bloodGroups" [value]="g">{{ g }}</mat-option>
+                </mat-select>
+              </mat-form-field>
+            </div>
+          </section>
 
-        <h4 class="subhead">Address</h4>
-        <mat-form-field appearance="outline" class="span-2">
-          <mat-label>Street</mat-label>
-          <input matInput [(ngModel)]="edit.address.street" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>City</mat-label>
-          <input matInput [(ngModel)]="edit.address.city" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>State</mat-label>
-          <input matInput [(ngModel)]="edit.address.state" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Zip / Postal Code</mat-label>
-          <input matInput [(ngModel)]="edit.address.zip" />
-        </mat-form-field>
+          <section class="sp-group">
+            <h4><mat-icon>home</mat-icon>Home address</h4>
+            <div class="sp-fields">
+              <mat-form-field appearance="outline" class="is-wide">
+                <mat-label>Street</mat-label>
+                <input matInput id="sp-address" name="street" [(ngModel)]="edit.address.street" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>City</mat-label>
+                <input matInput name="city" [(ngModel)]="edit.address.city" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>State</mat-label>
+                <input matInput name="state" [(ngModel)]="edit.address.state" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Zip / Postal Code</mat-label>
+                <input matInput name="zip" [(ngModel)]="edit.address.zip" inputmode="numeric" />
+              </mat-form-field>
+            </div>
+          </section>
 
-        <h4 class="subhead">Parent / Emergency Contact</h4>
-        <mat-form-field appearance="outline">
-          <mat-label>Parent Name</mat-label>
-          <input matInput [(ngModel)]="edit.parentName" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Parent Phone</mat-label>
-          <input matInput [(ngModel)]="edit.parentPhone" inputmode="tel" maxlength="15" />
-        </mat-form-field>
-        <mat-form-field appearance="outline" class="span-2">
-          <mat-label>Parent Email</mat-label>
-          <input matInput [(ngModel)]="edit.parentEmail" type="email" />
-        </mat-form-field>
-      </div>
-    </mat-card>
+          <section class="sp-group">
+            <h4><mat-icon>family_restroom</mat-icon>Parent / emergency contact</h4>
+            <div class="sp-fields">
+              <mat-form-field appearance="outline">
+                <mat-label>Parent Name</mat-label>
+                <input matInput id="sp-parentName" name="parentName" [(ngModel)]="edit.parentName" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Parent Phone</mat-label>
+                <input matInput id="sp-parentPhone" name="parentPhone" [(ngModel)]="edit.parentPhone" inputmode="tel" maxlength="15" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="is-wide">
+                <mat-label>Parent Email</mat-label>
+                <input matInput id="sp-parentEmail" name="parentEmail" [(ngModel)]="edit.parentEmail" type="email" />
+              </mat-form-field>
+            </div>
+            <p class="sp-warn" *ngIf="parentPhoneChanged" role="alert">
+              <mat-icon>warning</mat-icon>
+              <span><b>This changes how you log in.</b> Your login ID is made from your parent's phone number, so it will change to match the new number after you save. Your password stays the same.</span>
+            </p>
+          </section>
 
-    <!-- ─── Security ─────────── -->
-    <mat-card class="profile-card">
-      <div class="card-header">
-        <mat-icon class="card-icon">lock</mat-icon>
-        <h3 class="card-title">Security</h3>
-      </div>
-      <div class="security-row">
-        <div class="security-info">
-          <strong>Password</strong>
-          <span class="security-hint">Change your account password. You'll need to know your current password.</span>
+          <div class="sp-form__foot">
+            <button mat-button type="button" [disabled]="isSaving" (click)="cancelEdit()">Cancel</button>
+            <button mat-flat-button color="primary" type="submit" [disabled]="isSaving">{{ isSaving ? 'Saving…' : 'Save' }}</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Password -->
+      <section class="sp-card sp-lock">
+        <span class="sp-lock__icon"><mat-icon>lock</mat-icon></span>
+        <div class="sp-lock__text">
+          <h3>Password</h3>
+          <p>Change your account password. You'll need to know your current password.</p>
         </div>
         <button mat-stroked-button color="primary" (click)="openChangePassword()">
           <mat-icon>lock_reset</mat-icon>
           Change Password
         </button>
-      </div>
-    </mat-card>
-  </ng-container>
+      </section>
+    </div>
+  </div>
 </div>

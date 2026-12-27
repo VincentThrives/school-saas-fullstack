@@ -49,6 +49,9 @@ public class OtherAssessmentService {
 
         OtherAssessment doc = new OtherAssessment();
         doc.setAssessmentId(UUID.randomUUID().toString());
+        // Set by hand: the id is filled in before save, so Spring treats the
+        // document as existing and @CreatedDate never fires.
+        doc.setCreatedAt(Instant.now());
         doc.setAcademicYearId(req.getAcademicYearId());
         doc.setClassId(req.getClassId());
         doc.setSectionId(req.getSectionId());
@@ -189,6 +192,20 @@ public class OtherAssessmentService {
             rows = assessmentRepository
                     .findByAcademicYearIdAndDeletedAtIsNullOrderByTestDateDesc(academicYearId);
         }
+
+        // Newest test date first. Tests on the same date: the one created
+        // last comes first, so "Latest" is the newest entry. Older tests were
+        // saved without createdAt, so for those the save order (the order
+        // Mongo returns them, oldest first) is reversed instead.
+        List<OtherAssessment> saved = new ArrayList<>(rows);
+        java.util.Map<OtherAssessment, Integer> saveOrder = new java.util.IdentityHashMap<>();
+        for (int i = 0; i < saved.size(); i++) saveOrder.put(saved.get(i), i);
+        saved.sort(java.util.Comparator
+                .comparing(OtherAssessment::getTestDate, java.util.Comparator.nullsLast(java.util.Comparator.<java.time.LocalDate>reverseOrder()))
+                .thenComparing(a -> a.getCreatedAt() == null)
+                .thenComparing(OtherAssessment::getCreatedAt, java.util.Comparator.nullsLast(java.util.Comparator.<Instant>reverseOrder()))
+                .thenComparing(a -> -saveOrder.get(a)));
+        rows = saved;
 
         List<StudentAssessmentView> out = new ArrayList<>();
         for (OtherAssessment a : rows) {

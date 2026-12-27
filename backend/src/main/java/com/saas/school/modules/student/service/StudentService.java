@@ -237,6 +237,75 @@ public class StudentService {
         return out;
     }
 
+    /**
+     * Every attendance mark for the logged-in student in one academic year,
+     * oldest first. Same year window and same records as
+     * {@link #getStudentProfileSummary}, so the calendar on My Attendance
+     * agrees with the totals. Read-only; a student only ever sees their own.
+     */
+    public MyAttendanceDays getMyAttendanceDays(String userId, String academicYearId) {
+        Student me = studentRepository.findByUserIdAndDeletedAtIsNull(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Student", userId));
+        MyAttendanceDays out = new MyAttendanceDays();
+
+        String yearId = (academicYearId == null || academicYearId.isBlank())
+                ? me.getAcademicYearId() : academicYearId;
+        AcademicYear ay = yearId == null ? null : academicYearRepository.findById(yearId).orElse(null);
+        if (ay == null) ay = academicYearRepository.findByIsCurrent(true).orElse(null);
+        if (ay == null || ay.getStartDate() == null || ay.getEndDate() == null
+                || me.getClassId() == null || me.getSectionId() == null) {
+            return out;
+        }
+        out.setAcademicYearId(ay.getAcademicYearId());
+        out.setAcademicYearLabel(ay.getLabel());
+        out.setFrom(ay.getStartDate().toString());
+        out.setTo(ay.getEndDate().toString());
+
+        List<StudentsAttendance> batches = studentsAttendanceRepository
+                .findByClassIdAndSectionIdAndDateGreaterThanEqualAndDateLessThanEqual(
+                        me.getClassId(), me.getSectionId(), ay.getStartDate(), ay.getEndDate());
+
+        java.util.Set<String> subjectIds = new java.util.HashSet<>();
+        for (StudentsAttendance doc : batches) {
+            if (doc.getEntries() == null || doc.getDate() == null) continue;
+            StudentsAttendance.StudentEntry mine = doc.getEntries().stream()
+                    .filter(e -> me.getStudentId().equals(e.getStudentId()))
+                    .findFirst().orElse(null);
+            if (mine == null) continue;
+
+            boolean dayWise = doc.getPeriodNumber() == 0;
+            // The summary skips period marks without a subject; do the same.
+            if (!dayWise && doc.getSubjectId() == null) continue;
+
+            MyAttendanceDays.Mark m = new MyAttendanceDays.Mark();
+            m.setDate(doc.getDate().toString());
+            m.setPeriodNumber(doc.getPeriodNumber());
+            m.setStatus(mine.getStatus() == null ? "" : mine.getStatus().toUpperCase());
+            m.setRemarks(mine.getRemarks());
+            if (!dayWise) {
+                m.setSubjectId(doc.getSubjectId());
+                subjectIds.add(doc.getSubjectId());
+            }
+            out.getMarks().add(m);
+        }
+
+        if (!subjectIds.isEmpty()) {
+            java.util.Map<String, String> nameById = new java.util.HashMap<>();
+            for (Subject s : subjectRepository.findBySubjectIdIn(new java.util.ArrayList<>(subjectIds))) {
+                nameById.put(s.getSubjectId(), s.getName());
+            }
+            for (MyAttendanceDays.Mark m : out.getMarks()) {
+                if (m.getSubjectId() != null) m.setSubjectName(nameById.getOrDefault(m.getSubjectId(), m.getSubjectId()));
+            }
+        }
+
+        out.getMarks().sort((a, b) -> {
+            int byDate = a.getDate().compareTo(b.getDate());
+            return byDate != 0 ? byDate : Integer.compare(a.getPeriodNumber(), b.getPeriodNumber());
+        });
+        return out;
+    }
+
     public StudentDto getStudent(String studentId) {
         return toDto(findStudent(studentId));
     }

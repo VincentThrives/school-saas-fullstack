@@ -128,6 +128,30 @@ public class HomeworkCompletionService {
     }
 
     /**
+     * The caller's own entry per homework: status, the teacher's remark
+     * and when it was marked. Read-only; feeds the student Homework page
+     * so a student can see "Teacher's note: redo Q3 · checked 26 Dec".
+     * Homework with no entry for this student is left out of the map.
+     */
+    public Map<String, MyEntry> myEntriesForUser(Collection<String> homeworkIds, String userId) {
+        if (homeworkIds == null || homeworkIds.isEmpty()) return Collections.emptyMap();
+        String studentId = studentIdForUser(userId);
+        Map<String, MyEntry> out = new HashMap<>();
+        if (studentId == null) return out;
+        completionRepository.findByHomeworkIdIn(homeworkIds).forEach(c ->
+                c.getEntries().stream()
+                        .filter(e -> studentId.equals(e.getStudentId()))
+                        .findFirst()
+                        .ifPresent(e -> out.put(c.getHomeworkId(), new MyEntry(
+                                e.getStatus() != null ? e.getStatus().name() : null,
+                                e.getRemark() != null && !e.getRemark().isBlank() ? e.getRemark().trim() : null,
+                                e.getMarkedAt()))));
+        return out;
+    }
+
+    public record MyEntry(String status, String remark, Instant markedAt) {}
+
+    /**
      * Teacher accordion feed — per homework, the list of students who
      * haven't been marked DONE. HALF and never-touched entries are
      * both included ("not fully done"). Sorted by roll number so the

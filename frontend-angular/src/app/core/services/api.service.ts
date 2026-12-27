@@ -705,6 +705,13 @@ export class ApiService {
       `${this.API}/students/me/profile-summary`, { params });
   }
 
+  /** Every attendance mark for the logged-in student this academic year, oldest first. */
+  getMyAttendanceDays(academicYearId?: string): Observable<ApiResponse<any>> {
+    let params = new HttpParams();
+    if (academicYearId) params = params.set('academicYearId', academicYearId);
+    return this.http.get<ApiResponse<any>>(`${this.API}/students/me/attendance/days`, { params });
+  }
+
   /** Date-by-date attendance for one subject for the logged-in student. */
   getMySubjectAttendance(subjectId: string): Observable<ApiResponse<any>> {
     return this.http.get<ApiResponse<any>>(
@@ -1437,6 +1444,13 @@ export class ApiService {
         `${this.API}/homework/status-batch-full`, homeworkIds);
   }
 
+  /** Student's own entry per homework: status, the teacher's remark and
+   *  when it was marked. Homework with no entry is left out of the map. */
+  getMyHomeworkEntries(homeworkIds: string[]): Observable<ApiResponse<Record<string, { status: 'DONE' | 'HALF' | 'PENDING' | null; remark: string | null; markedAt: string | null }>>> {
+    return this.http.post<ApiResponse<any>>(
+        `${this.API}/homework/my-entries`, homeworkIds);
+  }
+
   /** Homework page fetch — same inbox endpoint with the two optional
    *  filters (type=HOMEWORK + date=yyyy-MM-dd) so the server returns
    *  only relevant rows. Payload stays constant regardless of how many
@@ -1476,6 +1490,11 @@ export class ApiService {
 
   markNotificationRead(id: string): Observable<ApiResponse<void>> {
     return this.http.patch<ApiResponse<void>>(`${this.API}/notifications/${id}/read`, null);
+  }
+
+  /** Marks everything in my inbox as read; data is how many changed. */
+  markAllNotificationsRead(): Observable<ApiResponse<number>> {
+    return this.http.patch<ApiResponse<number>>(`${this.API}/notifications/read-all`, null);
   }
 
   getUnreadNotificationCount(): Observable<ApiResponse<number>> {
