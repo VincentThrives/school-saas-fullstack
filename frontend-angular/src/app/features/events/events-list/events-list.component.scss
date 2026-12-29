@@ -317,8 +317,8 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
 }
 
 // ════════════════════════════════════════════════════════════════════════
-// Student view: a poster for what's next, the year at a glance, then every
-// event and holiday as a ticket.
+// Calendar view (students and teachers): a poster for what's next, the year
+// at a glance, then every event and holiday as a ticket.
 // ════════════════════════════════════════════════════════════════════════
 
 .ev {
@@ -341,6 +341,24 @@ $gold-light: rgba(var(--brand-rgb), 0.08);
 }
 
 // ── Top row ─────────────────────────────────────────────────────────────
+
+.ev-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 10px;
+  color: var(--nv-ink-3);
+  font-size: 0.8125rem;
+
+  a { color: var(--nv-ink-2); font-weight: 600; text-decoration: none; }
+  a:hover { color: var(--nv-primary-ink); text-decoration: underline; }
+  a:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; border-radius: 4px; }
+  mat-icon { width: 16px; height: 16px; font-size: 16px; }
+  span { color: var(--nv-ink); font-weight: 600; }
+}
+
+:host-context(body.dark-theme) .ev-crumb a { color: var(--nv-ink-2) !important; }
 
 .ev-top {
   display: flex;

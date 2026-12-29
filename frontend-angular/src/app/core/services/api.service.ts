@@ -936,6 +936,12 @@ export class ApiService {
     return this.http.get<ApiResponse<any[]>>(`${this.API}/other-assessments/mine`);
   }
 
+  /** Teacher / principal / admin — one student's assessments, the same
+   *  view the student gets from /mine. Feeds the student details page. */
+  getStudentOtherAssessments(studentId: string): Observable<ApiResponse<any[]>> {
+    return this.http.get<ApiResponse<any[]>>(`${this.API}/other-assessments/student/${studentId}`);
+  }
+
   createOtherAssessment(payload: any): Observable<ApiResponse<any>> {
     return this.http.post<ApiResponse<any>>(`${this.API}/other-assessments`, payload);
   }
@@ -2332,6 +2338,11 @@ export class ApiService {
 
   getTeacherTimetable(teacherId: string, academicYearId: string): Observable<ApiResponse<Timetable[]>> {
     return this.http.get<ApiResponse<Timetable[]>>(`${this.API}/timetable/teacher/${teacherId}`, { params: new HttpParams().set('academicYearId', academicYearId) });
+  }
+
+  /** Every section's timetable for one class, with the school's bell times. Read only. */
+  getClassTimetables(classId: string, academicYearId: string): Observable<ApiResponse<Timetable[]>> {
+    return this.http.get<ApiResponse<Timetable[]>>(`${this.API}/timetable/class/${classId}`, { params: new HttpParams().set('academicYearId', academicYearId) });
   }
 
   // ── Attendance Mode ────────────────────────────────────────────────────

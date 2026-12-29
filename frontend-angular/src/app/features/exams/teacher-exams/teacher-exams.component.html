@@ -1,0 +1,194 @@
+<div class="nv-page tx">
+  <!-- One line: where you are, and refresh -->
+  <header class="tx-head">
+    <nav class="tx-crumb" aria-label="Breadcrumb">
+      <a routerLink="/dashboard">Dashboard</a>
+      <mat-icon aria-hidden="true">chevron_right</mat-icon>
+      <h1>Exams</h1>
+    </nav>
+    <button type="button" class="nv-icon-btn tx-refresh" matTooltip="Refresh" aria-label="Refresh" (click)="loadExams()">
+      <mat-icon>refresh</mat-icon>
+    </button>
+  </header>
+
+  <!-- Year, then only the teacher's own classes, sections and subjects -->
+  <div class="tx-filters" role="group" aria-label="Filters">
+    <div class="tx-field">
+      <span (click)="ySel.open()">Year</span>
+      <mat-select #ySel class="nv-select" panelClass="nv-select-panel" aria-label="Academic year"
+                  [(ngModel)]="yearId" (selectionChange)="onYearChange()">
+        <mat-option value="">All years</mat-option>
+        <mat-option *ngFor="let y of academicYears" [value]="y.academicYearId">{{ y.label }}{{ y.current ? ' (Current)' : '' }}</mat-option>
+      </mat-select>
+    </div>
+    <div class="tx-field">
+      <span (click)="cSel.open()">Class</span>
+      <mat-select #cSel class="nv-select" panelClass="nv-select-panel" aria-label="Class"
+                  [(ngModel)]="classId" [disabled]="!yearId" (selectionChange)="onClassChange()">
+        <mat-option value="">All classes</mat-option>
+        <mat-option *ngFor="let o of classOptions" [value]="o.id">{{ o.name }}</mat-option>
+      </mat-select>
+    </div>
+    <div class="tx-field">
+      <span (click)="sSel.open()">Section</span>
+      <mat-select #sSel class="nv-select" panelClass="nv-select-panel" aria-label="Section"
+                  [(ngModel)]="sectionId" [disabled]="!classId" (selectionChange)="changed()">
+        <mat-option value="">All sections</mat-option>
+        <mat-option *ngFor="let o of sectionOptions" [value]="o.id">{{ o.name }}</mat-option>
+      </mat-select>
+    </div>
+    <div class="tx-field">
+      <span (click)="subSel.open()">Subject</span>
+      <mat-select #subSel class="nv-select" panelClass="nv-select-panel" aria-label="Subject"
+                  [(ngModel)]="subjectId" [disabled]="!subjectOptions.length" (selectionChange)="changed()">
+        <mat-option value="">All subjects</mat-option>
+        <mat-option *ngFor="let o of subjectOptions" [value]="o.id">{{ o.name }}</mat-option>
+      </mat-select>
+    </div>
+    <div class="tx-field">
+      <span (click)="eSel.open()">Exam</span>
+      <mat-select #eSel class="nv-select" panelClass="nv-select-panel" aria-label="Exam name"
+                  [(ngModel)]="examName" (selectionChange)="changed()">
+        <mat-option value="">All exams</mat-option>
+        <mat-option *ngFor="let n of nameOptions" [value]="n">{{ n }}</mat-option>
+      </mat-select>
+    </div>
+  </div>
+
+  <div class="nv-loading" *ngIf="isLoading && !yearTotal"><mat-spinner diameter="36"></mat-spinner></div>
+
+  <section class="tx-board" *ngIf="counts.all > 0" [class.is-busy]="isLoading" aria-label="Your exams">
+    <!-- One line: how far marks are, a meter of every state, what to do next -->
+    <div class="tx-sum">
+      <div class="tx-sum__fig">
+        <b>{{ counts.marked }}<small>/{{ counts.all }}</small></b>
+        <span><em>{{ pct }}%</em>marks entered</span>
+      </div>
+
+      <!-- Each block is as wide as its count; tap one to list only those exams -->
+      <div class="tx-meter" role="group" aria-label="Show only" [class.has-pick]="show !== 'all'" [class.is-tight]="meter.length > 2">
+        <button type="button" *ngFor="let p of meter" [attr.data-k]="p.k" [style.flex-grow]="p.n || 1"
+                [attr.aria-pressed]="show === p.k" (click)="setShow(p.k)"
+                [matTooltip]="show === p.k ? 'Show every exam' : 'Show only: ' + stateLabel(p.k)"
+                [attr.aria-label]="stateLabel(p.k) + ': ' + p.n">
+          <mat-icon aria-hidden="true">{{ show === p.k ? 'filter_alt' : iconOf(p.k) }}</mat-icon>
+          <b>{{ p.n }}</b>
+          <span class="tx-meter__long">{{ stateLabel(p.k) }}</span>
+          <span class="tx-meter__short">{{ shortLabel(p.k) }}</span>
+        </button>
+      </div>
+
+      <div class="tx-next" *ngIf="next as n; else allIn">
+        <span class="tx-next__pulse" aria-hidden="true"></span>
+        <span class="tx-next__text" [title]="n.name + ' · ' + n.classLabel + ' · ' + n.note">
+          <small>Up next</small>
+          <b>{{ n.round }} · {{ n.classLabel }}<em> · {{ n.subject }}</em></b>
+        </span>
+        <button type="button" class="nv-btn nv-btn--primary nv-btn--sm" (click)="enterMarks(n)">
+          Enter marks<mat-icon>arrow_forward</mat-icon>
+        </button>
+      </div>
+      <ng-template #allIn>
+        <div class="tx-next is-clear">
+          <mat-icon aria-hidden="true">task_alt</mat-icon>
+          <span class="tx-next__text">
+            <small>All done</small>
+            <b>Nothing is waiting for marks</b>
+          </span>
+        </div>
+      </ng-template>
+    </div>
+
+    <!-- ═══ One slim row per exam ═══ -->
+    <ul class="tx-list" *ngIf="rows.length; else noneHere">
+      <li class="tx-item" *ngFor="let c of rows; trackBy: trackCard" [attr.data-state]="c.state">
+        <!-- Date stub, tinted by where the exam stands -->
+        <div class="tx-stub" [attr.aria-label]="dateText(c)">
+          <ng-container *ngIf="c.date as d; else noDate">
+            <small>{{ dayOf(d) }}</small>
+            <b>{{ d.getDate() }}</b>
+            <small>{{ monthOf(d) }}</small>
+          </ng-container>
+          <ng-template #noDate>
+            <mat-icon aria-hidden="true">event_busy</mat-icon>
+            <small>No date</small>
+          </ng-template>
+        </div>
+
+        <div class="tx-main">
+          <span class="tx-main__title">
+            <i class="tx-tag">{{ c.tag }}</i>
+            <b>{{ c.name }}</b>
+          </span>
+          <span class="tx-main__meta">
+            <mat-icon aria-hidden="true">groups</mat-icon>{{ c.classLabel }}<ng-container *ngIf="c.showSubject"> · {{ c.subject }}</ng-container>
+          </span>
+        </div>
+
+        <div class="tx-score" *ngIf="c.scoreText">
+          <mat-icon aria-hidden="true">rule</mat-icon><span>{{ c.scoreText }}</span>
+        </div>
+
+        <div class="tx-state">
+          <span class="tx-state__label"><i aria-hidden="true"></i>{{ stateLabel(c.state) }}</span>
+          <small>{{ c.note }}<ng-container *ngIf="publishWorkflowEnabled"> · {{ c.published ? 'Published' : 'Draft' }}</ng-container></small>
+        </div>
+
+        <div class="tx-act">
+          <button type="button" class="nv-btn nv-btn--sm tx-act__results" [disabled]="!c.marks" (click)="viewResults(c)"
+                  [matTooltip]="c.marks ? 'Results' : 'Results show once marks are in'"
+                  [attr.aria-label]="'Results: ' + c.name + ', ' + c.classLabel">
+            <mat-icon>bar_chart</mat-icon><span>Results</span>
+          </button>
+          <button type="button" class="nv-btn nv-btn--sm tx-act__marks" *ngIf="c.state !== 'locked'; else lockedBtn"
+                  [class.nv-btn--primary]="c.state === 'todo'" [class.nv-btn--soft]="c.state !== 'todo'" (click)="enterMarks(c)"
+                  [attr.aria-label]="(c.marks ? 'Edit marks: ' : 'Enter marks: ') + c.name + ', ' + c.classLabel">
+            <mat-icon>edit</mat-icon><span>{{ c.marks ? 'Edit marks' : 'Enter marks' }}</span>
+          </button>
+          <ng-template #lockedBtn>
+            <button type="button" class="nv-btn nv-btn--sm tx-act__marks" disabled matTooltip="The school has locked these marks"
+                    [attr.aria-label]="'Marks are locked: ' + c.name + ', ' + c.classLabel">
+              <mat-icon>lock</mat-icon><span>Locked</span>
+            </button>
+          </ng-template>
+        </div>
+      </li>
+    </ul>
+
+    <ng-template #noneHere>
+      <div class="tx-none">
+        <span>No exams {{ show === 'all' ? 'here' : stateLabel($any(show)).toLowerCase() }}.</span>
+        <button type="button" class="nv-btn nv-btn--link" (click)="setShow(show)">Show all</button>
+      </div>
+    </ng-template>
+
+    <div class="tx-foot">
+      <button type="button" class="nv-btn nv-btn--link" *ngIf="hasFilters" (click)="clearFilters()">
+        <mat-icon>filter_alt_off</mat-icon>Clear filters
+      </button>
+      <mat-paginator *ngIf="listTotal > pageSizes[0]" [length]="listTotal" [pageIndex]="pageIndex" [pageSize]="pageSize"
+                     [pageSizeOptions]="pageSizes" (page)="onPage($event)" aria-label="Pages"></mat-paginator>
+    </div>
+  </section>
+
+  <!-- ═══ Empty states ═══ -->
+  <div class="tx-empty" *ngIf="!isLoading && loadFailed">
+    <mat-icon>cloud_off</mat-icon>
+    <h3>Could not load your exams</h3>
+    <p>Check the connection and try again.</p>
+    <button type="button" class="nv-btn nv-btn--outline nv-btn--sm" (click)="loadExams()"><mat-icon>refresh</mat-icon>Try again</button>
+  </div>
+
+  <div class="tx-empty" *ngIf="!isLoading && !loadFailed && !yearTotal">
+    <mat-icon>{{ hasSubjects ? 'event_note' : 'person_search' }}</mat-icon>
+    <h3>{{ hasSubjects ? 'No exams yet' : 'No subjects for you this year' }}</h3>
+    <p *ngIf="hasSubjects">Exams for the classes you teach show here once the school adds them.</p>
+    <p *ngIf="!hasSubjects">The school has not given you a subject in this year. Ask your school admin if this looks wrong.</p>
+  </div>
+
+  <div class="tx-empty tx-empty--small" *ngIf="!isLoading && !loadFailed && yearTotal && !counts.all">
+    <mat-icon>filter_alt_off</mat-icon>
+    <h3>No exams match these filters</h3>
+    <button type="button" class="nv-btn nv-btn--outline nv-btn--sm" (click)="clearFilters()">Show all exams</button>
+  </div>
+</div>

@@ -79,6 +79,16 @@ public class OtherAssessmentController {
         return ResponseEntity.ok(ApiResponse.success(service.listForStudent(userId)));
     }
 
+    /** Teacher / principal / admin — one student's assessments, the same
+     *  view the student gets from /mine (their own marks and rank only).
+     *  Feeds the student details page. Read-only. */
+    @GetMapping("/student/{studentId}")
+    @PreAuthorize("hasAnyRole('TEACHER','PRINCIPAL','SCHOOL_ADMIN')")
+    public ResponseEntity<ApiResponse<List<OtherAssessmentService.StudentAssessmentView>>> forStudent(
+            @PathVariable String studentId) {
+        return ResponseEntity.ok(ApiResponse.success(service.listForStudentId(studentId)));
+    }
+
     @PutMapping("/{assessmentId}/marks")
     @PreAuthorize("hasRole('SCHOOL_ADMIN')")
     public ResponseEntity<ApiResponse<OtherAssessment>> saveMarks(

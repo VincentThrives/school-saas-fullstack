@@ -1,315 +1,604 @@
-$gold: var(--brand);
-$gold-dark: var(--brand-dark);
-$gold-light: rgba(var(--brand-rgb), 0.12);
+// Exam calendar: a strip of the school year with exams in each month, the
+// month itself, and a side list of the day picked or what is coming up.
 
-.exam-calendar-container {
-  padding: 0;
+:host { display: block; }
+
+.ec {
+  container: ec / inline-size;
+  padding-top: 12px;
+
+  // Fixed grey for the fourth kind of exam, so it never reads like a theme colour.
+  --ec-slate: #64748B;
+  --ec-slate-ink: #334155;
+  --ec-slate-soft: rgba(100, 116, 139, 0.14);
 }
 
-.loading-row {
+:host-context(body.dark-theme) .ec {
+  --ec-slate: #94A3B8;
+  --ec-slate-ink: #CBD5E1;
+  --ec-slate-soft: rgba(148, 163, 184, 0.16);
+}
+
+// One colour per kind of exam, always with its tag written beside it.
+.ec [data-tone="0"] { --tn: var(--nv-primary); --tn-soft: var(--nv-primary-soft); --tn-ink: var(--nv-primary-ink); }
+.ec [data-tone="1"] { --tn: var(--nv-green); --tn-soft: var(--nv-green-soft); --tn-ink: var(--nv-green-ink); }
+.ec [data-tone="2"] { --tn: var(--ec-slate); --tn-soft: var(--ec-slate-soft); --tn-ink: var(--ec-slate-ink); }
+.ec [data-tone="3"] { --tn: var(--nv-amber); --tn-soft: var(--nv-amber-soft); --tn-ink: var(--nv-amber-ink); }
+// Amber sits too close to gold, so the gold theme uses red for the fourth kind.
+:host-context([data-theme="gold"]) .ec [data-tone="3"] { --tn: var(--nv-red); --tn-soft: var(--nv-red-soft); --tn-ink: var(--nv-red-ink); }
+
+// ── Top ─────────────────────────────────────────────────────────────────
+
+.ec-head {
   display: flex;
-  justify-content: center;
-  padding: 32px;
-}
-
-.calendar-layout {
-  display: grid;
-  grid-template-columns: 1fr 360px;
-  gap: 24px;
-
-  @media (max-width: 1024px) {
-    grid-template-columns: 1fr;
-  }
-}
-
-// ── Calendar Card ──────────────────────────────────────────────
-
-.calendar-card {
-  border-radius: 12px !important;
-  padding: 24px !important;
-}
-
-.month-nav {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
-  margin-bottom: 20px;
-
-  .month-label {
-    margin: 0;
-    font-size: 1.25rem;
-    font-weight: 600;
-    color: var(--ink, #1a1a1a);
-    min-width: 200px;
-    text-align: center;
-  }
+  gap: 8px 12px;
+  margin-bottom: 12px;
 }
 
-.calendar-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.weekday-header {
-  padding: 10px 4px;
-  text-align: center;
-  font-weight: 600;
+.ec-crumb {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  color: var(--nv-ink-3);
   font-size: 0.8125rem;
-  color: var(--ink-soft, rgba(0, 0, 0, 0.6));
-  background-color: #fafafa;
-  border-bottom: 1px solid #e0e0e0;
+
+  a { color: var(--nv-ink-2); font-weight: 600; text-decoration: none; }
+  a:hover { color: var(--nv-primary-ink); text-decoration: underline; }
+  a:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; border-radius: 4px; }
+  mat-icon { width: 16px; height: 16px; font-size: 16px; }
+  h1 { margin: 0; color: var(--nv-ink); font-size: 1.25rem; font-weight: 800; letter-spacing: -0.01em; }
 }
 
-.calendar-day {
-  min-height: 80px;
-  padding: 4px;
-  border-right: 1px solid #f0f0f0;
-  border-bottom: 1px solid #f0f0f0;
-  position: relative;
-  background: #fff;
-  transition: background-color 0.2s;
+:host-context(body.dark-theme) .ec-crumb a { color: var(--nv-ink-2) !important; }
 
-  &:nth-child(7n) {
-    border-right: none;
+.ec-scope {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--nv-line);
+  border-radius: 12px;
+  background: var(--nv-surface);
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--nv-ink-2);
+    font: 600 0.8125rem/1 var(--font-sans);
+    cursor: pointer;
   }
+  button:hover { color: var(--nv-ink); }
+  button:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
+  mat-icon { width: 17px; height: 17px; font-size: 17px; }
+  b { padding: 2px 6px; border-radius: 6px; background: var(--nv-surface-2); color: var(--nv-ink); font-size: 0.6875rem; font-weight: 800; }
 
-  &:hover {
-    background-color: rgba(var(--brand-rgb), 0.04);
-  }
+  button[aria-pressed="true"] {
+    background: var(--nv-primary-soft);
+    color: var(--nv-primary-ink);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nv-primary) 35%, transparent);
 
-  &.other-month {
-    background-color: #fafafa;
-
-    .day-number {
-      color: rgba(0, 0, 0, 0.25);
-    }
-  }
-
-  &.today {
-    border: 2px solid $gold;
-    background-color: rgba(var(--brand-rgb), 0.04);
-
-    .day-number {
-      background-color: var(--brand-fill);
-      color: #fff;
-      border-radius: 50%;
-      width: 24px;
-      height: 24px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-  }
-
-  &.has-exams {
-    background-color: rgba(var(--brand-rgb), 0.03);
-  }
-
-  .day-number {
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--ink, #1a1a1a);
-    padding: 2px;
-  }
-
-  .day-exams {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin-top: 2px;
+    b { background: var(--nv-surface); color: var(--nv-primary-ink); }
   }
 }
 
-.exam-chip {
-  background-color: $gold-light !important;
-  color: var(--brand-text, $gold-dark) !important;
-  font-size: 0.6875rem !important;
-  height: 20px !important;
-  min-height: 20px !important;
-  padding: 0 6px !important;
-  cursor: default;
+.ec-refresh { width: 36px; height: 36px; border: 1px solid var(--nv-field-line); background: var(--nv-surface); }
 
-  ::ng-deep .mdc-evolution-chip__text-label {
-    font-size: 0.6875rem !important;
-  }
-}
+// ── The school year strip ───────────────────────────────────────────────
 
-// ── Upcoming Exams Card ────────────────────────────────────────
-
-.upcoming-card {
-  border-radius: 12px !important;
-  padding: 24px !important;
-  height: fit-content;
-}
-
-.upcoming-title {
+.ec-year {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 20px;
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: var(--ink, #1a1a1a);
-
-  mat-icon {
-    color: $gold;
-  }
+  align-items: stretch;
+  gap: 14px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--nv-line);
+  border-radius: 18px;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--nv-primary) 9%, transparent), transparent 40%),
+    var(--nv-surface);
+  box-shadow: var(--nv-shadow);
 }
 
-.upcoming-list {
+.ec-year__label {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  width: 118px;
+
+  small { color: var(--nv-ink-3); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+  b { color: var(--nv-ink); font-size: 0.875rem; font-weight: 800; line-height: 1.3; }
+}
+
+.ec-months {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.ec-month {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 5px 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--nv-ink-2);
+  font-family: var(--font-sans);
+  cursor: pointer;
 
-.exam-item {
-  padding: 16px;
-  border: 1px solid #e8e8e8;
-  border-radius: 10px;
-  border-left: 4px solid $gold;
-  transition: box-shadow 0.2s;
+  > b { color: var(--nv-ink); font-size: 0.8125rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  &.is-zero > b { color: var(--nv-ink-3); font-weight: 600; }
 
-  &:hover {
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  &:hover { background: var(--nv-surface-2); }
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
+
+  &.is-sel {
+    border-color: color-mix(in srgb, var(--nv-primary) 45%, transparent);
+    background: var(--nv-primary-soft);
+
+    .ec-month__name { color: var(--nv-primary-ink); }
+  }
+
+  // This month gets a small dot under its name.
+  &.is-now .ec-month__name::after {
+    content: "";
+    display: block;
+    width: 5px;
+    height: 5px;
+    margin: 2px auto 0;
+    border-radius: 50%;
+    background: var(--nv-amber);
   }
 }
 
-.exam-item-header {
+.ec-month__bar {
+  display: flex;
+  align-items: flex-end;
+  width: 18px;
+  height: 30px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--nv-line) 60%, transparent);
+
+  i { width: 100%; border-radius: 5px; background: var(--nv-primary); transition: height 0.3s ease; }
+}
+
+.ec-month__name { font-size: 0.75rem; font-weight: 700; line-height: 1.1; }
+
+// ── Month and side list ─────────────────────────────────────────────────
+
+.ec-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(290px, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.ec-cal, .ec-side {
+  border: 1px solid var(--nv-line);
+  border-radius: 18px;
+  background: var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+}
+
+.ec-cal { padding: 10px 12px 12px; }
+
+.ec-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 8px;
+
+  &__nav {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+
+    h2 { min-width: 140px; margin: 0; color: var(--nv-ink); font-size: 1.0625rem; font-weight: 800; text-align: center; }
+    .nv-icon-btn { width: 32px; height: 32px; }
+  }
+
+  &__count {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--nv-primary-soft);
+    color: var(--nv-primary-ink);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  &__go { display: flex; gap: 6px; margin-left: auto; }
+  &__go .nv-btn mat-icon { width: 16px; height: 16px; font-size: 16px; }
+}
+
+.ec-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.ec-wd {
+  padding: 4px 0;
+  color: var(--nv-ink-2);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.ec-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-width: 0;
+  min-height: 74px;
+  padding: 5px;
+  border: 1px solid var(--nv-line);
+  border-radius: 10px;
+  background: var(--nv-surface);
+  color: var(--nv-ink);
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover { border-color: var(--nv-field-line); }
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
+
+  &.is-weekend { background: var(--nv-surface-2); }
+  &.is-past:not(.has-exams) .ec-day__n { color: var(--nv-ink-3); }
+  &.has-exams { border-color: color-mix(in srgb, var(--nv-primary) 25%, var(--nv-line)); }
+  &.is-out { border-style: dashed; background: transparent; }
+  &.is-out .ec-day__n { color: var(--nv-ink-3); font-weight: 500; }
+  &.is-out .ec-day__exams { opacity: 0.6; }
+
+  &.is-sel {
+    border-color: var(--nv-primary);
+    box-shadow: inset 0 0 0 1px var(--nv-primary);
+  }
+}
+
+.ec-day__n {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+
+  .is-today & {
+    background: var(--nv-primary-fill, var(--nv-primary));
+    background-color: var(--brand-fill, var(--nv-primary));
+    color: var(--brand-on-fill);
+    font-weight: 800;
+  }
+}
+
+.ec-day__exams { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.ec-pill {
+  display: block;
+  overflow: hidden;
+  padding: 1px 5px;
+  border-left: 3px solid var(--tn);
+  border-radius: 4px;
+  background: var(--tn-soft);
+  color: var(--nv-ink);
+  font-size: 0.6875rem;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  b { margin-right: 4px; color: var(--tn-ink); font-weight: 800; }
+  &.is-off { text-decoration: line-through; opacity: 0.7; }
+}
+
+.ec-more { color: var(--nv-ink-2); font-size: 0.6875rem; font-style: normal; font-weight: 700; padding-left: 2px; }
+
+.ec-day__dots { display: none; }
+
+.ec-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--nv-surface-2);
+  color: var(--nv-ink-2);
+  font-size: 0.8125rem;
+
+  mat-icon { width: 18px; height: 18px; font-size: 18px; color: var(--nv-ink-3); }
+  b { color: var(--nv-ink); }
+  .nv-btn--link { min-height: 0; padding: 0; }
+}
+
+.ec-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 10px;
+
+  span { display: inline-flex; align-items: center; gap: 5px; color: var(--nv-ink-2); font-size: 0.75rem; font-weight: 600; }
+  i { width: 10px; height: 10px; border-radius: 3px; background: var(--tn); }
+  b { color: var(--tn-ink); font-weight: 800; }
+}
+
+// ── Side list ───────────────────────────────────────────────────────────
+
+.ec-side { padding: 12px; }
+
+.ec-side__h {
+  margin: 14px 2px 6px;
+  color: var(--nv-ink-2);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  &:first-child { margin-top: 2px; }
+}
+
+// A tear-off calendar page: the month on a coloured band, the day below.
+.ec-page {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 52px;
+  overflow: hidden;
+  border: 1px solid var(--nv-line);
+  border-radius: 11px;
+  background: var(--nv-surface);
+  box-shadow: 0 2px 0 var(--nv-line);
+  text-align: center;
+
+  small {
+    padding: 2px 0;
+    background: var(--nv-primary-fill, var(--nv-primary));
+    background-color: var(--brand-fill, var(--nv-primary));
+    color: var(--brand-on-fill);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  b { padding: 3px 0 4px; color: var(--nv-ink); font-size: 1.375rem; font-weight: 800; line-height: 1.1; }
+}
+
+.ec-next {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--nv-primary) 30%, var(--nv-line));
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--nv-amber) 14%, transparent), transparent 60%),
+    var(--nv-primary-soft);
+  color: var(--nv-ink);
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover { border-color: var(--nv-primary); }
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; }
+}
+
+.ec-next__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+
+  small { color: var(--nv-ink-2); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+  span { overflow: hidden; color: var(--nv-ink-2); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+}
+
+.ec-next__when { color: var(--nv-primary-ink); font-size: 1.375rem; font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; }
+
+.ec-side__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 10px;
 }
 
-.exam-item-name {
-  font-weight: 600;
-  font-size: 0.9375rem;
-  color: var(--ink, #1a1a1a);
+.ec-side__title {
+  flex: 1;
+  min-width: 0;
+
+  small { color: var(--nv-primary-ink); font-size: 0.75rem; font-weight: 700; }
+  h2 { margin: 0; color: var(--nv-ink); font-size: 1rem; font-weight: 800; line-height: 1.25; }
 }
 
-.exam-status-chip {
-  font-size: 0.6875rem !important;
-  height: 22px !important;
-  min-height: 22px !important;
+.ec-side__close { width: 32px; height: 32px; }
+
+.ec-group + .ec-group { margin-top: 10px; }
+
+.ec-group__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 2px 5px;
+
+  b { color: var(--nv-ink); font-size: 0.8125rem; font-weight: 800; }
+  span { color: var(--nv-ink-2); font-size: 0.75rem; font-weight: 600; }
+  span.is-soon { padding: 1px 7px; border-radius: 999px; background: var(--nv-amber-soft); color: var(--nv-amber-ink); font-weight: 700; }
 }
 
-.exam-item-details {
+.ec-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.detail-row {
+.ec-exam {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--nv-line);
+  border-left: 3px solid var(--tn);
+  border-radius: 10px;
+  background: var(--nv-surface);
+
+  &.is-off { opacity: 0.7; }
+  &.is-off .ec-exam__top b { text-decoration: line-through; }
+}
+
+.ec-tag {
+  flex: none;
+  min-width: 30px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: var(--tn-soft);
+  color: var(--tn-ink);
+  font-size: 0.6875rem;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-align: center;
+}
+
+.ec-exam__body { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+
+.ec-exam__top {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+
+  b { overflow: hidden; color: var(--nv-ink); font-size: 0.875rem; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+}
+
+.ec-mine {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--nv-primary-soft);
+  color: var(--nv-primary-ink);
+  font-size: 0.625rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ec-exam__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  color: var(--nv-ink-2);
+  font-size: 0.75rem;
+
+  > span { display: inline-flex; align-items: center; gap: 3px; }
+  mat-icon { width: 14px; height: 14px; font-size: 14px; color: var(--nv-ink-3); }
+}
+
+.ec-status {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--nv-surface-2);
+  color: var(--nv-ink-2);
+  font-size: 0.6875rem;
+  font-weight: 700;
+
+  &[data-s="ONGOING"] { background: var(--nv-amber-soft); color: var(--nv-amber-ink); }
+  &[data-s="COMPLETED"] { background: var(--nv-green-soft); color: var(--nv-green-ink); }
+  &[data-s="CANCELLED"] { background: var(--nv-red-soft); color: var(--nv-red-ink); }
+}
+
+.ec-side__more { margin: 10px 2px 0; color: var(--nv-ink-2); font-size: 0.75rem; }
+
+.ec-side__none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 18px 8px;
+  color: var(--nv-ink-2);
   font-size: 0.8125rem;
-  color: var(--ink-soft, rgba(0, 0, 0, 0.6));
-
-  mat-icon {
-    font-size: 16px;
-    width: 16px;
-    height: 16px;
-    color: var(--ink-muted, rgba(0, 0, 0, 0.4));
-  }
-}
-
-.status-scheduled {
-  background-color: rgba(33, 150, 243, 0.12) !important;
-  color: #1565c0 !important;
-}
-
-.status-ongoing {
-  background-color: rgba(255, 152, 0, 0.12) !important;
-  color: #e65100 !important;
-}
-
-.status-completed {
-  background-color: rgba(76, 175, 80, 0.12) !important;
-  color: #2e7d32 !important;
-}
-
-.status-cancelled {
-  background-color: rgba(158, 158, 158, 0.12) !important;
-  color: #616161 !important;
-}
-
-.no-upcoming {
   text-align: center;
-  padding: 32px 16px;
 
-  mat-icon {
-    font-size: 48px;
-    width: 48px;
-    height: 48px;
-    color: rgba(0, 0, 0, 0.15);
-    margin-bottom: 8px;
-  }
-
-  p {
-    margin: 0;
-    color: var(--ink-muted, rgba(0, 0, 0, 0.5));
-    font-size: 0.875rem;
-  }
+  mat-icon { width: 30px; height: 30px; font-size: 30px; color: var(--nv-ink-3); }
 }
 
-// ── Dark mode support ──────────────────────────────────────────
+// ── Could not load ──────────────────────────────────────────────────────
 
-@media (prefers-color-scheme: dark) {
-  .calendar-day {
-    background-color: #1e1e1e;
-    border-color: #333;
+.ec-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 420px;
+  margin: 24px auto;
+  padding: 28px 20px;
+  border: 1px dashed var(--nv-field-line);
+  border-radius: 18px;
+  background: var(--nv-surface);
+  text-align: center;
 
-    &.other-month {
-      background-color: #171717;
-    }
+  > mat-icon { width: 40px; height: 40px; font-size: 40px; color: var(--nv-ink-3); }
+  h3 { margin: 8px 0 4px; color: var(--nv-ink); font-size: 1rem; font-weight: 800; }
+  p { margin: 0 0 14px; color: var(--nv-ink-2); font-size: 0.8125rem; }
+}
 
-    &.today {
-      border-color: $gold;
-      background-color: rgba(var(--brand-rgb), 0.08);
-    }
+// ── Narrower screens ────────────────────────────────────────────────────
 
-    .day-number {
-      color: #e0e0e0;
-    }
+@container ec (max-width: 899px) {
+  .ec-main { grid-template-columns: 1fr; }
+}
+
+@container ec (max-width: 639px) {
+  .ec-crumb h1 { font-size: 1.0625rem; }
+  .ec-scope { order: 3; width: 100%; }
+  .ec-scope button { flex: 1; justify-content: center; padding: 0 8px; }
+
+  .ec-year { flex-direction: column; gap: 6px; padding: 10px; }
+  .ec-year__label { flex-direction: row; align-items: baseline; gap: 8px; width: auto; }
+  .ec-months { grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: 6px; }
+  .ec-month__bar { height: 22px; }
+
+  .ec-cal { padding: 10px 8px; }
+  .ec-bar__nav { flex: 1; justify-content: space-between; }
+  .ec-bar__go { width: 100%; margin-left: 0; }
+  .ec-bar__go .nv-btn { flex: 1; }
+  .ec-grid { gap: 3px; }
+
+  // On a phone each day shows dots; the list below gives the details.
+  .ec-day { align-items: center; min-height: 48px; padding: 4px 2px; }
+  .ec-day__exams { display: none; }
+  .ec-day__dots {
+    display: flex;
+    gap: 2px;
+
+    i { width: 6px; height: 6px; border-radius: 50%; background: var(--tn); }
   }
-
-  .weekday-header {
-    background-color: #252525;
-    border-color: #333;
-    color: rgba(255, 255, 255, 0.6);
-  }
-
-  .calendar-grid {
-    border-color: #333;
-  }
-
-  .month-label {
-    color: #e0e0e0;
-  }
-
-  .exam-item {
-    border-color: #333;
-    background-color: #252525;
-  }
-
-  .exam-item-name {
-    color: #e0e0e0;
-  }
-
-  .upcoming-title {
-    color: #e0e0e0;
-  }
-
-  .detail-row {
-    color: rgba(255, 255, 255, 0.6);
-
-    mat-icon {
-      color: rgba(255, 255, 255, 0.4);
-    }
-  }
+  .ec-day.has-exams { background: color-mix(in srgb, var(--nv-primary-soft) 70%, var(--nv-surface)); }
+  .ec-day.is-out .ec-day__dots { opacity: 0.6; }
 }

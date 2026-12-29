@@ -1,4 +1,7 @@
-<div class="exams-list-container">
+<!-- Teachers: their own exams page. Everyone else: the table below. -->
+<app-teacher-exams *ngIf="isTeacherMode"></app-teacher-exams>
+
+<div class="exams-list-container" *ngIf="!isTeacherMode">
   <app-page-header
     title="Exams"
     subtitle="Manage examinations and schedules"

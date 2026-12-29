@@ -1,5 +1,11 @@
-<!-- Students get a calendar-style page; admins, teachers and parents keep the cards below. -->
-<div class="nv-page ev" *ngIf="isStudentView">
+<!-- Students and teachers get a calendar-style page; admins and parents keep the cards below. -->
+<div class="nv-page ev" *ngIf="isCalendarView">
+  <nav class="ev-crumb" *ngIf="!isStudent" aria-label="Breadcrumb">
+    <a routerLink="/dashboard">Dashboard</a>
+    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    <span>Events &amp; holidays</span>
+  </nav>
+
   <!-- ── One compact row: title, year, month, refresh ── -->
   <header class="ev-top">
     <div class="ev-top__title">
@@ -191,7 +197,7 @@
   </ng-template>
 </div>
 
-<div class="events-list-container" *ngIf="!isStudentView">
+<div class="events-list-container" *ngIf="!isCalendarView">
   <app-page-header
     title="Events & Holidays"
     subtitle="Manage school events and holidays"

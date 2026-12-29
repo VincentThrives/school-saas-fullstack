@@ -1,98 +1,175 @@
-<div class="exam-calendar-container">
-  <app-page-header
-    title="Exam Schedule"
-    subtitle="View upcoming exams and examination calendar"
-    [breadcrumbs]="[
-      { label: 'Dashboard', link: '/dashboard' },
-      { label: 'Exam Calendar' }
-    ]"
-  ></app-page-header>
+<div class="nv-page ec">
+  <!-- The breadcrumb is the title -->
+  <header class="ec-head">
+    <nav class="ec-crumb" aria-label="Breadcrumb">
+      <a routerLink="/dashboard">Dashboard</a>
+      <mat-icon aria-hidden="true">chevron_right</mat-icon>
+      <h1>Exam calendar</h1>
+    </nav>
+    <div class="ec-scope" *ngIf="canScope" role="group" aria-label="Whose exams to show">
+      <button type="button" [attr.aria-pressed]="scope === 'mine'" (click)="setScope('mine')">
+        <mat-icon aria-hidden="true">person</mat-icon>My classes<b>{{ counts.mine }}</b>
+      </button>
+      <button type="button" [attr.aria-pressed]="scope === 'all'" (click)="setScope('all')">
+        <mat-icon aria-hidden="true">apartment</mat-icon>Whole school<b>{{ counts.all }}</b>
+      </button>
+    </div>
+    <button type="button" class="nv-icon-btn ec-refresh" matTooltip="Refresh" aria-label="Refresh" (click)="loadExams()" [disabled]="isLoading">
+      <mat-icon>refresh</mat-icon>
+    </button>
+  </header>
 
-  <!-- Loading -->
-  <div class="loading-row" *ngIf="isLoading">
-    <mat-spinner diameter="36"></mat-spinner>
+  <div class="nv-loading" *ngIf="isLoading"><mat-spinner diameter="36"></mat-spinner></div>
+
+  <div class="ec-empty" *ngIf="!isLoading && loadFailed">
+    <mat-icon>cloud_off</mat-icon>
+    <h3>Could not load the exam calendar</h3>
+    <p>Check the connection and try again.</p>
+    <button type="button" class="nv-btn nv-btn--outline nv-btn--sm" (click)="loadExams()"><mat-icon>refresh</mat-icon>Try again</button>
   </div>
 
-  <div class="calendar-layout" *ngIf="!isLoading">
-    <!-- Calendar -->
-    <mat-card class="calendar-card">
-      <!-- Month Navigation -->
-      <div class="month-nav">
-        <button mat-icon-button (click)="previousMonth()">
-          <mat-icon>chevron_left</mat-icon>
-        </button>
-        <h2 class="month-label">{{ monthLabel }}</h2>
-        <button mat-icon-button (click)="nextMonth()">
-          <mat-icon>chevron_right</mat-icon>
+  <ng-container *ngIf="!isLoading && !loadFailed">
+    <!-- ═══ The school year: exams in each month ═══ -->
+    <section class="ec-year" aria-label="Exams in each month">
+      <div class="ec-year__label">
+        <small>School year</small>
+        <b>{{ stripLabel }}</b>
+      </div>
+      <div class="ec-months">
+        <button type="button" class="ec-month" *ngFor="let c of months"
+                [class.is-sel]="c.isSel" [class.is-now]="c.isNow" [class.is-zero]="!c.n"
+                [attr.aria-pressed]="c.isSel" (click)="goToMonth(c)"
+                [attr.aria-label]="c.label + ' ' + c.y + ', ' + (c.n || 'no') + (c.n === 1 ? ' exam' : ' exams')">
+          <b>{{ c.n || '–' }}</b>
+          <span class="ec-month__bar" aria-hidden="true"><i [style.height.%]="c.h"></i></span>
+          <span class="ec-month__name">{{ c.label }}</span>
         </button>
       </div>
+    </section>
 
-      <!-- Weekday Headers -->
-      <div class="calendar-grid">
-        <div class="weekday-header" *ngFor="let day of weekDays">{{ day }}</div>
-
-        <!-- Calendar Days -->
-        <div
-          *ngFor="let day of calendarDays"
-          class="calendar-day"
-          [class.other-month]="!day.isCurrentMonth"
-          [class.today]="day.isToday"
-          [class.has-exams]="day.exams.length > 0"
-        >
-          <span class="day-number">{{ day.dayOfMonth }}</span>
-          <div class="day-exams">
-            <mat-chip
-              *ngFor="let exam of day.exams"
-              class="exam-chip"
-              [matTooltip]="exam.name"
-            >
-              {{ exam.name | slice:0:12 }}{{ exam.name?.length > 12 ? '...' : '' }}
-            </mat-chip>
+    <div class="ec-main">
+      <!-- ═══ The month ═══ -->
+      <section class="ec-cal" aria-label="Month">
+        <div class="ec-bar">
+          <div class="ec-bar__nav">
+            <button type="button" class="nv-icon-btn" aria-label="Previous month" matTooltip="Previous month" (click)="previousMonth()"><mat-icon>chevron_left</mat-icon></button>
+            <h2>{{ monthLabel }}</h2>
+            <button type="button" class="nv-icon-btn" aria-label="Next month" matTooltip="Next month" (click)="nextMonth()"><mat-icon>chevron_right</mat-icon></button>
+          </div>
+          <span class="ec-bar__count" *ngIf="monthExams.length">{{ monthExams.length }} exam{{ monthExams.length === 1 ? '' : 's' }}</span>
+          <div class="ec-bar__go">
+            <button type="button" class="nv-btn nv-btn--outline nv-btn--sm" (click)="goToday()" [disabled]="isThisMonth && !selectedKey">Today</button>
+            <button type="button" class="nv-btn nv-btn--soft nv-btn--sm" *ngIf="next" (click)="showExamDay(next)">
+              <span>Next exam</span><mat-icon>arrow_forward</mat-icon>
+            </button>
           </div>
         </div>
-      </div>
-    </mat-card>
 
-    <!-- Upcoming Exams List -->
-    <mat-card class="upcoming-card">
-      <h3 class="upcoming-title">
-        <mat-icon>upcoming</mat-icon>
-        Upcoming Exams
-      </h3>
-
-      <div class="upcoming-list" *ngIf="upcomingExams.length > 0">
-        <div class="exam-item" *ngFor="let exam of upcomingExams">
-          <div class="exam-item-header">
-            <span class="exam-item-name">{{ exam.name }}</span>
-            <mat-chip [class]="'status-chip ' + getStatusClass(exam.status || 'SCHEDULED')" class="exam-status-chip">
-              {{ exam.status || 'SCHEDULED' }}
-            </mat-chip>
-          </div>
-          <div class="exam-item-details">
-            <div class="detail-row">
-              <mat-icon>calendar_today</mat-icon>
-              <span>{{ getExamDateDisplay(exam) }}</span>
-            </div>
-            <div class="detail-row" *ngIf="exam.className">
-              <mat-icon>class</mat-icon>
-              <span>{{ exam.className }}</span>
-            </div>
-            <div class="detail-row" *ngIf="exam.subjectName || exam.subjectId">
-              <mat-icon>book</mat-icon>
-              <span>{{ exam.subjectName || exam.subjectId }}</span>
-            </div>
-            <div class="detail-row">
-              <mat-icon>grade</mat-icon>
-              <span>Max Marks: {{ exam.maxMarks }}</span>
-            </div>
-          </div>
+        <div class="ec-grid">
+          <span class="ec-wd" *ngFor="let w of weekDays; let i = index" [class.is-weekend]="i > 4" aria-hidden="true">{{ w }}</span>
+          <button type="button" class="ec-day" *ngFor="let d of calendarDays; trackBy: trackKey"
+                  [class.is-out]="!d.inMonth" [class.is-today]="d.isToday" [class.is-past]="d.isPast"
+                  [class.is-weekend]="d.isWeekend" [class.has-exams]="d.exams.length"
+                  [class.is-sel]="selectedKey === d.key" [attr.aria-pressed]="selectedKey === d.key"
+                  [attr.aria-label]="ariaDay(d)" (click)="pickDay(d.key)">
+            <span class="ec-day__n">{{ d.day }}</span>
+            <span class="ec-day__exams" *ngIf="d.exams.length">
+              <i class="ec-pill" *ngFor="let e of d.exams | slice: 0 : 2" [attr.data-tone]="e.tone" [class.is-off]="e.status === 'CANCELLED'"><b>{{ e.round }}</b>{{ e.classShort }}</i>
+              <i class="ec-more" *ngIf="d.exams.length > 2">+{{ d.exams.length - 2 }} more</i>
+            </span>
+            <span class="ec-day__dots" *ngIf="d.exams.length" aria-hidden="true">
+              <i *ngFor="let e of d.exams | slice: 0 : 3" [attr.data-tone]="e.tone"></i>
+            </span>
+          </button>
         </div>
-      </div>
 
-      <div class="no-upcoming" *ngIf="upcomingExams.length === 0">
-        <mat-icon>event_busy</mat-icon>
-        <p>No upcoming exams scheduled</p>
-      </div>
-    </mat-card>
-  </div>
+        <div class="ec-note" *ngIf="!monthExams.length">
+          <mat-icon aria-hidden="true">event_available</mat-icon>
+          <span>No exams in {{ monthLabel }}.<ng-container *ngIf="nextAfter"> Next: <b>{{ nextAfter.name }}</b> on {{ dayLabel(nextAfter.date) }}.</ng-container></span>
+          <button type="button" class="nv-btn nv-btn--link" *ngIf="nextAfter" (click)="showExamDay(nextAfter)">Show</button>
+        </div>
+
+        <div class="ec-legend" *ngIf="legend.length > 1" aria-label="Kinds of exam">
+          <span *ngFor="let l of legend" [attr.data-tone]="l.tone"><i aria-hidden="true"></i><b>{{ l.tag }}</b>{{ l.type }}</span>
+        </div>
+      </section>
+
+      <!-- ═══ The day picked, or what is coming up ═══ -->
+      <aside class="ec-side" aria-live="polite">
+        <ng-container *ngIf="dayGroup as g; else comingUp">
+          <div class="ec-side__head">
+            <div class="ec-page" aria-hidden="true">
+              <small>{{ g.date | date: 'MMM' }}</small><b>{{ g.date | date: 'd' }}</b>
+            </div>
+            <div class="ec-side__title">
+              <small>{{ g.when }}</small>
+              <h2>{{ g.date | date: 'EEEE, d MMMM' }}</h2>
+            </div>
+            <button type="button" class="nv-icon-btn ec-side__close" matTooltip="Show what is coming up" aria-label="Show what is coming up" (click)="clearDay()">
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+          <ul class="ec-list" *ngIf="g.exams.length">
+            <ng-container *ngFor="let e of g.exams; trackBy: trackExam">
+              <ng-container *ngTemplateOutlet="examItem; context: { $implicit: e }"></ng-container>
+            </ng-container>
+          </ul>
+          <p class="ec-side__none" *ngIf="!g.exams.length">No exams on this day.</p>
+        </ng-container>
+
+        <ng-template #comingUp>
+          <!-- The next exam, as a calendar page -->
+          <button type="button" class="ec-next" *ngIf="next" (click)="showExamDay(next)">
+            <span class="ec-page" aria-hidden="true">
+              <small>{{ next.date | date: 'MMM' }}</small><b>{{ next.date | date: 'd' }}</b>
+            </span>
+            <span class="ec-next__text">
+              <small>Next exam</small>
+              <b class="ec-next__when">{{ nextIn === 0 ? 'Today' : nextIn === 1 ? 'Tomorrow' : 'In ' + nextIn + ' days' }}</b>
+              <span>{{ next.name }}<ng-container *ngIf="next.classLabel"> · {{ next.classLabel }}</ng-container></span>
+            </span>
+          </button>
+
+          <h2 class="ec-side__h">Coming up</h2>
+          <div class="ec-group" *ngFor="let g of upcoming; trackBy: trackKey">
+            <div class="ec-group__head">
+              <b>{{ dayLabel(g.date) }}</b>
+              <span [class.is-soon]="g.when === 'Today' || g.when === 'Tomorrow'">{{ g.when }}</span>
+            </div>
+            <ul class="ec-list">
+              <ng-container *ngFor="let e of g.exams; trackBy: trackExam">
+                <ng-container *ngTemplateOutlet="examItem; context: { $implicit: e }"></ng-container>
+              </ng-container>
+            </ul>
+          </div>
+          <p class="ec-side__more" *ngIf="upcomingMore">and {{ upcomingMore }} more later. Pick a month above to see them.</p>
+          <div class="ec-side__none" *ngIf="!upcoming.length">
+            <mat-icon aria-hidden="true">event_busy</mat-icon>
+            <span>No upcoming exams scheduled{{ scope === 'mine' ? ' in your classes' : '' }}</span>
+            <button type="button" class="nv-btn nv-btn--link" *ngIf="canScope && scope === 'mine' && counts.all > counts.mine" (click)="setScope('all')">See the whole school</button>
+          </div>
+        </ng-template>
+      </aside>
+    </div>
+  </ng-container>
 </div>
+
+<!-- One exam in the list -->
+<ng-template #examItem let-e>
+  <li class="ec-exam" [attr.data-tone]="e.tone" [class.is-off]="e.status === 'CANCELLED'">
+    <i class="ec-tag" aria-hidden="true">{{ e.tag }}</i>
+    <div class="ec-exam__body">
+      <div class="ec-exam__top">
+        <b>{{ e.name }}</b>
+        <span class="ec-mine" *ngIf="scope === 'all' && e.mine">Yours</span>
+      </div>
+      <span class="ec-exam__meta">
+        <span *ngIf="e.classLabel"><mat-icon aria-hidden="true">groups</mat-icon>{{ e.classLabel }}</span>
+        <span *ngIf="e.showSubject"><mat-icon aria-hidden="true">menu_book</mat-icon>{{ e.subject }}</span>
+        <span *ngIf="e.time"><mat-icon aria-hidden="true">schedule</mat-icon>{{ e.time }}</span>
+        <span *ngIf="e.outOf"><mat-icon aria-hidden="true">rule</mat-icon>{{ e.outOf }}</span>
+      </span>
+    </div>
+    <span class="ec-status" [attr.data-s]="e.status">{{ e.statusLabel }}</span>
+  </li>
+</ng-template>

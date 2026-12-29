@@ -1,13 +1,9 @@
 import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
-import { MatCardModule } from '@angular/material/card';
-import { MatTableModule } from '@angular/material/table';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatButtonModule } from '@angular/material/button';
+import { CommonModule, Location } from '@angular/common';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { ApiService } from '../../../core/services/api.service';
 import { GradingService } from '../../../core/services/grading.service';
 import { SubjectService } from '../../../core/services/subject.service';
@@ -33,18 +29,18 @@ interface MarkEntry {
   componentMarks?: Record<string, number>;
 }
 
+/** Which students the list shows. */
+type ResultsFilter = 'all' | 'pass' | 'fail' | 'absent' | 'missing';
+
 @Component({
   selector: 'app-exam-results',
   standalone: true,
   imports: [
     CommonModule,
-    MatCardModule,
-    MatTableModule,
-    MatChipsModule,
-    MatButtonModule,
+    RouterLink,
     MatIconModule,
+    MatTooltipModule,
     MatProgressSpinnerModule,
-    PageHeaderComponent,
   ],
   templateUrl: './exam-results.component.html',
   styleUrl: './exam-results.component.scss',
@@ -56,6 +52,12 @@ export class ExamResultsComponent implements OnInit {
   studentMap: Record<string, { firstName: string; lastName: string; rollNumber?: string }> = {};
   classMap: Record<string, string> = {};
   isLoading = false;
+  loadFailed = false;
+
+  /** Which students the list shows. */
+  show: ResultsFilter = 'all';
+  /** Students on the roster with no marks at all yet, by name. */
+  missing: { studentId: string; name: string; roll: string }[] = [];
 
   // Computed stats
   //   totalStudents  — full enrolled roster for the exam's class/section/subject
@@ -121,6 +123,26 @@ export class ExamResultsComponent implements OnInit {
     return out;
   }
 
+  /** Same pieces as {@link resultInputs}, with the part and sub-part names
+   *  apart so a column heading can read "Theory" over "Paper 1". */
+  get pieces(): { key: string; parent: string; label: string; maxMarks: number }[] {
+    const out: { key: string; parent: string; label: string; maxMarks: number }[] = [];
+    for (const c of (this.exam?.components || []) as any[]) {
+      const subs = Array.isArray(c.subComponents) ? c.subComponents : [];
+      if (subs.length > 0) {
+        for (const sc of subs) out.push({ key: `${c.key}__${sc.key}`, parent: c.label, label: sc.label, maxMarks: Number(sc.maxMarks) || 0 });
+      } else {
+        out.push({ key: c.key, parent: '', label: c.label, maxMarks: Number(c.maxMarks) || 0 });
+      }
+    }
+    return out;
+  }
+
+  /** The exam's parts for the chips at the top: "Theory 40", "Practical 30". */
+  get parts(): { label: string; maxMarks: number }[] {
+    return ((this.exam?.components || []) as any[]).map(c => ({ label: c.label, maxMarks: Number(c.maxMarks) || 0 }));
+  }
+
   /** Fetch one piece's mark for a given student row. */
   getPieceMark(row: { componentMarks: Record<string, number> }, key: string): string {
     const v = row.componentMarks?.[key];
@@ -159,6 +181,7 @@ export class ExamResultsComponent implements OnInit {
     private subjectService: SubjectService,
     private route: ActivatedRoute,
     private router: Router,
+    private location: Location,
     /** Shared grading helper — applies the editable scale from
      *  Settings → Academic + standard rounding. */
     private grading: GradingService,
@@ -199,6 +222,7 @@ export class ExamResultsComponent implements OnInit {
 
   loadResults(): void {
     this.isLoading = true;
+    this.loadFailed = false;
 
     // Pull the exam first so we know its class/section/subject — then the
     // roster fetch below can scope to EXACTLY the students eligible to sit
@@ -359,6 +383,12 @@ export class ExamResultsComponent implements OnInit {
                   componentMarks: m.componentMarks || {},
                 }));
               this.rankedMarks = [...presentRows, ...absentRows];
+              // Who on the roster has no row at all — listed under "Not entered".
+              const touched = new Set(this.marks.map((m: any) => m.studentId));
+              this.missing = Object.entries(this.studentMap)
+                .filter(([id]) => !touched.has(id))
+                .map(([id, st]) => ({ studentId: id, name: this.getStudentName(id), roll: st.rollNumber || '' }))
+                .sort((a, b) => a.name.localeCompare(b.name));
               const pieces = this.resultInputs;
               const pieceCols = pieces.map(p => 'piece_' + p.key);
               this.displayedColumns = pieces.length > 0
@@ -370,11 +400,13 @@ export class ExamResultsComponent implements OnInit {
           },
           error: () => {
             this.isLoading = false;
+            this.loadFailed = true;
           },
         });
       },
       error: () => {
         this.isLoading = false;
+        this.loadFailed = true;
       },
     });
   }
@@ -459,19 +491,137 @@ export class ExamResultsComponent implements OnInit {
     return this.grading.gradeFor(marks, maxMarks, passingMarks);
   }
 
-  getMedalIcon(rank: number): string {
-    if (rank === 1) return '🥇';
-    if (rank === 2) return '🥈';
-    if (rank === 3) return '🥉';
-    return '';
-  }
-
   getGradeBarWidth(count: number): string {
     const max = Math.max(...this.gradeDistribution.map((g) => g.count), 1);
     return `${(count / max) * 100}%`;
   }
 
+  // ── View helpers ──────────────────────────────────────────────────────
+
+  /** Every grade of the school's scale, best first, with its count, so the
+   *  chart keeps its shape even when a grade has nobody in it. */
+  get gradeChart(): { grade: string; count: number; h: number; tone: string }[] {
+    const counts: Record<string, number> = {};
+    for (const g of this.gradeDistribution) counts[g.grade] = g.count;
+    const order = this.grading.scale.map(b => b.grade);
+    if (!order.includes('F')) order.push('F');
+    for (const g of Object.keys(counts)) if (!order.includes(g)) order.push(g);
+    const top = Math.max(1, ...Object.values(counts));
+    return order.map(grade => ({
+      grade,
+      count: counts[grade] || 0,
+      h: counts[grade] ? Math.max(6, Math.round((counts[grade] / top) * 100)) : 0,
+      tone: this.toneOf(grade),
+    }));
+  }
+
+  /** Passed · failed · absent · not entered, for the class split bar. */
+  get split(): { k: string; label: string; n: number }[] {
+    return [
+      { k: 'pass', label: 'Passed', n: this.passedCount },
+      { k: 'fail', label: 'Failed', n: this.failedCount },
+      { k: 'absent', label: 'Absent', n: this.absentCount },
+      { k: 'missing', label: 'Not entered', n: this.notEnteredCount },
+    ];
+  }
+
+  get highest(): number | null {
+    const top = this.rankedMarks.find(r => !r.absent);
+    return top ? top.marks : null;
+  }
+
+  /** Top three in podium order: second, first, third. */
+  get podium(): { studentId: string; name: string; marks: number; rank: number }[] {
+    const [a, b, c] = this.toppers;
+    return [b, a, c].filter(Boolean);
+  }
+
+  get runnersUp(): { studentId: string; name: string; marks: number; rank: number }[] {
+    return this.toppers.slice(3);
+  }
+
+  get rows(): ExamResultsComponent['rankedMarks'] {
+    switch (this.show) {
+      case 'pass': return this.rankedMarks.filter(r => !r.absent && r.passed);
+      case 'fail': return this.rankedMarks.filter(r => !r.absent && !r.passed);
+      case 'absent': return this.rankedMarks.filter(r => r.absent);
+      default: return this.rankedMarks;
+    }
+  }
+
+  setShow(k: ResultsFilter): void {
+    this.show = this.show === k && k !== 'all' ? 'all' : k;
+  }
+
+  rollOf(studentId: string): string {
+    return this.studentMap[studentId]?.rollNumber || '';
+  }
+
+  initialOf(name: string): string {
+    return (name || 'S').charAt(0).toUpperCase();
+  }
+
+  /** Share of the maximum, for the small bar under each total. */
+  pctOf(marks: number): number {
+    const max = this.effectiveMax || 1;
+    return Math.max(0, Math.min(100, Math.round((marks / max) * 100)));
+  }
+
+  get passAt(): number {
+    return this.pctOf(this.effectivePass);
+  }
+
+  /** "FA" from "FA1 · Kannada". */
+  get examTag(): string {
+    const round = String(this.exam?.name || '').split(/ · | — | - /)[0].trim();
+    const base = round.replace(/[\s\d]+$/, '').trim() || round;
+    const words = base.split(/\s+/).filter(Boolean);
+    if (words.length > 1) return words.map(w => w[0]).join('').slice(0, 3).toUpperCase();
+    return base.slice(0, 3).toUpperCase();
+  }
+
+  get showSubject(): boolean {
+    const sub = this.getSubjectName();
+    return sub !== '-' && !String(this.exam?.name || '').toLowerCase().includes(sub.toLowerCase());
+  }
+
+  /** Class and section, "1st - A". */
+  get classLabel(): string {
+    const name = this.getClassName();
+    return this.exam?.sectionName ? `${name} - ${this.exam.sectionName}` : name;
+  }
+
+  /** Column sizes for the student list: rank, student, one per exam part,
+   *  total, grade, result, remarks. */
+  get gridCols(): string {
+    const parts = this.resultInputs.map(() => '78px ').join('');
+    return `44px minmax(170px, 1.6fr) ${parts}minmax(120px, 0.9fr) 56px 92px minmax(120px, 1.2fr)`;
+  }
+
+  /** Colour group for a grade: the top two grades, the next two, the
+   *  rest, and F. */
+  toneOf(grade: string): string {
+    if (grade === 'F') return 'low';
+    const i = this.grading.scale.findIndex(b => b.grade === grade);
+    if (i < 0) return 'mid';
+    return i < 2 ? 'top' : i < 4 ? 'good' : 'mid';
+  }
+
+  trackRow(_: number, r: { studentId: string }): string {
+    return r.studentId;
+  }
+
+  enterMarks(): void {
+    this.router.navigate(['/exams', this.examId, 'marks']);
+  }
+
   goBack(): void {
-    this.router.navigate(['/exams']);
+    // Back through history keeps the filters the exams page had; a
+    // deep-linked tab falls back to /exams.
+    if (window.history.length > 1) {
+      this.location.back();
+    } else {
+      this.router.navigate(['/exams']);
+    }
   }
 }

@@ -1,308 +1,279 @@
-<div class="teacher-dashboard">
-  <!-- Inline greeting header — name gets the emphasis, the
-       time-of-day tail sits next to it in a smaller muted style. -->
-  <div class="teacher-dashboard__greeting">
-    <span class="teacher-dashboard__greeting-name">{{ greetingName }}</span>
-    <span class="teacher-dashboard__greeting-sep">-</span>
-    <span class="teacher-dashboard__greeting-tail">{{ greetingTail }}</span>
-  </div>
-
-  <div class="teacher-dashboard__loading" *ngIf="isLoading" style="display:flex;justify-content:center;padding:24px;">
-    <mat-spinner diameter="36"></mat-spinner>
-  </div>
-
-  <!-- ── Workday strip ────────────────────────────
-       Personal IN / OUT punch surfaced right on the dashboard so
-       staff don't have to drill into My Details → My Attendance
-       to start their day. Hidden entirely when the tenant hasn't
-       enabled location-based attendance for employees. -->
-  <div class="teacher-dashboard__workday" *ngIf="workdayStripVisible">
-    <div class="teacher-dashboard__workday-body">
-      <mat-icon class="teacher-dashboard__workday-icon"
-                [class.teacher-dashboard__workday-icon--done]="todayPunch?.outTime"
-                [class.teacher-dashboard__workday-icon--started]="todayPunch && !todayPunch.outTime">
-        {{ workdayButtonIcon }}
-      </mat-icon>
-      <div class="teacher-dashboard__workday-text">
-        <div class="teacher-dashboard__workday-label">Your workday</div>
-        <div class="teacher-dashboard__workday-status">{{ workdayStatusLine }}</div>
-      </div>
+<div class="nv-page td">
+  <!-- ── Top: hello, what is on right now, My Details ── -->
+  <header class="td-top">
+    <div class="td-top__hello">
+      <p class="td-top__date">{{ dateLine }}</p>
+      <h1>{{ greetingTail }}, <span>{{ firstName }}</span></h1>
     </div>
-    <button mat-flat-button class="teacher-dashboard__workday-btn"
-            *ngIf="workdayCanPunch"
-            (click)="goToWorkdayMark()"
-            type="button">
-      <mat-icon>{{ workdayButtonIcon }}</mat-icon>
-      {{ workdayButtonLabel }}
-    </button>
-    <span class="teacher-dashboard__workday-done"
-          *ngIf="!workdayCanPunch && !workdayIsOnLeave">
-      <mat-icon>verified</mat-icon>
-      Done for today
-    </span>
-    <!-- On approved leave — no punch UI, just a purple pill. -->
-    <span class="teacher-dashboard__workday-onleave"
-          *ngIf="workdayIsOnLeave">
-      <mat-icon>beach_access</mat-icon>
-      On leave today
-    </span>
-  </div>
 
-  <!-- Attendance Alert -->
-  <div class="teacher-dashboard__alert" *ngIf="!isLoading && stats.pendingAttendance">
-    <mat-icon>warning</mat-icon>
-    <span>You have pending attendance for today. Please mark attendance for your classes.</span>
-    <a mat-button [routerLink]="markAttendanceLink" class="teacher-dashboard__alert-action">Mark Now</a>
-  </div>
-
-  <!-- Stats Grid -->
-  <div class="teacher-dashboard__stats" *ngIf="!isLoading">
-    <app-stat-card
-      title="My Classes"
-      [value]="stats.assignedClasses"
-      icon="class"
-      color="primary"
-    ></app-stat-card>
-    <app-stat-card
-      title="Total Students"
-      [value]="stats.assignedStudents"
-      icon="school"
-      color="info"
-    ></app-stat-card>
-    <app-stat-card
-      title="Today's Periods"
-      [value]="stats.todaysPeriods"
-      icon="schedule"
-      color="success"
-    ></app-stat-card>
-    <app-stat-card
-      title="Pending"
-      [value]="classesNeedingAttendance.length"
-      icon="warning"
-      color="warning"
-    ></app-stat-card>
-  </div>
-
-  <!-- My Details launcher — deliberately sits OUTSIDE the stats
-       grid on its own row. Keeping it in the grid forced the row
-       to 5 cells (or a lopsided 3+2 wrap at mid widths) which
-       broke the clean 4-in-a-row rhythm of the original layout.
-       Rendered here as a single compact strip that spans the row
-       and hugs its own content on the right, so the header still
-       feels like a tight header block. -->
-  <div class="teacher-dashboard__details-row" *ngIf="!isLoading">
-    <button class="teacher-dashboard__details-card"
-            (click)="openMyDetails()"
-            type="button"
-            aria-label="Open My Details">
-      <div class="teacher-dashboard__details-icon">
-        <mat-icon>account_circle</mat-icon>
-      </div>
-      <div class="teacher-dashboard__details-body">
-        <div class="teacher-dashboard__details-title">My Details</div>
-        <div class="teacher-dashboard__details-hint">Attendance · Leave · Profile</div>
-      </div>
-      <mat-icon class="teacher-dashboard__details-chev">chevron_right</mat-icon>
-    </button>
-  </div>
-
-  <!-- Main Content -->
-  <div class="teacher-dashboard__content" *ngIf="!isLoading">
-    <!-- Today's Schedule -->
-    <mat-card class="teacher-dashboard__schedule-card">
-      <mat-card-header>
-        <mat-icon mat-card-avatar class="teacher-dashboard__panel-icon">schedule</mat-icon>
-        <mat-card-title>Today's Schedule</mat-card-title>
-      </mat-card-header>
-      <mat-card-content>
-        <!-- Mobile cards (< 600px) -->
-        <div class="responsive-cards">
-          <div class="r-card" *ngFor="let el of todaySchedule">
-            <div class="r-card__header">
-              <span class="r-card__title">{{ el.subjectName || 'Subject' }}</span>
-              <span class="r-card__pill">P{{ el.periodNumber }}</span>
-            </div>
-            <div class="r-card__inline">
-              <span><strong>{{ el.className }}-{{ el.sectionName }}</strong></span>
-              <span>{{ el.startTime }} - {{ el.endTime }}</span>
-              <span *ngIf="el.room">Room {{ el.room }}</span>
-            </div>
-            <div class="r-card__inline">
-              <span class="teacher-dashboard__chip teacher-dashboard__chip--success" *ngIf="el.marked">
-                <mat-icon class="teacher-dashboard__chip-icon">check_circle</mat-icon>
-                Marked
-              </span>
-              <span class="teacher-dashboard__chip" *ngIf="!el.marked">
-                <mat-icon class="teacher-dashboard__chip-icon">pending_actions</mat-icon>
-                Pending
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <table mat-table [dataSource]="todaySchedule" class="teacher-dashboard__table responsive-table">
-          <ng-container matColumnDef="period">
-            <th mat-header-cell *matHeaderCellDef>Period</th>
-            <td mat-cell *matCellDef="let el">{{ el.periodNumber }}</td>
-          </ng-container>
-          <ng-container matColumnDef="time">
-            <th mat-header-cell *matHeaderCellDef>Time</th>
-            <td mat-cell *matCellDef="let el">{{ el.startTime }} - {{ el.endTime }}</td>
-          </ng-container>
-          <ng-container matColumnDef="class">
-            <th mat-header-cell *matHeaderCellDef>Class</th>
-            <td mat-cell *matCellDef="let el">{{ el.className }}-{{ el.sectionName }}</td>
-          </ng-container>
-          <ng-container matColumnDef="subject">
-            <th mat-header-cell *matHeaderCellDef>Subject</th>
-            <td mat-cell *matCellDef="let el">{{ el.subjectName }}</td>
-          </ng-container>
-          <ng-container matColumnDef="room">
-            <th mat-header-cell *matHeaderCellDef>Room</th>
-            <td mat-cell *matCellDef="let el">{{ el.room }}</td>
-          </ng-container>
-          <ng-container matColumnDef="attendance">
-            <th mat-header-cell *matHeaderCellDef>Attendance</th>
-            <td mat-cell *matCellDef="let el">
-              <span class="teacher-dashboard__chip teacher-dashboard__chip--success" *ngIf="el.marked">
-                <mat-icon class="teacher-dashboard__chip-icon">check_circle</mat-icon>
-                Marked
-              </span>
-              <span class="teacher-dashboard__chip" *ngIf="!el.marked">
-                <mat-icon class="teacher-dashboard__chip-icon">pending_actions</mat-icon>
-                Pending
-              </span>
-            </td>
-          </ng-container>
-          <tr mat-header-row *matHeaderRowDef="scheduleColumns"></tr>
-          <tr mat-row *matRowDef="let row; columns: scheduleColumns;"></tr>
-        </table>
-        <div *ngIf="todaySchedule.length === 0" style="padding:24px;text-align:center;color:var(--ink-muted, #888);">
-          No periods scheduled for today.
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <!-- Sidebar -->
-    <div class="teacher-dashboard__sidebar">
-      <!-- Pending Attendance -->
-      <mat-card class="teacher-dashboard__sidebar-card" *ngIf="classesNeedingAttendance.length > 0">
-        <mat-card-header>
-          <mat-icon mat-card-avatar class="teacher-dashboard__icon--warning">warning</mat-icon>
-          <mat-card-title>Pending Attendance</mat-card-title>
-        </mat-card-header>
-        <mat-card-content>
-          <mat-list>
-            <mat-list-item *ngFor="let cls of classesNeedingAttendance">
-              <div class="teacher-dashboard__attendance-item">
-                <div class="teacher-dashboard__item-avatar">
-                  <mat-icon>event_note</mat-icon>
-                </div>
-                <div class="teacher-dashboard__item-info">
-                  <span class="teacher-dashboard__item-title">{{ cls.className }}-{{ cls.sectionName }}</span>
-                  <span class="teacher-dashboard__item-meta">{{ cls.period }}</span>
-                </div>
-                <a mat-flat-button color="primary" [routerLink]="markAttendanceLink" class="teacher-dashboard__mark-btn">
-                  Mark
-                </a>
-              </div>
-            </mat-list-item>
-          </mat-list>
-        </mat-card-content>
-      </mat-card>
-
-      <!-- Upcoming Exams -->
-      <mat-card class="teacher-dashboard__sidebar-card">
-        <mat-card-header>
-          <mat-icon mat-card-avatar class="teacher-dashboard__panel-icon">assignment</mat-icon>
-          <mat-card-title>Upcoming Exams</mat-card-title>
-        </mat-card-header>
-        <mat-card-content>
-          <mat-list *ngIf="upcomingExams.length > 0">
-            <mat-list-item *ngFor="let exam of upcomingExams">
-              <div class="teacher-dashboard__list-item">
-                <div class="teacher-dashboard__item-avatar">
-                  <mat-icon>assignment</mat-icon>
-                </div>
-                <div class="teacher-dashboard__item-info">
-                  <span class="teacher-dashboard__item-title">{{ exam.name }}</span>
-                  <span class="teacher-dashboard__item-meta">{{ exam.class }} &bull; {{ exam.date }}</span>
-                </div>
-              </div>
-            </mat-list-item>
-          </mat-list>
-          <div *ngIf="upcomingExams.length === 0" style="padding:12px 16px;color:var(--ink-muted, #888);">
-            No upcoming exams.
-          </div>
-        </mat-card-content>
-      </mat-card>
+    <div class="td-now" *ngIf="!isLoading && todayLine as t" [attr.data-tone]="t.tone" [attr.data-hue]="t.hue" aria-live="polite">
+      <span class="td-now__icon">
+        <i class="td-now__dot" *ngIf="t.tone === 'live'; else nowIcon"></i>
+        <ng-template #nowIcon><mat-icon>{{ t.icon }}</mat-icon></ng-template>
+      </span>
+      <span class="td-now__text">
+        <b [title]="t.main">{{ t.main }}</b>
+        <small *ngIf="t.sub" [title]="t.sub">{{ t.sub }}</small>
+      </span>
+      <i class="td-now__bar" *ngIf="t.progress !== null" [style.width.%]="t.progress"></i>
     </div>
-  </div>
 
-  <!-- Events & Holidays — same two-column card as the student dashboard -->
-  <mat-card class="teacher-dashboard__panel events-holidays-card" *ngIf="!isLoading">
-    <mat-card-header>
-      <mat-icon mat-card-avatar class="teacher-dashboard__panel-icon">event</mat-icon>
-      <mat-card-title>Events &amp; Holidays</mat-card-title>
-    </mat-card-header>
-    <mat-card-content>
-      <div class="eh-grid">
+    <!-- My Details launcher: My Attendance, Leave and Profile. -->
+    <button type="button" class="td-details" (click)="openMyDetails()" aria-label="Open My Details">
+      <span class="td-details__icon"><mat-icon>account_circle</mat-icon></span>
+      <span class="td-details__text">
+        <b>My Details</b>
+        <small>Attendance · Leave · Profile</small>
+      </span>
+      <mat-icon class="td-details__chev">chevron_right</mat-icon>
+    </button>
+  </header>
 
-        <!-- Events column -->
-        <section class="eh-col eh-col--events">
-          <header class="eh-col-header">
-            <span class="eh-col-icon eh-col-icon--events"><mat-icon>event</mat-icon></span>
-            <span class="eh-col-title">Events</span>
-            <span class="eh-col-count">{{ upcomingEventsOnly.length }}</span>
+  <div class="nv-loading" *ngIf="isLoading"><mat-spinner diameter="36"></mat-spinner></div>
+
+  <ng-container *ngIf="!isLoading">
+    <!-- The four numbers, each with its own colour -->
+    <nav class="td-stats" aria-label="Your numbers">
+      <a class="td-stat" data-hue="indigo" routerLink="/my-students">
+        <span class="td-stat__icon"><mat-icon>class</mat-icon></span>
+        <b>{{ stats.assignedClasses }}</b>
+        <span class="td-stat__label">My classes</span>
+      </a>
+      <a class="td-stat" data-hue="teal" routerLink="/my-students">
+        <span class="td-stat__icon"><mat-icon>groups</mat-icon></span>
+        <b>{{ stats.assignedStudents }}</b>
+        <span class="td-stat__label">Students</span>
+      </a>
+      <a class="td-stat" data-hue="orange" [routerLink]="can('timetable') ? '/my-timetable' : null">
+        <span class="td-stat__icon"><mat-icon>schedule</mat-icon></span>
+        <b>{{ stats.todaysPeriods }}</b>
+        <span class="td-stat__label">Periods today</span>
+      </a>
+      <a class="td-stat td-stat--pending" [class.is-on]="classesNeedingAttendance.length > 0"
+         [attr.data-hue]="classesNeedingAttendance.length ? 'rose' : 'green'" [routerLink]="markAttendanceLink">
+        <span class="td-stat__icon"><mat-icon>{{ classesNeedingAttendance.length ? 'pending_actions' : 'task_alt' }}</mat-icon></span>
+        <b>{{ classesNeedingAttendance.length }}</b>
+        <span class="td-stat__label">Attendance pending</span>
+      </a>
+    </nav>
+
+    <div class="td-body">
+      <div class="td-col td-col--main">
+        <!-- ── Your day: the periods as a timeline, one colour per class ── -->
+        <section class="td-card td-day" aria-label="Your day">
+          <header class="td-head">
+            <h2><span class="td-hicon" data-hue="violet"><mat-icon>view_timeline</mat-icon></span>Your day</h2>
+            <div class="td-tabs" role="tablist" aria-label="Pick a day" *ngIf="dayTabs.length">
+              <button type="button" role="tab" class="td-tab" *ngFor="let d of dayTabs"
+                      [class.is-on]="d.key === selectedDay" [class.is-today]="d.isToday"
+                      [attr.aria-selected]="d.key === selectedDay"
+                      [attr.aria-label]="d.short + ', ' + d.count + ' periods' + (d.isToday ? ', today' : '')"
+                      (click)="selectDay(d.key)">
+                <span>{{ d.short }}</span><small>{{ d.count }}</small>
+              </button>
+            </div>
           </header>
-          <ng-container *ngIf="upcomingEventsOnly.length > 0; else noEvents">
-            <div class="eh-row eh-row--event" *ngFor="let ev of upcomingEventsOnly">
-              <div class="eh-date eh-date--event">
-                <span class="eh-date-day">{{ dayPart(ev.date) }}</span>
-                <span class="eh-date-month">{{ monthPart(ev.date) }}</span>
-              </div>
-              <div class="eh-row-body">
-                <div class="eh-row-title">{{ ev.title }}</div>
-                <div class="eh-row-meta">{{ whenLabel(ev.date) }}</div>
-              </div>
-            </div>
-          </ng-container>
-          <ng-template #noEvents>
-            <div class="eh-empty">
-              <mat-icon>event_busy</mat-icon>
-              <span>No upcoming events</span>
-            </div>
+          <p class="td-day__cap" *ngIf="dayCaption">{{ dayCaption }}</p>
+
+          <ol class="td-line" *ngIf="selectedSlots.length; else noTimetable" [class.is-holiday]="viewingToday && !!todayHoliday">
+            <ng-container *ngFor="let s of selectedSlots; trackBy: trackSlot">
+              <li class="td-free" *ngIf="s.kind === 'free'" [class.is-now]="isFreeNow(s)">
+                <span class="td-free__label">
+                  <mat-icon>{{ isFreeNow(s) ? 'coffee' : 'more_horiz' }}</mat-icon>{{ isFreeNow(s) ? 'Free now' : 'Free' }} · {{ freeText(s.minutes) }}
+                </span>
+              </li>
+              <li class="td-p" *ngIf="s.kind === 'period'" [attr.data-time]="timeState(s.row)" [attr.data-att]="attState(s.row)" [attr.data-hue]="hueOf(s.row)">
+                <span class="td-p__time"><b>{{ clock(s.row.startTime) }}</b><small>{{ clock(s.row.endTime) }}</small></span>
+                <span class="td-p__dot" aria-hidden="true"></span>
+                <div class="td-p__card">
+                  <div class="td-p__body">
+                    <p class="td-p__title">
+                      <b>{{ classOf(s.row) }}</b>
+                      <span class="td-p__n">P{{ s.row.periodNumber }}</span>
+                      <span class="td-p__live" *ngIf="timeState(s.row) === 'now'">Now</span>
+                    </p>
+                    <p class="td-p__meta">{{ subjectOf(s.row) || 'Class period' }}<ng-container *ngIf="s.row.room"> · {{ roomOf(s.row) }}</ng-container></p>
+                  </div>
+                  <span class="td-p__att" *ngIf="attState(s.row) as a">
+                    <mat-icon>{{ a === 'done' ? 'check_circle' : a === 'due' ? 'error_outline' : 'schedule' }}</mat-icon>{{ attText(a) }}
+                  </span>
+                  <i class="td-p__bar" *ngIf="timeState(s.row) === 'now'" [style.width.%]="progress(s.row)"></i>
+                </div>
+              </li>
+            </ng-container>
+          </ol>
+          <ng-template #noTimetable>
+            <p class="td-none">
+              <mat-icon>calendar_month</mat-icon>
+              <span>No periods in your timetable yet. They show here once the school adds them.</span>
+            </p>
           </ng-template>
         </section>
 
-        <!-- Holidays column -->
-        <section class="eh-col eh-col--holidays">
-          <header class="eh-col-header">
-            <span class="eh-col-icon eh-col-icon--holidays"><mat-icon>beach_access</mat-icon></span>
-            <span class="eh-col-title">Holidays</span>
-            <span class="eh-col-count">{{ upcomingHolidaysOnly.length }}</span>
+        <!-- ── My classes: same colours as the timeline ── -->
+        <section class="td-card td-classes" *ngIf="myClasses.length" aria-label="My classes">
+          <header class="td-head">
+            <h2><span class="td-hicon" data-hue="indigo"><mat-icon>school</mat-icon></span>My classes</h2>
+            <a class="td-head__link" routerLink="/my-students">My students<mat-icon>chevron_right</mat-icon></a>
           </header>
-          <ng-container *ngIf="upcomingHolidaysOnly.length > 0; else noHolidays">
-            <div class="eh-row eh-row--holiday" *ngFor="let ev of upcomingHolidaysOnly">
-              <div class="eh-date eh-date--holiday">
-                <span class="eh-date-day">{{ dayPart(ev.date) }}</span>
-                <span class="eh-date-month">{{ monthPart(ev.date) }}</span>
-              </div>
-              <div class="eh-row-body">
-                <div class="eh-row-title">{{ ev.title }}</div>
-                <div class="eh-row-meta">{{ whenLabel(ev.date) }}</div>
-              </div>
-            </div>
-          </ng-container>
-          <ng-template #noHolidays>
-            <div class="eh-empty">
-              <mat-icon>weekend</mat-icon>
-              <span>No upcoming holidays</span>
-            </div>
-          </ng-template>
+          <ul class="td-cls">
+            <li *ngFor="let c of myClasses" [attr.data-hue]="c.hue">
+              <a class="td-cl" routerLink="/my-students">
+                <span class="td-cl__top">
+                  <b>{{ c.name }}</b>
+                  <span *ngIf="c.sections">{{ c.sections }}</span>
+                </span>
+                <small class="td-cl__subj" [title]="c.subjects">{{ c.subjects || 'Subject not set' }}</small>
+                <span class="td-cl__foot">
+                  <span *ngIf="c.students !== null"><mat-icon>groups</mat-icon>{{ c.students }}</span>
+                  <em *ngIf="c.classTeacher">Class teacher{{ c.classTeacherOf ? ' · ' + c.classTeacherOf : '' }}</em>
+                </span>
+              </a>
+            </li>
+          </ul>
         </section>
-
       </div>
-    </mat-card-content>
-  </mat-card>
+
+      <div class="td-col td-col--side">
+        <!-- ── To do today: workday and attendance in one list ── -->
+        <aside class="td-card td-todo" aria-label="To do today">
+          <header class="td-head">
+            <h2><span class="td-hicon" data-hue="orange"><mat-icon>task_alt</mat-icon></span>To do today</h2>
+            <span class="td-todo__count" *ngIf="!attendanceLoading && todoTotal" [class.is-clear]="!todoLeft">
+              {{ todoLeft ? todoLeft + ' left' : 'All done' }}
+            </span>
+          </header>
+
+          <!-- Workday check-in: the main job of the morning, so it gets its own panel -->
+          <div class="td-work" *ngIf="workdayStripVisible && workdayCanPunch" [class.is-in]="!!todayPunch">
+            <span class="td-work__icon"><mat-icon>{{ todayPunch ? 'timer' : 'login' }}</mat-icon></span>
+            <span class="td-work__text">
+              <b>{{ workdayTitle }}</b>
+              <small>{{ todayPunch ? workingFor : workdayStatusLine }}</small>
+            </span>
+            <button mat-flat-button color="primary" class="td-work__btn" type="button" (click)="goToWorkdayMark()">
+              <mat-icon>{{ workdayButtonIcon }}</mat-icon>{{ workdayButtonLabel }}
+            </button>
+          </div>
+
+          <ul class="td-tasks">
+            <!-- Workday done, on leave or marked absent -->
+            <li class="td-task" *ngIf="workdayStripVisible && !workdayCanPunch" [attr.data-hue]="workdayHue" [class.is-done]="workdayDone">
+              <span class="td-task__icon">
+                <mat-icon>{{ workdayIsOnLeave ? 'beach_access' : workdayIsAutoAbsent ? 'error' : workdayDone ? 'check' : workdayButtonIcon }}</mat-icon>
+              </span>
+              <span class="td-task__text">
+                <b>{{ workdayTitle }}</b>
+                <small>{{ workdayStatusLine }}</small>
+              </span>
+            </li>
+
+            <li class="td-task" data-hue="slate" *ngIf="attendanceLoading">
+              <span class="td-task__icon"><mat-spinner diameter="16"></mat-spinner></span>
+              <span class="td-task__text"><b>Checking attendance…</b></span>
+            </li>
+
+            <!-- Attendance still to mark -->
+            <li class="td-task is-due" *ngFor="let p of classesNeedingAttendance" [class.is-later]="isLater(p)" [attr.data-hue]="isLater(p) ? 'slate' : 'amber'">
+              <span class="td-task__icon"><mat-icon>{{ isLater(p) ? 'schedule' : 'how_to_reg' }}</mat-icon></span>
+              <span class="td-task__text" *ngIf="dayWise; else periodTask">
+                <b>Mark attendance · <span class="td-nb">{{ classOf(p) }}</span></b>
+                <small>You're the class teacher · not marked yet</small>
+              </span>
+              <ng-template #periodTask>
+                <span class="td-task__text">
+                  <b><span class="td-nb">{{ classOf(p) }}</span> · <span class="td-nb">Period {{ p.periodNumber }}</span></b>
+                  <small>{{ isLater(p) ? 'Later today · ' : '' }}{{ p.time ? p.time + ' · ' : '' }}{{ p.subject }}</small>
+                </span>
+              </ng-template>
+              <a mat-flat-button color="primary" class="td-task__btn"
+                 [routerLink]="markLinkFor(p).path" [queryParams]="markLinkFor(p).query">Mark</a>
+            </li>
+
+            <!-- Already done today -->
+            <li class="td-task is-done" data-hue="green" *ngFor="let p of rollCallsDone">
+              <span class="td-task__icon"><mat-icon>check</mat-icon></span>
+              <span class="td-task__text">
+                <b>Attendance marked · <span class="td-nb">{{ classOf(p) }}</span></b>
+                <small>Done for today</small>
+              </span>
+            </li>
+            <li class="td-task is-done" data-hue="green" *ngIf="!dayWise && periodsMarked">
+              <span class="td-task__icon"><mat-icon>check</mat-icon></span>
+              <span class="td-task__text">
+                <b>{{ periodsMarked }} {{ periodsMarked === 1 ? 'period' : 'periods' }} marked</b>
+                <small>Attendance saved for today</small>
+              </span>
+            </li>
+
+            <!-- Nothing to mark: holiday, Sunday, weekly off -->
+            <li class="td-task is-off" data-hue="slate" *ngFor="let o of offRollCalls">
+              <span class="td-task__icon"><mat-icon>event_busy</mat-icon></span>
+              <span class="td-task__text">
+                <b>No attendance today · <span class="td-nb">{{ o.label }}</span></b>
+                <small>{{ o.reason }}</small>
+              </span>
+            </li>
+            <li class="td-task is-off" data-hue="slate" *ngIf="!dayWise && todayHoliday && todaySchedule.length">
+              <span class="td-task__icon"><mat-icon>event_busy</mat-icon></span>
+              <span class="td-task__text">
+                <b>No attendance today</b>
+                <small>Holiday · {{ todayHoliday }}</small>
+              </span>
+            </li>
+
+            <li class="td-task is-off" data-hue="slate" *ngIf="!attendanceLoading && !workdayStripVisible && !classesNeedingAttendance.length && !rollCallsDone.length && !offRollCalls.length && !periodsMarked && !(todayHoliday && todaySchedule.length)">
+              <span class="td-task__icon"><mat-icon>done_all</mat-icon></span>
+              <span class="td-task__text">
+                <b>Nothing to mark today</b>
+                <small>Attendance you need to take shows here.</small>
+              </span>
+            </li>
+          </ul>
+
+          <footer class="td-foot">
+            <a class="td-head__link" [routerLink]="markAttendanceLink">
+              {{ classesNeedingAttendance.length ? 'Mark now' : 'Open attendance' }}<mat-icon>chevron_right</mat-icon>
+            </a>
+          </footer>
+        </aside>
+
+        <!-- ── Coming up: exams, events and holidays together ── -->
+        <section class="td-card td-soon" aria-label="Coming up">
+          <header class="td-head">
+            <h2><span class="td-hicon" data-hue="pink"><mat-icon>upcoming</mat-icon></span>Coming up</h2>
+          </header>
+          <ul class="td-agenda" *ngIf="agenda.length; else noneSoon">
+            <li class="td-ag" *ngFor="let a of agendaVisible" [attr.data-kind]="a.kind"
+                [attr.data-hue]="a.kind === 'exam' ? 'sky' : a.kind === 'event' ? 'violet' : 'teal'">
+              <span class="td-ag__date"><b>{{ dayPart(a.date) }}</b><small>{{ monthPart(a.date) }}</small></span>
+              <span class="td-ag__text">
+                <b [title]="a.title">{{ a.title }}</b>
+                <small>
+                  <span class="td-ag__tag">{{ a.kind === 'exam' ? 'Exam' : a.kind === 'event' ? 'Event' : 'Holiday' }}</span>
+                  {{ whenLabel(a.date) }}<ng-container *ngIf="a.meta"> · {{ a.meta }}</ng-container>
+                </small>
+              </span>
+            </li>
+          </ul>
+          <ng-template #noneSoon>
+            <p class="td-none">
+              <mat-icon>event_available</mat-icon>
+              <span>No exams, events or holidays coming up.</span>
+            </p>
+          </ng-template>
+          <footer class="td-foot">
+            <button type="button" class="td-soon__more" *ngIf="agenda.length > agendaShown" (click)="agendaOpen = !agendaOpen">
+              {{ agendaOpen ? 'Show less' : 'Show all ' + agenda.length }}
+              <mat-icon>{{ agendaOpen ? 'expand_less' : 'expand_more' }}</mat-icon>
+            </button>
+            <span class="td-soon__links">
+              <a *ngIf="can('exams')" routerLink="/exams/calendar">Exam calendar</a>
+              <a *ngIf="can('events')" routerLink="/events">Events &amp; holidays</a>
+            </span>
+          </footer>
+        </section>
+      </div>
+    </div>
+  </ng-container>
 </div>

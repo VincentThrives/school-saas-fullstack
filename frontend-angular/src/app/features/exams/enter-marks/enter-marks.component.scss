@@ -1,375 +1,593 @@
-$gold: var(--brand);
-$gold-dark: var(--brand-dark);
+// Enter marks: the exam in one line, a live board (entered, pass, fail,
+// average, a spread of the marks), the marks sheet, and a save bar that
+// stays at the bottom of the screen. Shared by teachers and the admin.
 
-.enter-marks-container {
-  padding: 0;
+:host { display: block; }
+
+.em {
+  container: em / inline-size;
+  padding-top: 12px;
+
+  // Grey for absent: fixed, so it never reads like a theme colour.
+  --em-slate: #64748B;
+  --em-slate-ink: #334155;
+  --em-slate-soft: rgba(100, 116, 139, 0.13);
 }
 
-// Empty state card — shown when no students are enrolled in the exam's
-// class/section. Friendlier than a silent blank page.
-.empty-state-card {
-  border-radius: 12px !important;
-  margin: 16px 0;
-
-  mat-card-content {
-    text-align: center;
-    padding: 32px 24px;
-  }
-
-  .empty-state-icon {
-    font-size: 56px;
-    width: 56px;
-    height: 56px;
-    color: var(--ink-muted, #9ca3af);
-    margin-bottom: 12px;
-  }
-
-  h3 {
-    margin: 8px 0;
-    color: var(--ink, #1f2937);
-    font-weight: 600;
-  }
-
-  p {
-    color: var(--ink-soft, #6b7280);
-    max-width: 480px;
-    margin: 0 auto 18px;
-    line-height: 1.5;
-  }
+:host-context(body.dark-theme) .em {
+  --em-slate: #94A3B8;
+  --em-slate-ink: #CBD5E1;
+  --em-slate-soft: rgba(148, 163, 184, 0.16);
 }
 
-.exam-info-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-  margin-bottom: 24px;
+.em [data-k="pass"], .em [data-state="pass"], .em [data-result="pass"] { --st: var(--nv-green); --st-soft: var(--nv-green-soft); --st-ink: var(--nv-green-ink); }
+.em [data-k="fail"], .em [data-state="fail"], .em [data-result="fail"] { --st: var(--nv-red); --st-soft: var(--nv-red-soft); --st-ink: var(--nv-red-ink); }
+.em [data-k="mix"] { --st: var(--nv-amber); --st-soft: var(--nv-amber-soft); --st-ink: var(--nv-amber-ink); }
+.em [data-k="absent"], .em [data-result="absent"] { --st: var(--em-slate); --st-soft: var(--em-slate-soft); --st-ink: var(--em-slate-ink); }
 
-  @media (max-width: 959px) {
-    grid-template-columns: repeat(2, 1fr);
-  }
+// Text on the theme fill: dark on gold, white on the other themes.
+.em .nv-btn--primary,
+.em .nv-btn--primary:hover:not(:disabled) { color: var(--brand-on-fill); }
 
-  @media (max-width: 599px) {
-    grid-template-columns: 1fr;
-  }
-}
+// ── Top ─────────────────────────────────────────────────────────────────
 
-.info-card {
-  border-radius: 12px !important;
-  text-align: center;
-
-  .info-label {
-    display: block;
-    font-size: 0.8125rem;
-    color: var(--ink-muted, rgba(0, 0, 0, 0.5));
-    margin-bottom: 4px;
-  }
-
-  .info-value {
-    display: block;
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: var(--ink, #1a1a1a);
-  }
-
-  /* Combined-mode exams list every component here, which overflows a
-     single-column card. Let the Components card span two columns of the
-     4-wide grid so names + marks fit on one row. */
-  &.info-card--wide {
-    grid-column: span 2;
-    text-align: left;
-    @media (max-width: 599px) { grid-column: span 1; }
-  }
-
-  .component-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 4px;
-    justify-content: center;
-  }
-
-  .component-chip {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-    padding: 4px 10px;
-    background: #f3f4f6;
-    border-radius: 999px;
-    font-size: 0.85rem;
-    line-height: 1.2;
-
-    strong { color: var(--ink, #1f2937); font-weight: 600; }
-    .chip-nums { color: var(--ink-soft, #6b7280); font-size: 0.8rem; }
-    em { font-style: normal; color: #065f46; font-weight: 600; }
-
-    &.component-chip--sub {
-      background: #fafafa;
-      border: 1px dashed #e5e7eb;
-      font-size: 0.78rem;
-      padding: 3px 8px;
-      strong { color: var(--ink-soft, #4b5563); font-weight: 500; }
-    }
-  }
-}
-
-/* Read-only auto-sum cell for the Component total column (when sub-parts
-   drive the entry). Different look so it reads as "derived", not an input. */
-.comp-sum-cell {
-  text-align: center;
-  background: #f0fdf4;
-  color: #065f46;
-  font-weight: 700;
-  border-radius: 4px;
-}
-
-.loading-container {
+.em-crumb {
   display: flex;
-  justify-content: center;
-  padding: 40px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  color: var(--nv-ink-3);
+  font-size: 0.8125rem;
+
+  a { color: var(--nv-ink-2); font-weight: 600; text-decoration: none; cursor: pointer; }
+  a:hover { color: var(--nv-primary-ink); text-decoration: underline; }
+  a:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; border-radius: 4px; }
+  mat-icon { width: 16px; height: 16px; font-size: 16px; }
+  span { color: var(--nv-ink); font-weight: 600; }
 }
 
-.table-card {
-  border-radius: 12px !important;
-  overflow: hidden;
-}
+:host-context(body.dark-theme) .em-crumb a { color: var(--nv-ink-2) !important; }
 
-.marks-table {
-  width: 100%;
-  table-layout: auto;
+.em-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 6px 0 10px;
 
-  /* Shrink each row to the input's height instead of mat-table's default
-     ~56px. The cell padding was eating 24-32px of vertical space on top
-     of the compact input — this brings each row closer to 44px. */
-  ::ng-deep .mat-mdc-cell,
-  ::ng-deep .mat-mdc-header-cell {
-    padding: 6px 8px;
+  h1 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--nv-ink);
+    min-width: 0;
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+
+    span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   }
-  ::ng-deep .mat-mdc-header-cell {
-    font-size: 0.78rem;
+}
+
+.em-head__save {
+  margin-left: auto;
+
+  // A dot when there is something to save.
+  &.is-dirty::after { content: ""; width: 7px; height: 7px; margin-left: 2px; border-radius: 50%; background: var(--nv-amber); box-shadow: 0 0 0 2px var(--nv-surface); }
+}
+
+.em-back {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--nv-field-line);
+  background: var(--nv-surface);
+
+  mat-icon { width: 18px; height: 18px; font-size: 18px; line-height: 18px; }
+}
+
+.em-tag {
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--nv-primary) 30%, transparent);
+  border-radius: 7px;
+  background: var(--nv-primary-soft);
+  color: var(--nv-primary-ink);
+  font: 800 0.6875rem/1.3 var(--font-sans);
+  font-style: normal;
+  letter-spacing: 0.04em;
+}
+
+.em-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--nv-line);
+    border-radius: 999px;
+    background: var(--nv-surface);
+    color: var(--nv-ink-2);
+    font-size: 0.75rem;
     font-weight: 600;
-    color: var(--ink-soft, #4b5563);
-    line-height: 1.2;
     white-space: nowrap;
   }
-  ::ng-deep .mat-mdc-row { height: auto; }
 
-  /* Fixed-ish column widths — the mark inputs stay compact, name takes
-     150px, and Remarks grows to fill whatever is left. Combined these keep
-     every column visible inside the viewport without horizontal scroll. */
-  ::ng-deep .cdk-column-rollNumber   { width: 60px;  }
-  ::ng-deep .cdk-column-studentName  { width: 150px; }
-  ::ng-deep [class^="cdk-column-comp_"],
-  ::ng-deep [class^="cdk-column-subcomp_"],
-  ::ng-deep [class^="cdk-column-compsum_"] { width: 70px; }
-  ::ng-deep .cdk-column-total        { width: 60px;  text-align: center; }
-  ::ng-deep .cdk-column-status       { width: 70px;  }
-  ::ng-deep .cdk-column-remarks      { width: auto;  min-width: 120px; }
+  mat-icon { width: 15px; height: 15px; font-size: 15px; color: var(--nv-ink-3); }
+
+  .em-part { border-color: color-mix(in srgb, var(--nv-primary) 25%, var(--nv-line)); background: var(--nv-primary-soft); }
+  .em-part b { color: var(--nv-primary-ink); font-weight: 800; }
+  .em-part--sub { border-style: dashed; background: var(--nv-surface); }
 }
 
-.student-name {
+.em-lock {
   display: flex;
   align-items: center;
   gap: 10px;
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--nv-amber) 40%, transparent);
+  border-radius: 14px;
+  background: var(--nv-amber-soft);
+  color: var(--nv-ink);
+  font-size: 0.8125rem;
+
+  mat-icon { flex: none; color: var(--nv-amber-ink); }
+  b { color: var(--nv-amber-ink); }
 }
 
-.student-avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%);
-  color: #fff;
+// ── Live board ──────────────────────────────────────────────────────────
+
+.em-board {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.9fr) minmax(0, 2fr) minmax(190px, 1fr);
+  align-items: stretch;
+  margin-bottom: 12px;
+  overflow: hidden;
+  border: 1px solid var(--nv-line);
+  border-radius: 18px;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--nv-primary) 10%, transparent), transparent 40%),
+    var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+
+  > * { padding: 10px 16px; }
+  > * + * { border-left: 1px solid var(--nv-line); }
+
+  small {
+    color: var(--nv-ink-2);
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  &__done {
+    display: grid;
+    align-content: center;
+    gap: 3px;
+
+    b { color: var(--nv-ink); font-size: 1.5rem; font-weight: 900; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+    b em { color: var(--nv-ink-2); font-size: 0.9375rem; font-style: normal; font-weight: 800; }
+    > span { color: var(--nv-ink-2); font-size: 0.6875rem; font-weight: 600; }
+  }
+
+  &__track {
+    height: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--nv-surface-2);
+
+    i { display: block; height: 100%; border-radius: inherit; background: var(--nv-primary); transition: width 0.3s; }
+  }
+
+  &__stats {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+  }
+}
+
+.em-stat {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+
+  & + & { border-left: 1px dashed var(--nv-line); }
+
+  small { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  small i { width: 8px; height: 8px; border-radius: 50%; background: var(--st); }
+  b { color: var(--st-ink, var(--nv-ink)); font-size: 1.375rem; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+}
+
+// Marks spread: five bars for five bands of the total, and the pass mark.
+.em-spread {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+
+  &__plot {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: end;
+    gap: 3px;
+    height: 36px;
+    border-bottom: 1px solid var(--nv-line);
+  }
+
+  &__bin {
+    display: flex;
+    align-items: flex-end;
+    height: 100%;
+    cursor: default;
+
+    i { width: 100%; border-radius: 4px 4px 0 0; background: var(--st); transition: height 0.3s; }
+  }
+
+  // The pass mark: a dashed line across the bands.
+  &__pass {
+    position: absolute;
+    top: -3px;
+    bottom: 0;
+    z-index: 1;
+    width: 0;
+    margin-left: -1px;
+    border-left: 2px dashed var(--nv-ink-2);
+  }
+
+  &__axis {
+    display: flex;
+    justify-content: space-between;
+    color: var(--nv-ink-2);
+    font-size: 0.625rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// ── Marks sheet ─────────────────────────────────────────────────────────
+
+.em-sheet {
+  overflow: hidden;
+  border: 1px solid var(--nv-line);
+  border-radius: 18px;
+  background: var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+}
+
+.em-scroll {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.em-grid { min-width: min-content; }
+
+.em-row {
+  display: grid;
+  align-items: center;
+  column-gap: 8px;
+  min-height: 52px;
+  padding: 0 12px;
+  border-top: 1px solid var(--nv-line);
+  transition: background 0.12s;
+
+  &:hover:not(.em-row--head) { background: color-mix(in srgb, var(--nv-primary-soft) 40%, transparent); }
+  &:focus-within:not(.em-row--head) { background: color-mix(in srgb, var(--nv-primary-soft) 70%, transparent); }
+  &.is-absent { background: color-mix(in srgb, var(--em-slate-soft) 60%, transparent); }
+
+  // Head: sticks under the top bar while the list scrolls.
+  &--head {
+    min-height: 50px;
+    border-top: 0;
+    background: var(--nv-surface-2);
+    color: var(--nv-ink-2);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+}
+
+.em-c { justify-self: center; text-align: center; }
+
+.em-colhead {
+  display: grid;
+  gap: 1px;
+  line-height: 1.2;
+  text-transform: none;
+  letter-spacing: 0;
+
+  small { color: var(--nv-ink-3); font-size: 0.5625rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+  b { color: var(--nv-ink); font-size: 0.75rem; font-weight: 800; }
+  em { color: var(--nv-ink-2); font-size: 0.625rem; font-style: normal; font-weight: 600; white-space: nowrap; }
+  &.is-sum b { color: var(--nv-primary-ink); }
+}
+
+.em-roll { color: var(--nv-ink-2); font-size: 0.8125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.em-student {
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-weight: 600;
-  font-size: 0.875rem;
+  gap: 10px;
+  min-width: 0;
+
+  &__text { display: grid; min-width: 0; }
+  b { overflow: hidden; color: var(--nv-ink); font-size: 0.875rem; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+  &__roll { display: none; color: var(--nv-ink-2); font-size: 0.6875rem; }
 }
 
-.marks-field {
-  width: 60px;
+.em-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--nv-primary-soft);
+  color: var(--nv-primary-ink);
+  font: 800 0.8125rem/1 var(--font-sans);
+  font-style: normal;
+}
 
-  ::ng-deep .mat-mdc-form-field-subscript-wrapper { display: none; }
+.is-absent .em-avatar { background: var(--em-slate-soft); color: var(--em-slate-ink); }
 
-  /* Shrink mat-form-field's vertical padding so each cell is ~38px tall
-     instead of ~56px — the row density goes from "spreadsheet" to "list". */
-  ::ng-deep .mat-mdc-text-field-wrapper { padding: 0 8px; }
-  ::ng-deep .mat-mdc-form-field-infix {
-    min-height: 34px;
-    padding-top: 6px;
-    padding-bottom: 6px;
-    width: auto;
-  }
-  ::ng-deep input.mat-mdc-input-element {
-    font-size: 0.9rem;
+// Absent: a small "AB" switch.
+.em-ab {
+  width: 40px;
+  height: 28px;
+  padding: 0;
+  border: 1.5px dashed var(--nv-field-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--nv-ink-3);
+  font: 800 0.6875rem/1 var(--font-sans);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+
+  &:hover:not(:disabled) { border-color: var(--em-slate); color: var(--em-slate-ink); }
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  &[aria-pressed="true"] { border: 1.5px solid var(--em-slate); background: var(--em-slate); color: var(--nv-surface); }
+}
+
+// A marks box: the number, with "/max" small at the right. Green at the
+// pass mark, red below it.
+.em-cell { display: grid; justify-items: center; gap: 2px; }
+.em-cell__label { display: none; }
+
+.em-in {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 72px;
+  height: 36px;
+  border: 1.5px solid var(--nv-field-line);
+  border-radius: 10px;
+  background: var(--nv-surface);
+  cursor: text;
+  transition: border-color 0.12s, background 0.12s, box-shadow 0.12s;
+
+  input {
+    width: 100%;
+    height: 100%;
+    padding: 0 26px 0 8px;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--nv-ink);
+    font: 800 0.9375rem/1 var(--font-sans);
+    font-variant-numeric: tabular-nums;
     text-align: center;
-    padding: 0;
-  }
-
-  // Hide the browser's native up/down spinner arrows on type="number"
-  // inputs. They show by default on every WebKit + Firefox build, take
-  // up scarce horizontal space in a narrow cell, and hijack the mouse
-  // wheel — scrolling the page over a focused mark input was changing
-  // the value instead of scrolling. The (wheel) handler on the inputs
-  // also blurs them so even bare scrolling doesn't change values.
-  input[type="number"] {
     -moz-appearance: textfield;
     appearance: textfield;
+
+    &::-webkit-outer-spin-button, &::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    &::placeholder { color: var(--nv-ink-3); font-weight: 600; }
+    &:disabled { cursor: not-allowed; }
   }
-  input[type="number"]::-webkit-outer-spin-button,
-  input[type="number"]::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
+
+  small {
+    position: absolute;
+    right: 6px;
+    color: var(--nv-ink-3);
+    font-size: 0.625rem;
+    font-weight: 700;
+    pointer-events: none;
   }
+
+  &:hover { border-color: color-mix(in srgb, var(--nv-primary) 50%, var(--nv-field-line)); }
+  &:focus-within { border-color: var(--nv-primary); box-shadow: 0 0 0 3px var(--nv-primary-soft); }
+  &:has(input:disabled) { border-style: dashed; background: var(--nv-surface-2); }
+
+  &[data-state="pass"], &[data-state="fail"] { border-color: var(--st); background: var(--st-soft); }
+  &[data-state="pass"] input, &[data-state="fail"] input { color: var(--st-ink); }
+  &[data-state="pass"] small, &[data-state="fail"] small { color: var(--st-ink); }
 }
 
-.remarks-field {
-  /* Fluid so the last column absorbs whatever width the table has left over
-     after the fixed columns, instead of fighting with a hardcoded width.
-     Combined with .remarks-cell { width: 100% } on the <td>, this makes the
-     field grow or shrink to fit the viewport without horizontal scroll. */
+// Sum of a component's sub-parts, and the total: read-only numbers.
+.em-sum, .em-total {
+  b { color: var(--nv-ink); font-size: 0.9375rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+}
+
+.em-sum[data-state="pass"] b, .em-sum[data-state="fail"] b { color: var(--st-ink); }
+.em-total b { display: grid; place-items: center; min-width: 44px; height: 30px; padding: 0 6px; border-radius: 8px; background: var(--nv-surface-2); }
+
+.em-result {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px 0 6px;
+  border-radius: 999px;
+  background: var(--st-soft);
+  color: var(--st-ink);
+  font-size: 0.75rem;
+  font-weight: 800;
+  white-space: nowrap;
+
+  mat-icon { width: 15px; height: 15px; font-size: 15px; }
+
+  &--none { padding: 0; background: none; color: var(--nv-ink-3); font-weight: 600; }
+}
+
+.em-remark {
   width: 100%;
-  min-width: 120px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--nv-surface-2);
+  color: var(--nv-ink);
+  font: 500 0.8125rem/1 var(--font-sans);
+  transition: border-color 0.12s, background 0.12s;
 
-  ::ng-deep .mat-mdc-form-field-subscript-wrapper { display: none; }
-  ::ng-deep .mat-mdc-text-field-wrapper { padding: 0 8px; }
-  ::ng-deep .mat-mdc-form-field-infix {
-    min-height: 34px;
-    padding-top: 6px;
-    padding-bottom: 6px;
-    width: auto;
-  }
-  ::ng-deep input.mat-mdc-input-element { font-size: 0.85rem; padding: 0; }
+  &::placeholder { color: var(--nv-ink-3); }
+  &:hover:not(:disabled) { border-color: var(--nv-field-line); }
+  &:focus { border-color: var(--nv-primary); outline: 0; background: var(--nv-surface); box-shadow: 0 0 0 3px var(--nv-primary-soft); }
+  &:disabled { cursor: not-allowed; opacity: 0.7; }
 }
 
-/* Container around the table. Columns are sized to fit the viewport so
-   overflow is rare; when a scheme has many sub-parts and overflow still
-   happens, scroll horizontally rather than clipping. */
-.marks-table-scroll {
-  width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
+.em-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 16px;
+  border-top: 1px solid var(--nv-line);
+  background: var(--nv-surface-2);
+  color: var(--nv-ink-2);
+  font-size: 0.75rem;
+
+  mat-icon { width: 16px; height: 16px; font-size: 16px; color: var(--nv-ink-3); }
 }
 
-.chip-pass {
-  background-color: rgba(76, 175, 80, 0.12) !important;
-  color: #2e7d32 !important;
-  font-weight: 600;
-}
+// ── Save bar ────────────────────────────────────────────────────────────
 
-.chip-fail {
-  background-color: rgba(244, 67, 54, 0.12) !important;
-  color: #c62828 !important;
-  font-weight: 600;
-}
-
-/* "AB" chip for absent students — slate tone so it doesn't look like a Fail. */
-.chip-absent {
-  background-color: #e2e8f0 !important;
-  color: #475569 !important;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-}
-
-/* Absent toggle on the mobile card view. */
-.r-card__absent {
-  margin: 2px 0 6px;
-  font-size: 12px;
-  color: var(--ink-soft, #475569);
-}
-
-/* Inline Absent toggle in the Student Name cell — small, sits to the right
-   of the name so there's no separate column eating width. */
-.student-name {
+.em-bar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
   display: flex;
   align-items: center;
   gap: 10px;
+  margin-top: 12px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--nv-line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--nv-surface) 88%, transparent);
+  box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.35);
+  backdrop-filter: blur(10px);
 
-  .student-name__text {
-    flex: 1;
+  &__status {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 10px;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+
+    > i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--nv-ink-3); }
+    > span { display: grid; min-width: 0; }
+    b { color: var(--nv-ink); font-size: 0.875rem; font-weight: 800; }
+    small { overflow: hidden; color: var(--nv-ink-2); font-size: 0.75rem; white-space: nowrap; text-overflow: ellipsis; }
   }
 
+  &[data-state="dirty"] .em-bar__status > i { background: var(--nv-amber); box-shadow: 0 0 0 4px var(--nv-amber-soft); }
+  &[data-state="dirty"] small { color: var(--nv-amber-ink); font-weight: 700; }
+  &[data-state="saved"] .em-bar__status > i { background: var(--nv-green); }
+  &[data-state="saved"] small { color: var(--nv-green-ink); font-weight: 700; }
+  &[data-state="locked"] .em-bar__status > i { background: var(--em-slate); }
+
+  .nv-btn { flex: none; }
+  .em-bar__save { min-width: 140px; }
+  .em-bar__save mat-spinner { margin-right: 2px; }
 }
 
-/* Tiny custom Absent pill — kept OUTSIDE .student-name so global button
- *  styles (mat-button, host theme) don't balloon it via higher specificity.
- *  Bare 20x10 switch with an 8px dot — about a quarter of a Material
- *  slide-toggle's footprint. */
-button.absent-pill {
-  flex-shrink: 0 !important;
-  display: inline-block !important;
-  box-sizing: content-box !important;
-  width: 14px !important;
-  height: 8px !important;
-  min-width: 0 !important;
-  min-height: 0 !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  border: none !important;
-  border-radius: 999px !important;
-  background: #cbd5e1;
-  position: relative;
-  cursor: pointer;
-  line-height: 8px !important;
-  font-size: 0 !important;
-  transition: background 0.15s ease;
-  vertical-align: middle;
+// ── Empty states ────────────────────────────────────────────────────────
 
-  .absent-pill__dot {
-    position: absolute;
-    top: 1px;
-    left: 1px;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #ffffff;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.2);
-    transition: left 0.15s ease;
-  }
-  &.absent-pill--on {
-    background: #475569;
-    .absent-pill__dot { left: 7px; }
-  }
-  &:hover { opacity: 0.9; }
-  &:focus-visible { outline: 2px solid #94a3b8; outline-offset: 1px; }
-}
-
-.no-marks {
-  color: rgba(0, 0, 0, 0.3);
-}
-
-.empty-state {
+.em-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 36px 20px;
+  border: 1px dashed var(--nv-line);
+  border-radius: 18px;
+  background: var(--nv-surface);
   text-align: center;
-  padding: 40px;
-  color: var(--ink-muted, rgba(0, 0, 0, 0.5));
+
+  mat-icon { width: 40px; height: 40px; font-size: 40px; color: var(--nv-ink-3); }
+  h3 { margin: 4px 0 0; color: var(--nv-ink); font-size: 1rem; font-weight: 800; }
+  p { max-width: 460px; margin: 0; color: var(--nv-ink-2); font-size: 0.875rem; line-height: 1.5; }
+
+  &__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+  &__actions mat-icon { width: 18px; height: 18px; font-size: 18px; color: inherit; }
 }
 
-.form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 20px;
-}
+// ── Narrower screens ────────────────────────────────────────────────────
 
-.back-btn {
-  border-radius: 10px !important;
+// The board stacks: entered and spread side by side, the numbers below.
+@container em (max-width: 899px) {
+  .em-board {
+    grid-template-columns: 1fr 1fr;
 
-  mat-icon {
-    margin-right: 4px;
+    > * + * { border-left: 0; }
   }
+
+  .em-board__stats { grid-column: 1 / -1; grid-row: 2; padding: 8px 6px; border-top: 1px solid var(--nv-line); }
+  .em-spread { border-left: 1px solid var(--nv-line) !important; }
 }
 
-.save-btn {
-  background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%) !important;
-  color: #fff !important;
-  border-radius: 10px !important;
-  font-weight: 600;
-  padding: 0 24px;
+// Phones: each student becomes a small card; the boxes say what they are.
+@container em (max-width: 639px) {
+  .em-head { flex-wrap: wrap; }
+  .em-head h1 { flex: 1 1 0; font-size: 1.0625rem; }
+  .em-head__save { order: 2; width: 40px; padding: 0; }
+  .em-head__save span { display: none; }
+  .em-head__save.is-dirty::after { position: absolute; top: 4px; right: 4px; margin: 0; }
+  .em-head__save { position: relative; }
+  .em-meta { order: 3; }
+  .em-meta > span { height: 26px; padding: 0 8px; font-size: 0.6875rem; }
 
-  mat-icon {
-    margin-right: 6px;
+  .em-board > * { padding: 8px 12px; }
+  .em-board__done b { font-size: 1.25rem; }
+  .em-stat b { font-size: 1.125rem; }
+  .em-board small { font-size: 0.5625rem; letter-spacing: 0.04em; }
+
+  .em-row {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 10px 12px;
   }
+
+  .em-row.em-row--head { display: none !important; }
+  .em-roll { display: none; }
+  .em-student { flex: 1 1 calc(100% - 56px); align-self: center; }
+  .em-student__roll { display: block; }
+  .em-absent-cell { flex: none; align-self: center; }
+
+  .em-cell { justify-items: start; }
+  .em-cell__label { display: block; max-width: 84px; overflow: hidden; color: var(--nv-ink-2); font-size: 0.625rem; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+  .em-in { width: 76px; }
+  .em-sum b, .em-total b { display: grid; place-items: center; min-width: 44px; height: 36px; }
+
+  .em-result-cell { display: flex; align-items: center; height: 36px; margin-left: auto; }
+  .em-remark-cell { flex: 1 1 100%; }
+
+  .em-hint { display: none; }
+
+  .em-bar { bottom: 8px; gap: 6px; padding: 6px 6px 6px 12px; }
+  .em-bar__back { width: 40px; padding: 0; }
+  .em-bar__back span { display: none; }
+  .em-bar .em-bar__save { min-width: 0; padding: 0 12px; }
+  .em-bar__status small { font-size: 0.6875rem; }
 }

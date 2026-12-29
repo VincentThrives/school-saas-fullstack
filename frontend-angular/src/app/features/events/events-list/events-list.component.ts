@@ -1,6 +1,6 @@
 import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatTableModule } from '@angular/material/table';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -90,6 +90,7 @@ const TYPE_ICON: Record<string, string> = {
   imports: [
     CommonModule,
     FormsModule,
+    RouterLink,
     MatTableModule,
     MatTabsModule,
     MatButtonModule,
@@ -166,9 +167,12 @@ export class EventsListComponent implements OnInit {
 
   isAdmin = false;
 
-  // ── Student view ──────────────────────────────────────────────────
-  // Students get a calendar-style page; everyone else keeps the cards below.
-  isStudentView = false;
+  // ── Calendar view ─────────────────────────────────────────────────
+  // Students and teachers only read this page, so they get a calendar-style
+  // page. Admins (who add, edit and send SMS) and parents keep the cards below.
+  isCalendarView = false;
+  /** Students see no breadcrumb, the same as their other pages. */
+  isStudent = false;
   studentTab: 'events' | 'holidays' = 'events';
   evLists: Record<'events' | 'holidays', EvList> = { events: EMPTY_LIST, holidays: EMPTY_LIST };
   /** Soonest thing that is on today or still to come, from either list. */
@@ -230,7 +234,9 @@ export class EventsListComponent implements OnInit {
 
   ngOnInit(): void {
     this.isAdmin = this.authService.hasRole(UserRole.SCHOOL_ADMIN);
-    this.isStudentView = this.authService.currentRole === UserRole.STUDENT;
+    const role = this.authService.currentRole;
+    this.isStudent = role === UserRole.STUDENT;
+    this.isCalendarView = this.isStudent || (role === UserRole.TEACHER && !this.isAdmin);
 
     if (!this.isAdmin) {
       this.displayedColumns = ['title', 'type', 'startDate', 'endDate'];
@@ -238,8 +244,8 @@ export class EventsListComponent implements OnInit {
     }
 
     this.loadAcademicYears();
-    // Students never see the SMS dialogs, so they skip this call.
-    if (this.isStudentView) return;
+    // The calendar view has no SMS dialogs, so it skips this call.
+    if (this.isCalendarView) return;
     // Preload classes so the CLASS-audience dropdown is instant when the
     // admin opens either SMS dialog. Silent fail — the dropdown will
     // just show empty and the admin knows.
@@ -287,8 +293,8 @@ export class EventsListComponent implements OnInit {
   private buildFilterParams(): { academicYearId?: string; month?: number } {
     const p: { academicYearId?: string; month?: number } = {};
     if (this.selectedAcademicYearId) p.academicYearId = this.selectedAcademicYearId;
-    // Students filter by month in the page, so the year strip always has the whole year.
-    if (this.selectedMonth && !this.isStudentView) p.month = parseInt(this.selectedMonth, 10);
+    // The calendar view filters by month in the page, so the year strip always has the whole year.
+    if (this.selectedMonth && !this.isCalendarView) p.month = parseInt(this.selectedMonth, 10);
     return p;
   }
 
@@ -407,7 +413,7 @@ export class EventsListComponent implements OnInit {
 
   /** Rebuilds the student page. Cheap; runs after each load and on month changes. */
   private buildStudentView(scrollStrip = true): void {
-    if (!this.isStudentView) return;
+    if (!this.isCalendarView) return;
     const today = startOfDay(new Date());
     const ev = this.events.map(e => toItem(e, 'event', today)).filter((i): i is EvItem => !!i);
     const hol = this.holidays.map(e => toItem(e, 'holiday', today)).filter((i): i is EvItem => !!i);

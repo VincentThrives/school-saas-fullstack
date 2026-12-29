@@ -1,320 +1,619 @@
-$gold: var(--brand);
-$gold-dark: var(--brand-dark);
-$green-soft: #E8F5E9;
-$green-deep: #2E7D32;
-$amber-soft: #FFF7ED;
-$amber-deep: #B45309;
+// Mark Attendance (class list): a tear-off calendar for the date and a
+// strip with one block per section, then a tile for every class.
 
-.view-attendance {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-bottom: 32px;
+:host { display: block; }
+
+// Marked, partly marked, yet to mark.
+[data-state="done"] { --st: var(--nv-green); --st-ink: var(--nv-green-ink); --st-soft: var(--nv-green-soft); }
+[data-state="part"] { --st: var(--nv-amber); --st-ink: var(--nv-amber-ink); --st-soft: var(--nv-amber-soft); }
+[data-state="todo"] { --st: var(--nv-primary); --st-ink: var(--nv-primary-ink); --st-soft: var(--nv-primary-soft); }
+
+.va {
+  --half: #0369A1;
+  container: va / inline-size;
 }
 
-.weekly-off-notice {
+:host-context(body.dark-theme) .va { --half: #7DD3FC; }
+
+// ── Top ─────────────────────────────────────────────────────────────────
+
+.va-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.va-crumb {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
+  gap: 2px;
+  color: var(--nv-ink-3);
+  font-size: 0.8125rem;
+
+  a { color: var(--nv-ink-2); font-weight: 600; text-decoration: none; }
+  a:hover { color: var(--nv-primary-ink); text-decoration: underline; }
+  a:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; border-radius: 4px; }
+  mat-icon { width: 16px; height: 16px; font-size: 16px; }
+  span { color: var(--nv-ink); font-weight: 600; }
+}
+
+:host-context(body.dark-theme) .va-crumb a { color: var(--nv-ink-2) !important; }
+
+.va-tools { display: flex; align-items: center; gap: 8px; }
+
+.va-year {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  border: 1px solid var(--nv-field-line);
   border-radius: 10px;
-  background: $amber-soft;
-  color: $amber-deep;
-  font-size: 13px;
+  background: var(--nv-surface);
 
-  mat-icon {
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
-    color: $amber-deep;
+  > span {
+    align-self: stretch;
+    display: grid;
+    place-items: center;
+    padding: 0 10px;
+    border-right: 1px solid var(--nv-line);
+    border-radius: 9px 0 0 9px;
+    background: var(--nv-surface-2);
+    color: var(--nv-ink-3);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
   }
 
-  strong { font-weight: 600; }
+  .nv-select.mat-mdc-select { width: 196px; min-height: 34px; border: 0; background: transparent; }
+  .nv-select.mat-mdc-select .mat-mdc-select-trigger { min-height: 34px; }
 }
 
-.filter-card {
-  border-radius: 12px;
-  .filter-row {
-    display: flex;
-    gap: 12px;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .filter-item {
-    flex: 1 1 220px;
-    min-width: 200px;
-    margin-bottom: -1.34375em; // align with reload button baseline
-  }
-  .reload-btn {
-    height: 40px;
-    align-self: center;
-  }
-}
+.va-reload { min-height: 36px; height: 36px; padding: 0 12px; }
 
-.class-filter {
-  display: flex;
-  align-items: center;
-  padding: 0 4px;
-}
+// ── Day board ───────────────────────────────────────────────────────────
 
-.view-tabs {
-  margin-top: 4px;
-  .tab-icon {
-    margin-right: 6px;
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-    vertical-align: middle;
-  }
-  .tab-count {
-    display: inline-block;
-    margin-left: 8px;
-    padding: 0 8px;
-    border-radius: 999px;
-    background: rgba(0,0,0,0.06);
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 20px;
-    color: var(--ink-soft, rgba(0,0,0,0.65));
-  }
-}
-
-.grid {
+.va-board {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
-  padding: 16px 4px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 22px;
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--nv-line);
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(var(--brand-rgb), 0.1), transparent 55%),
+    var(--nv-surface);
+  box-shadow: var(--nv-shadow);
 }
 
-// Each card is a button so click + keyboard nav come free. SCSS styles
-// it to look like a card; the underlying button reset keeps it accessible.
-.status-card {
-  appearance: none;
-  border: 1px solid rgba(0,0,0,0.10);
-  border-radius: 10px;
-  background: #ffffff;
-  padding: 14px;
-  text-align: left;
-  cursor: pointer;
+.va-cal {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+
+  &__nav {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--nv-ink-2);
+    cursor: pointer;
+
+    &:hover:not(:disabled) { background: var(--nv-primary-soft); color: var(--nv-primary-ink); }
+    &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
+    &:disabled { opacity: 0.3; cursor: default; }
+  }
+
+  &__wrap { position: relative; }
+
+  // A calendar page: coloured top with the month, big day, weekday under it.
+  &__page {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    width: 66px;
+    padding: 0 0 5px;
+    overflow: hidden;
+    border: 1px solid var(--nv-line);
+    border-radius: 12px;
+    background: var(--nv-surface);
+    box-shadow: 0 10px 22px -14px rgba(var(--brand-dark-rgb), 0.7);
+    color: var(--nv-ink);
+    font-family: var(--font-sans);
+    cursor: pointer;
+    transition: transform 0.15s ease;
+
+    &:hover { transform: translateY(-2px); }
+    &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; }
+
+    b { margin-top: 1px; font-size: 1.625rem; font-weight: 900; line-height: 1.05; letter-spacing: -0.03em; }
+  }
+
+  &__month {
+    justify-self: stretch;
+    padding: 3px 0 2px;
+    background: var(--nv-primary-fill);
+    color: var(--nv-on-primary);
+    font-size: 0.625rem;
+    font-weight: 900;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  &__week {
+    color: var(--nv-ink-3);
+    font-size: 0.625rem;
+    font-weight: 800;
+
+    &.is-today { color: var(--nv-primary-ink); }
+  }
+
+  // The real date input, hidden along the bottom so the calendar opens under the page.
+  &__input {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.va-prog {
+  min-width: 0;
+
+  h1 { margin: 0; color: var(--nv-ink); font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; }
+
+  &__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 14px;
+    margin: 2px 0 8px;
+
+    > p:first-child {
+      margin: 0;
+      color: var(--nv-ink-2);
+      font-size: 0.875rem;
+      font-weight: 700;
+
+      b { color: var(--nv-ink); font-size: 1.125rem; font-weight: 900; }
+    }
+  }
+
+  &__date { color: var(--nv-ink-3); font-weight: 600; }
+}
+
+// One block per section, in class order.
+.va-strip {
+  display: flex;
+  gap: 3px;
+  height: 10px;
+
+  i {
+    flex: 1 1 0;
+    min-width: 3px;
+    border-radius: 4px;
+    background: var(--st);
+  }
+
+  i[data-state="todo"] {
+    background: repeating-linear-gradient(135deg, var(--nv-surface-2) 0 4px, rgba(var(--brand-rgb), 0.18) 4px 6px);
+    box-shadow: inset 0 0 0 1px var(--nv-line);
+  }
+}
+
+.va-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  color: var(--nv-ink-3);
+  font-size: 0.75rem;
+  font-weight: 600;
+
+  span { display: inline-flex; align-items: center; gap: 6px; }
+  span::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: var(--st); }
+  span[data-state="todo"]::before {
+    background: repeating-linear-gradient(135deg, var(--nv-surface-2) 0 3px, rgba(var(--brand-rgb), 0.3) 3px 5px);
+    box-shadow: inset 0 0 0 1px var(--nv-line);
+  }
+}
+
+.va-sum {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 4px;
+  margin: 0;
+
+  > div {
+    min-width: 72px;
+    padding: 6px 12px;
+    border-radius: 12px;
+    background: var(--nv-surface-2);
+  }
+
+  dt { color: var(--nv-ink-3); font-size: 0.625rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+  dd { margin: 1px 0 0; color: var(--nv-ink); font-size: 1.25rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+
+  .is-p { background: var(--nv-green-soft); dt, dd { color: var(--nv-green-ink); } }
+  .is-a { background: var(--nv-red-soft); dt, dd { color: var(--nv-red-ink); } }
+  .is-o dd { color: var(--half); }
+}
+
+.va-off {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  transition: box-shadow 120ms ease, border-color 120ms ease, transform 80ms ease;
-  font: inherit;
-  color: inherit;
-  width: 100%;
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--nv-amber-soft);
+  color: var(--nv-amber-ink);
+  font-size: 0.8125rem;
+
+  mat-icon { flex: none; width: 18px; height: 18px; font-size: 18px; }
+}
+
+// ── Tabs and class filter ───────────────────────────────────────────────
+
+.va-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 12px;
+}
+
+.va-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--nv-line);
+  border-radius: 14px;
+  background: var(--nv-surface);
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--nv-ink-2);
+    font: 800 0.875rem/1 var(--font-sans);
+    white-space: nowrap;
+    cursor: pointer;
+
+    mat-icon { width: 18px; height: 18px; font-size: 18px; }
+    small { padding: 3px 7px; border-radius: 999px; background: var(--nv-surface-2); font-size: 0.6875rem; }
+    &:hover { color: var(--nv-ink); background: var(--nv-surface-2); }
+    &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
+
+    &.is-on {
+      background: var(--nv-primary-fill);
+      color: var(--nv-on-primary);
+      box-shadow: 0 8px 18px -12px rgba(var(--brand-dark-rgb), 0.9);
+
+      small { background: var(--nv-surface); color: var(--nv-primary-ink); }
+    }
+  }
+}
+
+.va-filter {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+
+  button {
+    flex: none;
+    height: 32px;
+    padding: 0 14px;
+    border: 1px solid var(--nv-line);
+    border-radius: 999px;
+    background: var(--nv-surface);
+    color: var(--nv-ink-2);
+    font: 700 0.8125rem/1 var(--font-sans);
+    cursor: pointer;
+
+    &:hover { border-color: rgba(var(--brand-rgb), 0.5); color: var(--nv-primary-ink); }
+    &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
+    &[aria-pressed="true"] { border-color: transparent; background: var(--nv-ink); color: var(--nv-surface); }
+  }
+}
+
+// ── Class tiles ─────────────────────────────────────────────────────────
+
+// Each tile keeps its own height: opening one absent list doesn't stretch its neighbours.
+.va-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  align-items: start;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.va-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  align-content: start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--nv-line);
+  border-radius: 16px;
+  background: var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 
   &:hover {
-    box-shadow: 0 4px 16px rgba(0,0,0,0.08);
-    border-color: rgba(var(--brand-rgb), 0.55);
-    transform: translateY(-1px);
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--st) 45%, transparent);
+    box-shadow: 0 14px 28px -20px rgba(0, 0, 0, 0.45);
   }
 
-  &:focus-visible {
-    outline: 2px solid $gold;
-    outline-offset: 2px;
+  &:has(.va-card__open:focus-visible) { outline: 2px solid var(--nv-primary); outline-offset: 2px; }
+
+  &__main { min-width: 0; }
+
+  // The class name is the button; its ::after covers the whole tile.
+  &__open {
+    display: block;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--nv-ink);
+    font: 800 1rem/1.25 var(--font-sans);
+    text-align: left;
+    cursor: pointer;
+
+    &::after { content: ''; position: absolute; inset: 0; border-radius: 16px; }
+    &:focus-visible { outline: none; }
   }
 
-  &--done {
-    background: $green-soft;
-    border-color: rgba(46, 125, 50, 0.18);
+  &__meta {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 3px 0 0;
+    color: var(--nv-ink-3);
+    font-size: 0.8125rem;
+    font-weight: 600;
+
+    mat-icon { width: 16px; height: 16px; font-size: 16px; }
   }
 
-  .card-head {
+  &__go {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px 6px 12px;
+    border-radius: 999px;
+    background: var(--st-soft);
+    color: var(--st-ink);
+    font-size: 0.8125rem;
+    font-weight: 800;
+
+    mat-icon { width: 16px; height: 16px; font-size: 16px; }
+  }
+
+  &[data-state="todo"] .va-card__go { background: var(--nv-primary-fill); color: var(--nv-on-primary); }
+
+  &__count, .va-abs { grid-column: 1 / -1; }
+
+  &__count p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin: 7px 0 0;
+    color: var(--nv-ink-3);
+    font-size: 0.8125rem;
+    font-weight: 600;
+
+    b { font-weight: 900; }
+    .is-p b { color: var(--nv-green-ink); }
+    .is-a b { color: var(--nv-red-ink); }
+    .is-o b { color: var(--half); }
+    .is-u b { color: var(--nv-amber-ink); }
+    .is-t { margin-left: auto; }
+  }
+}
+
+// Class name small on top, section big: reads like a classroom door sign.
+.va-tile {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--st-soft);
+  color: var(--st-ink);
+  line-height: 1;
+
+  small { max-width: 48px; overflow: hidden; font-size: 0.6875rem; font-weight: 800; white-space: nowrap; text-overflow: ellipsis; }
+  b { margin-top: 2px; font-size: 1.375rem; font-weight: 900; }
+
+  &__tick {
+    position: absolute;
+    right: -6px;
+    bottom: -6px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--nv-surface);
+    color: var(--st-ink);
+    font-size: 20px;
+  }
+}
+
+.va-split {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: repeating-linear-gradient(135deg, var(--nv-surface-2) 0 4px, var(--nv-amber-soft) 4px 7px);
+
+  i { height: 100%; }
+  i + i { box-shadow: -2px 0 0 var(--nv-surface); }
+  .is-p { background: var(--nv-green); }
+  .is-o { background: var(--half); }
+  .is-a { background: var(--nv-red); }
+}
+
+.va-abs {
+  padding-top: 10px;
+  border-top: 1px dashed var(--nv-line);
+
+  &__head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    .card-class {
-      font-weight: 600;
-      font-size: 15px;
-      color: var(--ink, #1f2937);
-    }
-    .card-arrow {
-      color: var(--ink-muted, rgba(0,0,0,0.4));
-      transition: transform 120ms ease;
-    }
-    .card-check {
-      color: $green-deep;
-    }
-  }
+    color: var(--nv-red-ink);
+    font-size: 0.75rem;
+    font-weight: 800;
 
-  &:hover .card-arrow {
-    transform: translateX(2px);
-  }
-
-  .card-meta {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-    font-size: 13px;
-    color: var(--ink-soft, rgba(0,0,0,0.65));
-    .meta-item {
+    button {
+      position: relative;
+      z-index: 1;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      mat-icon {
-        font-size: 16px;
-        width: 16px;
-        height: 16px;
-      }
-    }
-    .meta-item--present mat-icon { color: $green-deep; }
-    .meta-item--absent mat-icon { color: #c62828; }
-    .meta-item--other mat-icon { color: $amber-deep; }
-    .meta-item--unmarked {
-      color: #b45309;
-      mat-icon { color: #f59e0b; }
-    }
-  }
-
-  // Absentee block on Marked cards — small label + wrapping chip list.
-  // Each chip is just the formatted "Roll · Name" string; we keep the
-  // wrapping tight so the card height stays close to the no-absentee
-  // case for sections with 0–1 missing.
-  .card-absentees {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin-top: 2px;
-    padding-top: 8px;
-    border-top: 1px dashed rgba(0,0,0,0.10);
-
-    .absentees-label {
-      font-size: 11px;
-      font-weight: 600;
-      color: #c62828;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    // "Show / Hide" toggle on cards with many absentees. Plain text +
-    // chevron, no card-button collision because (click) stops propagation
-    // in the component.
-    .absentees-toggle {
-      appearance: none;
-      background: transparent;
-      border: none;
-      padding: 2px 4px;
-      display: inline-flex;
-      align-items: center;
-      gap: 2px;
-      color: #c62828;
-      font: inherit;
-      font-size: 10px;
-      font-weight: 600;
-      letter-spacing: 0.04em;
+      height: 26px;
+      padding: 0 4px 0 8px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--nv-surface-2);
+      color: var(--nv-ink-2);
+      font: 700 0.75rem/1 var(--font-sans);
       cursor: pointer;
-      border-radius: 4px;
 
-      &:hover { background: rgba(198, 40, 40, 0.08); }
-      &:focus-visible { outline: 2px solid #c62828; outline-offset: 1px; }
-
-      mat-icon {
-        font-size: 14px;
-        width: 14px;
-        height: 14px;
-      }
-    }
-
-    .absentees-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-    }
-
-    .absentee-chip {
-      display: inline-block;
-      padding: 1px 8px;
-      border-radius: 10px;
-      background: rgba(198, 40, 40, 0.10);
-      color: #b71c1c;
-      font-size: 12px;
-      line-height: 18px;
+      mat-icon { width: 18px; height: 18px; font-size: 18px; }
+      &:hover { color: var(--nv-ink); }
+      &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
     }
   }
 
-  .card-foot {
-    font-size: 11px;
-    color: var(--ink-muted, rgba(0,0,0,0.5));
-  }
+  // A long list scrolls inside the tile. It sits above the tile's click
+  // area so it can be scrolled and the names selected.
+  &__list {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    max-height: 172px;
+    margin-top: 7px;
+    padding-right: 2px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
 
-  .card-cta {
-    margin-top: 2px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--brand-text, $gold-dark);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    &--edit { color: $green-deep; }
+    span {
+      padding: 3px 8px;
+      border-radius: 7px;
+      background: var(--nv-red-soft);
+      color: var(--nv-red-ink);
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
   }
 }
 
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+// ── Empty ───────────────────────────────────────────────────────────────
+
+.va-empty {
+  display: grid;
+  justify-items: center;
   gap: 8px;
-  padding: 48px 24px;
-  color: var(--ink-soft, rgba(0,0,0,0.55));
+  padding: 36px 16px;
+  border: 1px dashed var(--nv-line);
+  border-radius: 18px;
+  background: var(--nv-surface);
   text-align: center;
-  mat-icon {
-    font-size: 48px;
+
+  &__icon {
+    display: grid;
+    place-items: center;
     width: 48px;
     height: 48px;
-    color: rgba(0,0,0,0.25);
+    border-radius: 14px;
+    background: var(--nv-surface-2);
+    color: var(--nv-ink-3);
+
+    &.is-done { background: var(--nv-green-soft); color: var(--nv-green); }
   }
-  strong { color: var(--ink-soft, rgba(0,0,0,0.7)); }
+
+  p { margin: 0; color: var(--nv-ink-2); font-size: 0.875rem; }
+
+  button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--nv-primary-ink);
+    font: 800 0.875rem/1 var(--font-sans);
+    text-decoration: underline;
+    cursor: pointer;
+  }
 }
 
-.loading-row {
-  display: flex;
-  justify-content: center;
-  padding: 24px 0;
+// ── Smaller screens ─────────────────────────────────────────────────────
+
+@container va (max-width: 899px) {
+  .va-board { grid-template-columns: auto minmax(0, 1fr); padding: 12px; }
+  .va-sum { grid-column: 1 / -1; grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); }
 }
 
-// Mobile — keep two cards per row on phones, four on desktop.
-@media (max-width: 600px) {
-  .grid {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  }
-  .status-card {
-    padding: 12px;
-    .card-class { font-size: 14px; }
-  }
-  // Reset the desktop-only negative margin that was aligning the
-  // filter fields with the Reload button baseline. On phones the
-  // fields stack vertically, so that negative margin makes each
-  // field's outlined border overlap the next one — reading as one
-  // giant tall field with empty inside. Neutralise it and let the
-  // fields sit at their natural height.
-  .filter-card {
-    .filter-row {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 0;
-    }
-    .filter-item {
-      flex: 0 0 auto;
-      width: 100%;
-      min-width: 0;
-      margin-bottom: 0;
+@container va (max-width: 559px) {
+  .va-tools { flex: 1 1 100%; }
+  .va-year { flex: 1 1 auto; min-width: 0; }
+  .va-year .nv-select.mat-mdc-select { width: 100%; }
+  .va-reload span { display: none; }
+  .va-reload { width: 36px; padding: 0; }
 
-      // Hide the reserved "hint/error" strip below the field so the
-      // stacked layout stays tight — no per-field size override, the
-      // Material default 56px touch-target infix flows through so
-      // these look identical to fields on every other page.
-      ::ng-deep .mat-mdc-form-field-subscript-wrapper { display: none; }
-    }
-    .reload-btn {
-      align-self: stretch;
-      margin-top: 8px;
-    }
-  }
+  .va-board { gap: 10px 12px; }
+  .va-cal__nav { width: 22px; }
+  .va-cal__page { width: 60px; }
+  .va-cal__page b { font-size: 1.5rem; }
+  .va-prog h1 { font-size: 1.125rem; }
+  .va-prog__date { display: block; font-size: 0.75rem; }
+  .va-dot { display: none; }
+  .va-keys { display: none; }
+  // Always one row: the totals sit side by side even on a 320px phone.
+  .va-sum { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); }
+  .va-sum > div { min-width: 0; padding: 6px 7px; }
+  .va-sum dd { font-size: 1.0625rem; }
+  .va-sum dt { font-size: 0.5625rem; letter-spacing: 0.02em; white-space: normal; }
+
+  .va-ctrl { flex-direction: column; align-items: stretch; }
+  .va-tabs button { flex: 1 1 0; justify-content: center; padding: 0 8px; }
+  .va-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .va-card, .va-cal__page { transition: none; }
+  .va-card:hover, .va-cal__page:hover { transform: none; }
 }

@@ -1321,18 +1321,23 @@ public class StudentService {
             }
         }
 
-        // Dedupe by (examType, subjectId, examDate). Same exam can have
+        // Dedupe by (examType, name, subjectId, examDate). Same exam can have
         // multiple Exam docs when the admin clicked "Create Exams"
         // more than once (a recent UX bug where the page didn't
         // navigate after create made it look like nothing happened, so
         // admins clicked again). Without this filter the student-detail
         // tab on the teacher app shows "Pre Board — English" twice for
         // the same date, which is the symptom the user reported.
+        // The name is part of the key: exams set up from a scheme share
+        // one examType for the whole series ("FA" for FA1..FA4, often with
+        // no date yet), and per-component exams ("(Theory)", "(Practical)")
+        // share type, subject and date — only the name tells them apart.
         // Keep the doc that actually has marks for this student; if
         // none has marks, keep the first by id (stable ordering).
         java.util.Map<String, Exam> dedupedByKey = new java.util.LinkedHashMap<>();
         for (Exam exam : exams) {
             String key = (exam.getExamType() == null ? "" : exam.getExamType())
+                    + "|" + (exam.getName() == null ? "" : exam.getName().trim())
                     + "|" + (exam.getSubjectId() == null ? "" : exam.getSubjectId())
                     + "|" + (exam.getExamDate() == null ? "" : exam.getExamDate().toString());
             Exam kept = dedupedByKey.get(key);

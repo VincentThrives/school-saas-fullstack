@@ -1,160 +1,732 @@
-.my-students-container {
-  padding: 24px;
-  max-width: 1280px;
-  margin: 0 auto;
+// My Students: the class teacher's class at a glance (boys / girls,
+// birthdays this week) and a roster to search, filter and open.
+
+:host { display: block; }
+
+// Fixed colours for name avatars: light colour, light text, light wash,
+// dark colour, dark text, dark wash.
+$hues: (
+  "indigo": (#4F46E5, #3730A3, rgba(79, 70, 229, 0.12), #A5B4FC, #C7D2FE, rgba(129, 140, 248, 0.2)),
+  "teal": (#0D9488, #115E59, rgba(13, 148, 136, 0.13), #5EEAD4, #99F6E4, rgba(45, 212, 191, 0.18)),
+  "orange": (#EA580C, #9A3412, rgba(234, 88, 12, 0.13), #FDBA74, #FED7AA, rgba(251, 146, 60, 0.19)),
+  "pink": (#DB2777, #9D174D, rgba(219, 39, 119, 0.12), #F9A8D4, #FBCFE8, rgba(244, 114, 182, 0.19)),
+  "sky": (#0284C7, #075985, rgba(2, 132, 199, 0.12), #7DD3FC, #BAE6FD, rgba(56, 189, 248, 0.18)),
+  "violet": (#7C3AED, #5B21B6, rgba(124, 58, 237, 0.12), #C4B5FD, #DDD6FE, rgba(167, 139, 250, 0.19)),
+);
+
+@each $name, $v in $hues {
+  [data-hue="#{$name}"] { --h: #{nth($v, 1)}; --h-ink: #{nth($v, 2)}; --h-soft: #{nth($v, 3)}; }
 }
 
-.loading-container {
-  display: flex;
-  justify-content: center;
-  padding: 36px 0;
-}
-
-.empty-card {
-  text-align: center;
-  padding: 48px 24px;
-  max-width: 520px;
-  margin: 40px auto;
-
-  .empty-icon {
-    font-size: 56px;
-    width: 56px;
-    height: 56px;
-    color: var(--brand-mid);
-    margin-bottom: 10px;
+:host-context(body.dark-theme) {
+  @each $name, $v in $hues {
+    [data-hue="#{$name}"] { --h: #{nth($v, 4)}; --h-ink: #{nth($v, 5)}; --h-soft: #{nth($v, 6)}; }
   }
-  h3 { margin: 0 0 6px; color: var(--ink, #1f2937); font-weight: 700; }
-  p  { margin: 0; color: var(--ink-soft, #6b7280); font-size: 14px; line-height: 1.5; }
 }
 
-.filter-card {
-  margin-bottom: 16px;
-  padding: 14px 18px;
+// Boys / girls colours.
+.ms {
+  --boy: #0284C7;
+  --girl: #DB2777;
+  --other: #7C3AED;
+  container: ms / inline-size;
 }
 
-.filter-row {
+:host-context(body.dark-theme) .ms {
+  --boy: #7DD3FC;
+  --girl: #F9A8D4;
+  --other: #C4B5FD;
+}
+
+// ── Top ─────────────────────────────────────────────────────────────────
+
+.ms-bar {
   display: flex;
-  gap: 14px;
-  align-items: center;
   flex-wrap: wrap;
-
-  .class-field  { min-width: 260px; margin-bottom: -18px; flex: 0 1 320px; }
-  .search-field { min-width: 220px; margin-bottom: -18px; flex: 1 1 320px; }
-}
-
-.context-chips {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-left: auto;
-
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 700;
-    background: var(--brand-tint);
-    color: var(--brand-ink);
-    .mini { font-size: 14px; width: 14px; height: 14px; color: var(--brand-text, var(--brand-dark)); }
-  }
-  .chip-role {
-    background: var(--brand-tint-strong);
-    color: var(--brand-ink);
-  }
-  .chip-role.alt {
-    background: #e0e7ff;
-    color: #3730a3;
-    .mini { color: #4f46e5; }
-  }
-  .chip-year {
-    background: #ecfdf5;
-    color: #065f46;
-    .mini { color: #059669; }
-  }
-}
-
-.table-card {
-  padding: 0;
-}
-
-.table-header {
-  display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 18px 8px;
+  gap: 6px 12px;
+  margin-bottom: 8px;
+}
 
-  h3 {
+// Only while loading or for a teacher with no class.
+.ms-top {
+  margin-bottom: 12px;
+
+  h1 { margin: 0; color: var(--nv-ink); font-size: 1.375rem; font-weight: 800; letter-spacing: -0.02em; }
+  p { margin: 2px 0 0; color: var(--nv-ink-2); font-size: 0.875rem; }
+}
+
+.ms-crumb {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--nv-ink-3);
+  font-size: 0.8125rem;
+
+  a { color: var(--nv-ink-2); font-weight: 600; text-decoration: none; }
+  a:hover { color: var(--nv-primary-ink); text-decoration: underline; }
+  a:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; border-radius: 4px; }
+  mat-icon { width: 16px; height: 16px; font-size: 16px; }
+  span { color: var(--nv-ink); font-weight: 600; }
+}
+
+// ── Class picker ────────────────────────────────────────────────────────
+
+.ms-classes {
+  display: flex;
+  gap: 3px;
+  max-width: 100%;
+  padding: 3px;
+  overflow-x: auto;
+  border-radius: 12px;
+  background: var(--nv-surface-2);
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar { display: none; }
+}
+
+.ms-class {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--nv-ink-2);
+  font: 800 0.8125rem/1 var(--font-sans);
+  cursor: pointer;
+
+  small { color: var(--nv-ink-3); font-size: 0.6875rem; font-weight: 700; }
+
+  &:hover { color: var(--nv-ink); }
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
+
+  &.is-on {
+    background: var(--nv-primary-fill);
+    color: var(--nv-on-primary);
+
+    small { color: inherit; opacity: 0.85; }
+  }
+}
+
+// ── Title, the class at a glance and birthdays ──────────────────────────
+
+.ms-hero {
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--nv-line);
+  border-radius: 18px;
+  background:
+    radial-gradient(70% 160% at 0% 0%, var(--nv-primary-soft), transparent 60%),
+    var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+
+  &__main {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(240px, 380px);
+    align-items: center;
+    gap: 12px 16px;
+  }
+
+  // "11th" over "A", like a class board.
+  &__badge {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    min-width: 58px;
+    height: 58px;
+    padding: 0 8px;
+    border-radius: 16px;
+    background: var(--nv-primary-fill);
+    color: var(--nv-on-primary);
+    box-shadow: 0 10px 22px -12px rgba(var(--brand-dark-rgb), 0.8);
+    line-height: 1;
+
+    b { font-size: 1.1875rem; font-weight: 900; letter-spacing: -0.02em; }
+
+    small {
+      display: grid;
+      place-items: center;
+      min-width: 20px;
+      height: 20px;
+      margin-top: 4px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.25);
+      font-size: 0.75rem;
+      font-weight: 900;
+    }
+  }
+
+  &__name {
+    min-width: 0;
+
+    h1 { margin: 0; color: var(--nv-ink); font-size: 1.375rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+
+    p {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 10px;
+      margin: 5px 0 0;
+      color: var(--nv-ink-2);
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+  }
+
+  &__cls { color: var(--nv-ink); font-weight: 800; }
+
+  &__total {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 12px;
+    margin: 0 0 7px;
+    color: var(--nv-ink-2);
+    font-size: 0.8125rem;
+    font-weight: 600;
+
+    b { color: var(--nv-ink); font-size: 1.5rem; font-weight: 900; line-height: 1; letter-spacing: -0.02em; }
+  }
+}
+
+.ms-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px 2px 5px;
+  border-radius: 999px;
+  background: var(--nv-green-soft, rgba(46, 133, 64, 0.12));
+  color: var(--nv-green-ink, var(--nv-green));
+  font-size: 0.75rem;
+  font-weight: 800;
+
+  mat-icon { width: 16px; height: 16px; font-size: 16px; }
+}
+
+// Boys / girls as one bar.
+.ms-split {
+  display: flex;
+  gap: 3px;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--nv-surface-2);
+
+  i { display: block; height: 100%; border-radius: 999px; transition: width 0.4s ease; }
+  i:not([style*="width: 0"]) { min-width: 6px; }
+  .is-m { background: var(--boy); }
+  .is-f { background: var(--girl); }
+  .is-o { background: var(--other); }
+  .is-x { background: var(--nv-field-line); }
+
+  &__keys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    color: var(--nv-ink-2);
+    font-size: 0.8125rem;
+    font-weight: 700;
+
+    span::before {
+      content: '';
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      margin-right: 5px;
+      border-radius: 50%;
+      vertical-align: 1px;
+    }
+
+    .is-m::before { background: var(--boy); }
+    .is-f::before { background: var(--girl); }
+    .is-o::before { background: var(--other); }
+    .is-x::before { background: var(--nv-field-line); }
+  }
+}
+
+// Birthdays this week: the bottom row of the same card.
+.ms-bday {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--nv-line);
+
+  &__title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--nv-ink);
+    font-size: 0.8125rem;
+    font-weight: 800;
+  }
+
+  &__icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: var(--girl);
+    color: #fff;
+
+    mat-icon { width: 17px; height: 17px; font-size: 17px; }
+  }
+
+  ul {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: 6px;
     margin: 0;
-    font-size: 16px;
-    font-weight: 700;
-    color: var(--ink, #1f2937);
+    padding: 0;
+    list-style: none;
   }
 
-  .count-badge {
-    display: inline-block;
-    margin-left: 10px;
-    padding: 2px 10px;
-    background: var(--brand-tint);
-    color: var(--brand-ink-2);
-    font-weight: 700;
-    font-size: 12px;
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 2px 10px 2px 2px;
+    border: 1px solid var(--nv-line);
     border-radius: 999px;
-    vertical-align: middle;
+    background: var(--nv-surface);
+    color: var(--nv-ink);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    text-decoration: none;
+
+    small { color: var(--nv-ink-3); font-size: 0.75rem; font-weight: 600; }
+    .ms-av { width: 24px; height: 24px; font-size: 0.6875rem; }
+    &:hover { border-color: color-mix(in srgb, var(--girl) 50%, transparent); }
+    &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; }
+  }
+
+  li.is-today a {
+    border-color: color-mix(in srgb, var(--girl) 55%, transparent);
+    background: color-mix(in srgb, var(--girl) 10%, var(--nv-surface));
+
+    small { color: var(--girl); font-weight: 800; }
   }
 }
 
-.students-table {
-  width: 100%;
+:host-context(body.dark-theme) .ms-bday__icon { color: #111827; }
+
+// ── The students ────────────────────────────────────────────────────────
+
+.ms-list {
+  padding: 14px 16px 10px;
+  border: 1px solid var(--nv-line);
+  border-radius: 18px;
+  background: var(--nv-surface);
+  box-shadow: var(--nv-shadow);
 }
 
-.student-cell {
+.ms-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 10px;
+
+  h2 {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--nv-ink);
+    font-size: 1rem;
+    font-weight: 800;
+  }
+}
+
+.ms-count {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--nv-primary-soft);
+  color: var(--nv-primary-ink);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.ms-filter {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--nv-surface-2);
+
+  button {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    padding: 6px 11px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--nv-ink-2);
+    font: 700 0.8125rem/1 var(--font-sans);
+    white-space: nowrap;
+    cursor: pointer;
+
+    small { color: var(--nv-ink-3); font-size: 0.6875rem; }
+    &:hover { color: var(--nv-ink); }
+    &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
+
+    &.is-on {
+      background: var(--nv-surface);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+      color: var(--nv-ink);
+
+      small { color: var(--nv-primary-ink); }
+    }
+  }
+}
+
+.ms-search {
+  display: flex;
+  flex: 0 1 300px;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 6px 0 11px;
+  border: 1px solid var(--nv-field-line);
+  border-radius: 12px;
+  background: var(--nv-surface);
+  cursor: text;
+
+  &:focus-within { border-color: var(--nv-primary); box-shadow: 0 0 0 3px rgba(var(--brand-rgb), 0.18); }
+
+  > mat-icon { flex: none; width: 20px; height: 20px; color: var(--nv-ink-3); font-size: 20px; }
+
+  input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--nv-ink);
+    font: 500 0.875rem/1.2 var(--font-sans);
+
+    &::placeholder { color: var(--nv-ink-3); }
+    &::-webkit-search-cancel-button { display: none; }
+  }
+
+  button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--nv-ink-3);
+    cursor: pointer;
+
+    mat-icon { width: 18px; height: 18px; font-size: 18px; }
+    &:hover { background: var(--nv-surface-2); color: var(--nv-ink); }
+    &:focus-visible { outline: 2px solid var(--nv-primary); }
+  }
+}
+
+// One grid for the header and the rows.
+.ms-head, .ms-row {
+  display: grid;
+  grid-template-columns: 70px minmax(200px, 2fr) 76px minmax(150px, 1fr) minmax(170px, 1.5fr) 20px;
+  align-items: center;
+  column-gap: 14px;
+  padding: 0 12px;
+}
+
+.ms-head {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  border-radius: 10px;
+  background: var(--nv-surface-2);
+  color: var(--nv-ink-3);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ms-rows {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ms-row {
+  position: relative;
+  min-height: 52px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  border-radius: 12px;
+  transition: background 0.15s ease;
+
+  & + & { box-shadow: 0 -1px 0 var(--nv-line); }
+
+  &:hover { background: rgba(var(--brand-rgb), 0.06); }
+  &:hover + & { box-shadow: none; }
+
+  &.is-bday { background: color-mix(in srgb, var(--girl) 7%, transparent); }
+}
+
+.ms-roll {
+  color: var(--nv-ink);
+  font-size: 0.875rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+
+  small { display: none; }
+}
+
+.ms-who {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 
-  .student-name { font-weight: 600; color: var(--ink, #1f2937); }
+  &__text { display: grid; min-width: 0; }
 }
 
-.student-avatar {
-  width: 32px;
-  height: 32px;
+.ms-av {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--brand-mid) 0%, var(--brand-ink-2) 100%);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  font-size: 13px;
+  background: var(--h-soft);
+  color: var(--h-ink);
+  font-size: 0.875rem;
+  font-weight: 900;
 }
 
-.no-data-cell {
-  text-align: center;
-  color: var(--ink-soft, #6b7280);
-  padding: 28px 12px !important;
+.ms-name {
+  overflow: hidden;
+  color: var(--nv-ink);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-decoration: none;
+
+  // The whole row opens the student.
+  &::after { content: ''; position: absolute; inset: 0; border-radius: 12px; }
+  &:focus-visible { outline: none; }
+  &:focus-visible::after { outline: 2px solid var(--nv-primary); outline-offset: -2px; }
 }
 
 code {
-  background: #f3f4f6;
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  color: #374151;
+  justify-self: start;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--nv-surface-2);
+  color: var(--nv-ink-2);
+  font-size: 0.6875rem;
 }
 
-.empty-card .muted {
-  margin-top: 8px;
-  color: var(--ink-muted, rgba(0, 0, 0, 0.5));
-  font-size: 0.85rem;
+.ms-gender {
+  justify-self: start;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--nv-surface-2);
+  color: var(--nv-ink-2);
+  font-size: 0.75rem;
+  font-weight: 800;
+
+  &[data-g="m"] { background: color-mix(in srgb, var(--boy) 12%, transparent); color: var(--boy); }
+  &[data-g="f"] { background: color-mix(in srgb, var(--girl) 12%, transparent); color: var(--girl); }
+  &[data-g="o"] { background: color-mix(in srgb, var(--other) 12%, transparent); color: var(--other); }
 }
 
-.clickable-row {
-  cursor: pointer;
-  transition: background 0.15s;
+.ms-dob {
+  color: var(--nv-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+
+  small { color: var(--nv-ink-3); font-size: 0.75rem; }
+
+  em {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: 6px;
+    padding: 1px 7px 1px 4px;
+    border-radius: 999px;
+    background: var(--girl);
+    color: #fff;
+    font-size: 0.6875rem;
+    font-style: normal;
+    font-weight: 800;
+
+    mat-icon { width: 13px; height: 13px; font-size: 13px; }
+  }
 }
-.clickable-row:hover {
-  background: rgba(var(--brand-rgb), 0.07);
+
+:host-context(body.dark-theme) .ms-dob em { color: #111827; }
+
+// The app's dark theme paints every link in the theme colour; names stay text-coloured.
+:host-context(body.dark-theme) {
+  .ms-name, .ms-bday a, .ms-crumb a { color: var(--nv-ink) !important; }
+  .ms-crumb a { color: var(--nv-ink-2) !important; }
+}
+
+.ms-parent {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  color: var(--nv-ink-3);
+  font-size: 0.8125rem;
+
+  b { max-width: 100%; overflow: hidden; color: var(--nv-ink); font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+
+  // Above the row link, so it calls instead of opening the student.
+  a {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--nv-primary-ink);
+    font-weight: 700;
+    text-decoration: none;
+    font-variant-numeric: tabular-nums;
+
+    mat-icon { width: 15px; height: 15px; font-size: 15px; }
+    &:hover { text-decoration: underline; }
+    &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; border-radius: 4px; }
+  }
+}
+
+.ms-chev { width: 20px; height: 20px; color: var(--nv-ink-3); font-size: 20px; }
+
+.ms-none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 28px 12px;
+  color: var(--nv-ink-3);
+  font-size: 0.875rem;
+}
+
+// ── Not a class teacher ─────────────────────────────────────────────────
+
+.ms-empty {
+  max-width: 540px;
+  margin: 32px auto;
+  padding: 32px 24px;
+  border: 1px solid var(--nv-line);
+  border-radius: 20px;
+  background: var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+  text-align: center;
+
+  &__icon {
+    display: inline-grid;
+    place-items: center;
+    width: 60px;
+    height: 60px;
+    margin-bottom: 12px;
+    border-radius: 18px;
+    background: var(--nv-primary-soft);
+    color: var(--nv-primary-ink);
+
+    mat-icon { width: 32px; height: 32px; font-size: 32px; }
+  }
+
+  h2 { margin: 0 0 6px; color: var(--nv-ink); font-size: 1.125rem; font-weight: 800; }
+  p { margin: 0; color: var(--nv-ink-2); font-size: 0.875rem; line-height: 1.55; }
+}
+
+// ── Narrow screens: each student as a small card ────────────────────────
+
+@container ms (max-width: 759px) {
+  .ms-head { display: none; }
+
+  .ms-hero__main { grid-template-columns: auto minmax(0, 1fr); }
+  .ms-hero__mix { grid-column: 1 / -1; }
+
+  .ms-tools h2 { flex-basis: 100%; }
+  .ms-search { flex: 1 1 200px; }
+
+  .ms-rows { display: grid; gap: 8px; }
+
+  .ms-row {
+    grid-template-areas:
+      "who who roll"
+      "gender dob dob"
+      "parent parent parent";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid var(--nv-line);
+
+    & + & { box-shadow: none; }
+  }
+
+  .ms-who { grid-area: who; }
+  .ms-chev { display: none; }
+
+  .ms-roll {
+    grid-area: roll;
+    align-self: start;
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: var(--nv-surface-2);
+    font-size: 0.75rem;
+
+    small { display: inline; margin-right: 3px; color: var(--nv-ink-3); font-weight: 700; }
+  }
+
+  // Gender and date of birth on one line under the name.
+  .ms-gender { grid-area: gender; }
+  .ms-dob { grid-area: dob; }
+
+  .ms-parent {
+    display: flex;
+    flex-wrap: wrap;
+    grid-area: parent;
+    align-items: center;
+    gap: 4px 12px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--nv-line);
+
+    a {
+      padding: 4px 10px 4px 8px;
+      border-radius: 999px;
+      background: var(--nv-primary-soft);
+    }
+  }
+}
+
+@container ms (max-width: 459px) {
+  .ms-hero { padding: 12px; }
+  .ms-hero__badge { min-width: 52px; height: 52px; border-radius: 14px; }
+  .ms-hero__badge b { font-size: 1.0625rem; }
+  .ms-hero__name h1 { font-size: 1.25rem; }
+  .ms-bday__title { flex-basis: 100%; }
+  .ms-filter { flex: 1 1 100%; }
+  .ms-filter button { flex: 1 1 0; justify-content: center; }
+  .ms-search { flex-basis: 100%; }
+  .ms-list { padding: 12px 10px 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-row, .ms-split i { transition: none; }
 }

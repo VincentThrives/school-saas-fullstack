@@ -1,361 +1,193 @@
-<div class="enter-marks-container">
-  <app-page-header
-    [title]="'Enter Marks' + (exam ? ' - ' + exam.name : '')"
-    [subtitle]="exam ? getSubjectName() + ' | Max: ' + exam.maxMarks + ' | Pass: ' + exam.passingMarks : ''"
-    [breadcrumbs]="[
-      { label: 'Dashboard', link: '/dashboard' },
-      { label: 'Exams', link: '/exams' },
-      { label: 'Enter Marks' }
-    ]"
-  ></app-page-header>
+<div class="nv-page em">
+  <nav class="em-crumb" aria-label="Breadcrumb">
+    <a routerLink="/dashboard">Dashboard</a>
+    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    <a href="" (click)="$event.preventDefault(); goBack()">Exams</a>
+    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    <span>Enter marks</span>
+  </nav>
 
-  <!-- Exam Info -->
-  <div class="exam-info-grid" *ngIf="exam">
-    <mat-card class="info-card">
-      <mat-card-content>
-        <span class="info-label">Exam Name</span>
-        <span class="info-value">{{ exam.name }}</span>
-      </mat-card-content>
-    </mat-card>
-    <mat-card class="info-card">
-      <mat-card-content>
-        <span class="info-label">Class</span>
-        <span class="info-value">{{ getClassName() }}</span>
-      </mat-card-content>
-    </mat-card>
-    <mat-card class="info-card" *ngIf="!isCombined">
-      <mat-card-content>
-        <span class="info-label">Max Marks</span>
-        <span class="info-value">{{ exam.maxMarks }}</span>
-      </mat-card-content>
-    </mat-card>
-    <mat-card class="info-card" *ngIf="!isCombined">
-      <mat-card-content>
-        <span class="info-label">Passing Marks</span>
-        <span class="info-value">{{ exam.passingMarks }}</span>
-      </mat-card-content>
-    </mat-card>
-    <mat-card class="info-card info-card--wide" *ngIf="isCombined">
-      <mat-card-content>
-        <span class="info-label">Components</span>
-        <div class="component-chips">
-          <ng-container *ngFor="let c of examComponents">
-            <span class="component-chip">
-              <strong>{{ c.label }}</strong>
-              <!-- pass / max reads like a marksheet ("5 out of 15"). -->
-              <span class="chip-nums"><em>{{ c.passingMarks }}</em> / {{ c.maxMarks }}</span>
-            </span>
-            <!-- Sub-parts listed as muted chips under their parent component. -->
-            <span class="component-chip component-chip--sub"
-                  *ngFor="let sc of c.subComponents">
-              <strong>↳ {{ sc.label }}</strong>
-              <span class="chip-nums"><em>{{ sc.passingMarks }}</em> / {{ sc.maxMarks }}</span>
-            </span>
-          </ng-container>
-        </div>
-      </mat-card-content>
-    </mat-card>
+  <!-- The exam in one line: name, class, marks out of, parts -->
+  <header class="em-head" *ngIf="exam">
+    <button type="button" class="nv-icon-btn em-back" matTooltip="Back to exams" aria-label="Back to exams" (click)="goBack()">
+      <mat-icon>arrow_back</mat-icon>
+    </button>
+    <h1><i class="em-tag" *ngIf="examTag">{{ examTag }}</i><span>{{ exam.name }}</span></h1>
+    <div class="em-meta">
+      <span><mat-icon aria-hidden="true">groups</mat-icon>{{ getClassName() }}</span>
+      <span *ngIf="showSubject"><mat-icon aria-hidden="true">menu_book</mat-icon>{{ getSubjectName() }}</span>
+      <span><mat-icon aria-hidden="true">rule</mat-icon>Out of {{ exam.maxMarks }} · pass {{ exam.passingMarks }}</span>
+      <!-- Each part of a combined exam, and its sub-parts -->
+      <ng-container *ngFor="let c of examComponents">
+        <span class="em-part"><b>{{ c.label }}</b>{{ c.maxMarks }} · pass {{ c.passingMarks }}</span>
+        <span class="em-part em-part--sub" *ngFor="let sc of c.subComponents"><b>{{ sc.label }}</b>{{ sc.maxMarks }} · pass {{ sc.passingMarks }}</span>
+      </ng-container>
+    </div>
+    <!-- Save from the top too, without scrolling past every student -->
+    <button type="button" class="nv-btn nv-btn--primary nv-btn--sm em-head__save" *ngIf="!isLoading && students.length"
+            (click)="saveMarks()" [disabled]="isSaving || isLocked" [class.is-dirty]="dirty" aria-label="Save marks">
+      <mat-icon>save</mat-icon><span>{{ isSaving ? 'Saving…' : 'Save marks' }}</span>
+    </button>
+  </header>
+
+  <!-- Locked: saving would be refused, so say so up front -->
+  <div class="em-lock" *ngIf="isLocked" role="status">
+    <mat-icon aria-hidden="true">lock</mat-icon>
+    <span><b>Marks are locked.</b> You can see them here but not change them. Ask the school admin to unlock them.</span>
   </div>
 
-  <!-- Loading -->
-  <div class="loading-container" *ngIf="isLoading">
-    <mat-spinner diameter="40"></mat-spinner>
-  </div>
+  <div class="nv-loading" *ngIf="isLoading"><mat-spinner diameter="36"></mat-spinner></div>
 
-  <!-- Empty state — no students enrolled in this exam's class/section yet.
-       Shown as a friendly card instead of a blank page so the admin knows
-       why the marks table is missing. -->
-  <mat-card class="empty-state-card" *ngIf="!isLoading && students.length === 0 && exam">
-    <mat-card-content>
-      <mat-icon class="empty-state-icon">groups_off</mat-icon>
-      <h3>No students in {{ getClassName() }}</h3>
-      <p>
-        No students are enrolled in <strong>{{ getClassName() }}</strong> yet,
-        so there's nothing to enter marks for. Add students to this class &amp;
-        section first, then come back here.
-      </p>
-      <button mat-stroked-button (click)="goBack()">
-        <mat-icon>arrow_back</mat-icon>
-        Back to Exams
-      </button>
-    </mat-card-content>
-  </mat-card>
-
-  <!-- Marks Table -->
-  <mat-card class="table-card" *ngIf="!isLoading && students.length > 0">
-    <!-- Mobile cards (< 600px) -->
-    <div class="responsive-cards">
-      <div class="r-card" *ngFor="let student of students">
-        <div class="r-card__header">
-          <div class="r-card__title">
-            <span class="student-avatar" style="margin-right:8px;">{{ student.firstName.charAt(0) || 'S' }}</span>
-            {{ student.firstName }} {{ student.lastName }}
-          </div>
-          <span class="r-card__pill">#{{ student.rollNumber }}</span>
-        </div>
-        <!-- Absent toggle on the mobile card — same inline-slide-toggle as
-             the desktop table so the two layouts stay in sync. -->
-        <mat-slide-toggle
-          class="r-card__absent"
-          [checked]="student.absent"
-          (change)="toggleAbsent(student, $event.checked)">
-          Absent
-        </mat-slide-toggle>
-
-        <!-- Combined-mode: one input per leaf (sub-part when a component has
-             sub-parts, else the component itself). Component-with-sub-parts
-             shows a read-only auto-sum underneath its sub-part inputs. -->
-        <ng-container *ngIf="isCombined">
-          <ng-container *ngFor="let comp of examComponents">
-            <!-- Bare component: single input -->
-            <mat-form-field appearance="outline" class="marks-field" subscriptSizing="dynamic"
-                            *ngIf="!comp.subComponents?.length" style="width:100%;">
-              <mat-label>{{ comp.label }} ({{ comp.passingMarks }}/{{ comp.maxMarks }})</mat-label>
-              <input matInput type="number"
-                     [value]="student.componentMarks[comp.key]"
-                     (input)="onComponentMarksChange(student, comp, $any($event.target).value, $event)"
-                     (wheel)="$any($event.target).blur()"
-                     [min]="0" [max]="comp.maxMarks" [disabled]="student.absent" placeholder="--">
-            </mat-form-field>
-
-            <!-- Split component: one input per sub-part + auto-sum chip -->
-            <ng-container *ngIf="comp.subComponents?.length">
-              <mat-form-field appearance="outline" class="marks-field" subscriptSizing="dynamic"
-                              *ngFor="let sub of comp.subComponents" style="width:100%;">
-                <mat-label>{{ comp.label }} / {{ sub.label }} ({{ sub.passingMarks }}/{{ sub.maxMarks }})</mat-label>
-                <input matInput type="number"
-                       [value]="student.componentMarks[sub.fullKey]"
-                       (input)="onSubComponentMarksChange(student, sub, $any($event.target).value, $event)"
-                       (wheel)="$any($event.target).blur()"
-                       [min]="0" [max]="sub.maxMarks" [disabled]="student.absent" placeholder="--">
-              </mat-form-field>
-              <div class="r-card__inline" *ngIf="hasComponentEntry(student, comp)">
-                <strong>{{ comp.label }}:</strong>&nbsp;{{ componentSumFor(student, comp) }} / {{ comp.maxMarks }}
-              </div>
-            </ng-container>
-          </ng-container>
-
-          <div class="r-card__inline" *ngIf="hasAnyCombinedEntry(student)">
-            <strong>Total: {{ totalFor(student) }} / {{ maxMarks }}</strong>
-            &nbsp;
-            <mat-chip [class]="isCombinedPassing(student) ? 'chip-pass' : 'chip-fail'">
-              {{ isCombinedPassing(student) ? 'Pass' : 'Fail' }}
-            </mat-chip>
-          </div>
-        </ng-container>
-
-        <!-- Per-component-mode: single marks input -->
-        <ng-container *ngIf="!isCombined">
-          <mat-form-field appearance="outline" class="marks-field" subscriptSizing="dynamic" style="width:100%;">
-            <mat-label>Marks (/{{ maxMarks }})</mat-label>
-            <input
-              matInput
-              type="number"
-              [value]="student.marksObtained"
-              (input)="onMarksChange(student, $any($event.target).value, $event)"
-              (wheel)="$any($event.target).blur()"
-              [min]="0"
-              [max]="maxMarks" [disabled]="student.absent"
-              placeholder="--"
-            >
-          </mat-form-field>
-          <div class="r-card__inline" *ngIf="student.marksObtained !== null">
-            <mat-chip [class]="isPassing(student.marksObtained) ? 'chip-pass' : 'chip-fail'">
-              {{ isPassing(student.marksObtained) ? 'Pass' : 'Fail' }} ({{ getGrade(student.marksObtained) }})
-            </mat-chip>
-          </div>
-        </ng-container>
-
-        <mat-form-field appearance="outline" class="remarks-field" subscriptSizing="dynamic" style="width:100%;">
-          <mat-label>Remarks</mat-label>
-          <input matInput [(ngModel)]="student.remarks" placeholder="Remarks...">
-        </mat-form-field>
+  <!-- ═══ Live board: how far along, how the class is doing ═══ -->
+  <section class="em-board" *ngIf="!isLoading && students.length && board as b" aria-label="Marks so far">
+    <div class="em-board__done">
+      <small>Entered</small>
+      <b>{{ b.entered }}<em>/{{ b.total }}</em></b>
+      <div class="em-board__track" role="progressbar" [attr.aria-valuenow]="b.pct" aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="b.entered + ' of ' + b.total + ' students entered'">
+        <i [style.width.%]="b.pct"></i>
       </div>
+      <span>{{ b.left ? b.left + ' left' : 'Everyone done' }}</span>
     </div>
 
-    <!-- Grid-style keyboard navigation across the mark inputs.
-         Down/Enter move to the next student in the same column,
-         Right/Left walk neighbour columns in DOM order. Column count =
-         marks input(s) + remarks input per row.
-         Wrapped so horizontal overflow scrolls the TABLE and not the whole
-         card — the Remarks column was being clipped off the right edge
-         when sub-parts stretched the row beyond the viewport. -->
-    <div class="marks-table-scroll">
-    <table mat-table [dataSource]="students" class="marks-table responsive-table"
-           appGridNav
-           [gridNavCols]="(isCombined ? flatInputDefs.length : 1) + 1">
-      <ng-container matColumnDef="rollNumber">
-        <th mat-header-cell *matHeaderCellDef>Roll No</th>
-        <td mat-cell *matCellDef="let student">{{ student.rollNumber }}</td>
-      </ng-container>
+    <div class="em-board__stats">
+      <div class="em-stat" data-k="pass"><small><i aria-hidden="true"></i>Pass</small><b>{{ b.pass }}</b></div>
+      <div class="em-stat" data-k="fail"><small><i aria-hidden="true"></i>Fail</small><b>{{ b.fail }}</b></div>
+      <div class="em-stat" data-k="absent"><small><i aria-hidden="true"></i>Absent</small><b>{{ b.absent }}</b></div>
+      <div class="em-stat"><small>Average</small><b>{{ b.avg === null ? '–' : (b.avg | number: '1.0-1') }}</b></div>
+      <div class="em-stat"><small>Highest</small><b>{{ b.high === null ? '–' : b.high }}</b></div>
+    </div>
 
-      <ng-container matColumnDef="name">
-        <th mat-header-cell *matHeaderCellDef>Student Name</th>
-        <td mat-cell *matCellDef="let student">
-          <div class="student-name">
-            <div class="student-avatar">{{ student.firstName?.charAt(0) || 'S' }}</div>
-            <span class="student-name__text">{{ student.firstName }} {{ student.lastName }}</span>
-            <!-- Inline Absent pill — custom button, tiny. ON = absent (inputs
-                 disabled, AB chip, save sends absent=true). Click to toggle. -->
-            <button type="button"
-                    class="absent-pill"
-                    [class.absent-pill--on]="student.absent"
-                    (click)="toggleAbsent(student, !student.absent)"
-                    [title]="student.absent ? 'Marked absent — click to clear' : 'Mark absent'">
-              <span class="absent-pill__dot"></span>
-            </button>
-          </div>
-        </td>
-      </ng-container>
+    <!-- Marks spread: how many students in each band of the total -->
+    <div class="em-spread" role="img" [attr.aria-label]="'Marks spread out of ' + maxMarks + ', pass mark ' + passingMarks">
+      <small>Marks spread</small>
+      <div class="em-spread__plot">
+        <span class="em-spread__pass" [style.left.%]="b.passAt" [matTooltip]="'Pass mark ' + passingMarks"></span>
+        <div class="em-spread__bin" *ngFor="let bin of b.bins" [attr.data-k]="bin.k" [matTooltip]="bin.label + ': ' + bin.n + (bin.n === 1 ? ' student' : ' students')">
+          <i [style.height.%]="bin.h"></i>
+        </div>
+      </div>
+      <div class="em-spread__axis"><span>0</span><span>{{ maxMarks }}</span></div>
+    </div>
+  </section>
 
-      <!-- Per-component marks (legacy single-component exams) -->
-      <ng-container matColumnDef="marksObtained">
-        <th mat-header-cell *matHeaderCellDef>Marks (/{{ maxMarks }})</th>
-        <td mat-cell *matCellDef="let student">
-          <mat-form-field appearance="outline" class="marks-field" subscriptSizing="dynamic">
-            <input
-              matInput
-              type="number"
-              [value]="student.marksObtained"
-              (input)="onMarksChange(student, $any($event.target).value, $event)"
-              (wheel)="$any($event.target).blur()"
-              [min]="0"
-              [max]="maxMarks" [disabled]="student.absent"
-              placeholder="--"
-            >
-          </mat-form-field>
-        </td>
-      </ng-container>
+  <!-- ═══ Marks sheet ═══ -->
+  <section class="em-sheet" *ngIf="!isLoading && students.length" aria-label="Marks sheet">
+    <!-- Arrow keys and Enter move between boxes, like a spreadsheet -->
+    <div class="em-scroll" appGridNav [gridNavCols]="gridNavCols">
+      <div class="em-grid" role="table" [attr.aria-label]="'Marks for ' + getClassName()">
+        <div class="em-row em-row--head" role="row" [style.grid-template-columns]="gridCols">
+          <span role="columnheader">Roll</span>
+          <span role="columnheader">Student</span>
+          <span role="columnheader" class="em-c">Absent</span>
+          <span role="columnheader" class="em-c em-colhead" *ngFor="let col of sheetCols; trackBy: trackCol" [class.is-sum]="col.kind === 'sum'">
+            <small *ngIf="col.parent">{{ col.parent }}</small>
+            <b>{{ col.kind === 'single' ? 'Marks' : col.label }}</b>
+            <em>/{{ col.max }} · pass {{ col.pass }}</em>
+          </span>
+          <span role="columnheader" class="em-c em-colhead" *ngIf="isCombined"><b>Total</b><em>/{{ maxMarks }} · pass {{ passingMarks }}</em></span>
+          <span role="columnheader">Result</span>
+          <span role="columnheader">Remarks</span>
+        </div>
 
-      <!-- One column per component WITHOUT sub-parts (combined-mode exams).
-           Header reads "Label (pass/max)" — matches the pass-first convention
-           used across the marksheet (Project1 5/15 means "5 to pass, out of 15"). -->
-      <ng-container *ngFor="let comp of examComponents" [matColumnDef]="'comp_' + comp.key">
-        <th mat-header-cell *matHeaderCellDef>{{ comp.label }} ({{ comp.passingMarks }}/{{ comp.maxMarks }})</th>
-        <td mat-cell *matCellDef="let student">
-          <mat-form-field appearance="outline" class="marks-field" subscriptSizing="dynamic">
-            <input
-              matInput
-              type="number"
-              [value]="student.componentMarks[comp.key]"
-              (input)="onComponentMarksChange(student, comp, $any($event.target).value, $event)"
-              (wheel)="$any($event.target).blur()"
-              [min]="0"
-              [max]="comp.maxMarks"
-              [disabled]="student.absent"
-              placeholder="--"
-            >
-          </mat-form-field>
-        </td>
-      </ng-container>
+        <div class="em-row" role="row" *ngFor="let s of students; trackBy: trackStudent" [style.grid-template-columns]="gridCols"
+             [class.is-absent]="s.absent" [attr.data-result]="resultOf(s)">
+          <span role="cell" class="em-roll">{{ s.rollNumber || '–' }}</span>
 
-      <!-- One column per sub-part (components with sub-parts). The outer
-           ngFor + inner ngFor flattens sub-parts to one column each; the
-           dotted {parentKey}.{subKey} id matches displayedColumns. -->
-      <ng-container *ngFor="let sub of flatInputDefs">
-        <ng-container *ngIf="sub.parentKey !== sub.key" [matColumnDef]="'subcomp_' + sub.fullKey">
-          <th mat-header-cell *matHeaderCellDef>{{ sub.label }} ({{ sub.passingMarks }}/{{ sub.maxMarks }})</th>
-          <td mat-cell *matCellDef="let student">
-            <mat-form-field appearance="outline" class="marks-field" subscriptSizing="dynamic">
-              <input
-                matInput
-                type="number"
-                [value]="student.componentMarks[sub.fullKey]"
-                (input)="onSubComponentMarksChange(student, sub, $any($event.target).value, $event)"
-                (wheel)="$any($event.target).blur()"
-                [min]="0"
-                [max]="sub.maxMarks" [disabled]="student.absent"
-                placeholder="--"
-              >
-            </mat-form-field>
-          </td>
-        </ng-container>
-      </ng-container>
+          <span role="cell" class="em-student">
+            <i class="em-avatar" aria-hidden="true">{{ s.firstName.charAt(0) || 'S' }}</i>
+            <span class="em-student__text">
+              <b>{{ s.firstName }} {{ s.lastName }}</b>
+              <small class="em-student__roll">Roll {{ s.rollNumber || '–' }}</small>
+            </span>
+          </span>
 
-      <!-- Read-only auto-sum column per component WITH sub-parts.
-           Shows the live sum of the student's sub-part marks for this component. -->
-      <ng-container *ngFor="let comp of examComponents">
-        <ng-container *ngIf="comp.subComponents?.length" [matColumnDef]="'compsum_' + comp.key">
-          <th mat-header-cell *matHeaderCellDef>
-            {{ comp.label }} ({{ comp.passingMarks }}/{{ comp.maxMarks }})
-          </th>
-          <td mat-cell *matCellDef="let student" class="comp-sum-cell">
-            <strong *ngIf="hasComponentEntry(student, comp)">{{ componentSumFor(student, comp) }}</strong>
-            <span *ngIf="!hasComponentEntry(student, comp)" class="no-marks">-</span>
-          </td>
-        </ng-container>
-      </ng-container>
+          <span role="cell" class="em-c em-absent-cell">
+            <button type="button" class="em-ab" [attr.aria-pressed]="s.absent" [disabled]="isLocked" (click)="flipAbsent(s)"
+                    [matTooltip]="s.absent ? 'Marked absent. Tap to clear' : 'Mark absent'"
+                    [attr.aria-label]="(s.absent ? 'Absent: ' : 'Mark absent: ') + s.firstName + ' ' + s.lastName">AB</button>
+          </span>
 
-      <ng-container matColumnDef="total">
-        <th mat-header-cell *matHeaderCellDef>Total ({{ passingMarks }}/{{ maxMarks }})</th>
-        <td mat-cell *matCellDef="let student" class="total-cell">
-          <strong *ngIf="hasAnyCombinedEntry(student)">{{ totalFor(student) }}</strong>
-          <span *ngIf="!hasAnyCombinedEntry(student)" class="no-marks">-</span>
-        </td>
-      </ng-container>
-
-      <ng-container matColumnDef="status">
-        <th mat-header-cell *matHeaderCellDef>Pass/Fail</th>
-        <td mat-cell *matCellDef="let student">
-          <!-- Absent takes precedence over the usual Pass/Fail chip so the
-               teacher sees at a glance which rows are "exam missed". -->
-          <mat-chip *ngIf="student.absent" class="chip-absent">AB</mat-chip>
-          <ng-container *ngIf="!student.absent">
-            <ng-container *ngIf="isCombined; else perComponentStatus">
-              <ng-container *ngIf="hasAnyCombinedEntry(student)">
-                <mat-chip [class]="isCombinedPassing(student) ? 'chip-pass' : 'chip-fail'">
-                  {{ isCombinedPassing(student) ? 'Pass' : 'Fail' }}
-                </mat-chip>
-              </ng-container>
-              <span *ngIf="!hasAnyCombinedEntry(student)" class="no-marks">-</span>
-            </ng-container>
-            <ng-template #perComponentStatus>
-              <ng-container *ngIf="student.marksObtained !== null">
-                <mat-chip [class]="isPassing(student.marksObtained) ? 'chip-pass' : 'chip-fail'">
-                  {{ isPassing(student.marksObtained) ? 'Pass' : 'Fail' }}
-                  ({{ getGrade(student.marksObtained) }})
-                </mat-chip>
-              </ng-container>
-              <span *ngIf="student.marksObtained === null" class="no-marks">-</span>
+          <ng-container *ngFor="let col of sheetCols; trackBy: trackCol">
+            <span role="cell" class="em-c em-cell" *ngIf="col.kind !== 'sum'; else sumCell">
+              <span class="em-cell__label">{{ col.parent ? col.parent + ' · ' : '' }}{{ col.kind === 'single' ? 'Marks' : col.label }}</span>
+              <label class="em-in" [attr.data-state]="cellState(s, col)">
+                <input type="number" inputmode="numeric"
+                       [value]="cellValue(s, col)"
+                       (input)="onCell(s, col, $any($event.target).value, $event)"
+                       (wheel)="$any($event.target).blur()"
+                       [min]="0" [max]="col.max" [disabled]="s.absent || isLocked" placeholder="–"
+                       [attr.aria-label]="(col.kind === 'single' ? 'Marks' : col.label) + ' out of ' + col.max + ': ' + s.firstName + ' ' + s.lastName">
+                <small aria-hidden="true">/{{ col.max }}</small>
+              </label>
+            </span>
+            <ng-template #sumCell>
+              <span role="cell" class="em-c em-cell em-sum" [attr.data-state]="cellState(s, col)">
+                <span class="em-cell__label">{{ col.label }}</span>
+                <b>{{ cellValue(s, col) ?? '–' }}</b>
+              </span>
             </ng-template>
           </ng-container>
-        </td>
-      </ng-container>
 
-      <ng-container matColumnDef="remarks">
-        <th mat-header-cell *matHeaderCellDef>Remarks</th>
-        <td mat-cell *matCellDef="let student">
-          <mat-form-field appearance="outline" class="remarks-field" subscriptSizing="dynamic">
-            <input matInput [(ngModel)]="student.remarks" placeholder="Remarks...">
-          </mat-form-field>
-        </td>
-      </ng-container>
+          <span role="cell" class="em-c em-cell em-total" *ngIf="isCombined">
+            <span class="em-cell__label">Total</span>
+            <b>{{ hasAnyCombinedEntry(s) && !s.absent ? totalFor(s) : '–' }}</b>
+          </span>
 
-      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-      <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
-    </table>
+          <span role="cell" class="em-result-cell">
+            <ng-container [ngSwitch]="resultOf(s)">
+              <span class="em-result" data-k="absent" *ngSwitchCase="'absent'"><mat-icon aria-hidden="true">person_off</mat-icon>Absent</span>
+              <span class="em-result" data-k="pass" *ngSwitchCase="'pass'"><mat-icon aria-hidden="true">check_circle</mat-icon>Pass<ng-container *ngIf="!isCombined"> · {{ getGrade(s.marksObtained) }}</ng-container></span>
+              <span class="em-result" data-k="fail" *ngSwitchCase="'fail'"><mat-icon aria-hidden="true">cancel</mat-icon>Fail<ng-container *ngIf="!isCombined"> · {{ getGrade(s.marksObtained) }}</ng-container></span>
+              <span class="em-result em-result--none" *ngSwitchDefault>Not entered</span>
+            </ng-container>
+          </span>
+
+          <span role="cell" class="em-remark-cell">
+            <input type="text" class="em-remark" [(ngModel)]="s.remarks" (ngModelChange)="dirty = true" [disabled]="isLocked"
+                   placeholder="Add a remark" [attr.aria-label]="'Remarks: ' + s.firstName + ' ' + s.lastName">
+          </span>
+        </div>
+      </div>
     </div>
+    <p class="em-hint"><mat-icon aria-hidden="true">keyboard</mat-icon>Enter or the arrow keys move to the next box. Boxes turn green at the pass mark and red below it.</p>
+  </section>
 
-    <div class="empty-state" *ngIf="students.length === 0">
-      No students found
+  <!-- ═══ Empty states ═══ -->
+  <div class="em-empty" *ngIf="!isLoading && loadFailed">
+    <mat-icon>cloud_off</mat-icon>
+    <h3>Could not load this exam</h3>
+    <p>Check the connection and try again.</p>
+    <div class="em-empty__actions">
+      <button type="button" class="nv-btn nv-btn--sm" (click)="goBack()"><mat-icon>arrow_back</mat-icon>Back to exams</button>
+      <button type="button" class="nv-btn nv-btn--outline nv-btn--sm" (click)="loadExamAndStudents()"><mat-icon>refresh</mat-icon>Try again</button>
     </div>
-  </mat-card>
+  </div>
 
-  <!-- Actions -->
-  <div class="form-actions" *ngIf="students.length > 0">
-    <button mat-stroked-button class="back-btn" (click)="goBack()">
-      <mat-icon>arrow_back</mat-icon>
-      Back to Exams
+  <div class="em-empty" *ngIf="!isLoading && !loadFailed && exam && students.length === 0">
+    <mat-icon>groups</mat-icon>
+    <h3>No students in {{ getClassName() }}</h3>
+    <p>No students are enrolled in <strong>{{ getClassName() }}</strong> yet, so there is nothing to enter marks for. Add students to this class and section first, then come back here.</p>
+    <div class="em-empty__actions">
+      <button type="button" class="nv-btn nv-btn--outline nv-btn--sm" (click)="goBack()"><mat-icon>arrow_back</mat-icon>Back to exams</button>
+    </div>
+  </div>
+
+  <!-- ═══ Save bar: stays at the bottom of the screen ═══ -->
+  <div class="em-bar" *ngIf="!isLoading && students.length" [attr.data-state]="isLocked ? 'locked' : dirty ? 'dirty' : savedAt ? 'saved' : 'clean'">
+    <span class="em-bar__status">
+      <i aria-hidden="true"></i>
+      <span>
+        <b>{{ board.entered }} of {{ board.total }} entered</b>
+        <small>{{ isLocked ? 'Marks are locked' : dirty ? 'Changes not saved yet' : savedAt ? 'Saved at ' + (savedAt | date: 'h:mm a') : 'No changes yet' }}</small>
+      </span>
+    </span>
+    <button type="button" class="nv-btn em-bar__back" (click)="goBack()">
+      <mat-icon>arrow_back</mat-icon><span>Back to exams</span>
     </button>
-    <button
-      mat-flat-button
-      class="save-btn"
-      (click)="saveMarks()"
-      [disabled]="isSaving || students.length === 0"
-    >
-      <mat-spinner diameter="20" *ngIf="isSaving"></mat-spinner>
+    <button type="button" class="nv-btn nv-btn--primary em-bar__save" (click)="saveMarks()" [disabled]="isSaving || isLocked || students.length === 0">
+      <mat-spinner diameter="18" *ngIf="isSaving"></mat-spinner>
       <mat-icon *ngIf="!isSaving">save</mat-icon>
-      {{ isSaving ? 'Saving...' : 'Save Marks' }}
+      {{ isSaving ? 'Saving…' : 'Save marks' }}
     </button>
   </div>
 </div>

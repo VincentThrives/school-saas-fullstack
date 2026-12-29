@@ -1,96 +1,156 @@
-<div class="syllabus-form-container">
-  <app-page-header
-    [title]="isEdit ? 'Edit Syllabus' : 'Create Syllabus'"
-    subtitle="Define syllabus topics for a subject"
-    [breadcrumbs]="[
-      { label: 'Dashboard', link: '/dashboard' },
-      { label: 'Syllabus Tracker', link: '/syllabus' },
-      { label: isEdit ? 'Edit' : 'Create' }
-    ]"
-  ></app-page-header>
+<div class="nv-page sf">
+  <!-- The breadcrumb is the title -->
+  <header class="sf-head">
+    <nav class="sf-crumb" aria-label="Breadcrumb">
+      <a routerLink="/dashboard">Dashboard</a>
+      <mat-icon aria-hidden="true">chevron_right</mat-icon>
+      <a routerLink="/syllabus">Syllabus tracker</a>
+      <mat-icon aria-hidden="true">chevron_right</mat-icon>
+      <h1>{{ isEdit ? 'Edit syllabus' : 'New syllabus' }}</h1>
+    </nav>
+    <button type="button" class="nv-btn nv-btn--primary nv-btn--sm sf-head__save" *ngIf="!isLoading && !loadFailed"
+            [disabled]="isSaving" (click)="save()" [attr.aria-label]="isEdit ? 'Save changes' : 'Create syllabus'">
+      <mat-icon>check</mat-icon><span>{{ isEdit ? 'Save' : 'Create' }}</span>
+    </button>
+  </header>
 
-  <div class="loading-row" *ngIf="isLoading">
+  <div class="nv-loading" *ngIf="isLoading">
     <mat-spinner diameter="36"></mat-spinner>
   </div>
 
-  <form *ngIf="!isLoading" (ngSubmit)="save()">
-    <mat-card class="form-card">
-      <h3 class="section-title">Basic Information</h3>
-      <div class="form-row">
-        <mat-form-field appearance="outline" class="form-field">
-          <mat-label>Academic Year</mat-label>
-          <mat-select [(ngModel)]="selectedAcademicYearId" name="academicYearId" required (selectionChange)="onYearChange()">
-            <mat-option *ngFor="let ay of academicYears" [value]="ay.academicYearId">{{ ay.label }}</mat-option>
-          </mat-select>
-        </mat-form-field>
+  <div class="sf-empty" *ngIf="loadFailed">
+    <mat-icon aria-hidden="true">cloud_off</mat-icon>
+    <h3>Could not load this syllabus</h3>
+    <p>Check the connection and try again.</p>
+    <div class="sf-empty__actions">
+      <button type="button" class="nv-btn nv-btn--outline nv-btn--sm" (click)="cancel()"><mat-icon>arrow_back</mat-icon>Back</button>
+      <button type="button" class="nv-btn nv-btn--primary nv-btn--sm" (click)="loadSyllabus()"><mat-icon>refresh</mat-icon>Try again</button>
+    </div>
+  </div>
 
-        <mat-form-field appearance="outline" class="form-field">
-          <mat-label>Class</mat-label>
-          <mat-select [(ngModel)]="selectedClassId" name="classId" required [disabled]="!selectedAcademicYearId" (selectionChange)="onClassChange()">
+  <form *ngIf="!isLoading && !loadFailed" (ngSubmit)="save()" autocomplete="off">
+    <!-- ─── 1. Which class and subject ─── -->
+    <section class="sf-card">
+      <div class="sf-card__head">
+        <span class="sf-step" aria-hidden="true">1</span>
+        <h2>Class and subject</h2>
+        <small class="sf-lock" *ngIf="lockScope"><mat-icon aria-hidden="true">lock</mat-icon>Only the admin can move a syllabus to another class or subject</small>
+      </div>
+
+      <div class="sf-fields" *ngIf="!lockScope">
+        <div class="sf-field" [class.is-missing]="tried && !selectedAcademicYearId">
+          <span (click)="ySel.open()">Year</span>
+          <mat-select #ySel class="nv-select" panelClass="nv-select-panel" aria-label="Academic year" name="academicYearId"
+                      [(ngModel)]="selectedAcademicYearId" (selectionChange)="onYearChange()" placeholder="Pick a year">
+            <mat-option *ngFor="let ay of academicYears" [value]="ay.academicYearId">{{ ay.label }}{{ ay.current ? ' (Current)' : '' }}</mat-option>
+          </mat-select>
+        </div>
+        <div class="sf-field" [class.is-missing]="tried && !selectedClassId">
+          <span (click)="cSel.open()">Class</span>
+          <mat-select #cSel class="nv-select" panelClass="nv-select-panel" aria-label="Class" name="classId"
+                      [(ngModel)]="selectedClassId" [disabled]="!selectedAcademicYearId" (selectionChange)="onClassChange()"
+                      [placeholder]="selectedAcademicYearId ? 'Pick a class' : 'Pick a year first'">
             <mat-option *ngFor="let cls of classOptions" [value]="cls.classId">{{ cls.name }}</mat-option>
           </mat-select>
-          <mat-hint *ngIf="!selectedAcademicYearId">Select academic year first</mat-hint>
-        </mat-form-field>
-
-        <mat-form-field appearance="outline" class="form-field">
-          <mat-label>Section</mat-label>
-          <mat-select [(ngModel)]="selectedSectionId" name="sectionId" required [disabled]="!selectedClassId" (selectionChange)="onSectionChange()">
+        </div>
+        <div class="sf-field" [class.is-missing]="tried && !selectedSectionId">
+          <span (click)="sSel.open()">Section</span>
+          <mat-select #sSel class="nv-select" panelClass="nv-select-panel" aria-label="Section" name="sectionId"
+                      [(ngModel)]="selectedSectionId" [disabled]="!selectedClassId" (selectionChange)="onSectionChange()"
+                      [placeholder]="selectedClassId ? 'Pick a section' : 'Pick a class first'">
             <mat-option *ngFor="let sec of sectionOptions" [value]="sec.sectionId">{{ sec.name }}</mat-option>
           </mat-select>
-          <mat-hint *ngIf="!selectedClassId">Select class first</mat-hint>
-        </mat-form-field>
-
-        <mat-form-field appearance="outline" class="form-field">
-          <mat-label>Subject</mat-label>
-          <mat-select [(ngModel)]="selectedSubjectId" name="subjectId" required [disabled]="!selectedSectionId">
+        </div>
+        <div class="sf-field" [class.is-missing]="tried && !selectedSubjectId">
+          <span (click)="subSel.open()">Subject</span>
+          <mat-select #subSel class="nv-select" panelClass="nv-select-panel" aria-label="Subject" name="subjectId"
+                      [(ngModel)]="selectedSubjectId" [disabled]="!selectedSectionId"
+                      [placeholder]="selectedSectionId ? 'Pick a subject' : 'Pick a section first'">
             <mat-option *ngFor="let sub of subjectOptions" [value]="sub.id">{{ sub.name }}</mat-option>
           </mat-select>
-          <mat-hint *ngIf="!selectedSectionId">Select section first</mat-hint>
-        </mat-form-field>
-      </div>
-    </mat-card>
-
-    <mat-card class="form-card">
-      <div class="topics-header">
-        <h3 class="section-title">Topics</h3>
-        <button mat-stroked-button type="button" (click)="addTopic()" class="add-topic-btn">
-          <mat-icon>add</mat-icon>
-          Add Topic
-        </button>
+        </div>
       </div>
 
-      <div class="topic-row" *ngFor="let topic of topics; let i = index">
-        <div class="topic-fields">
-          <mat-form-field appearance="outline" class="topic-name-field">
-            <mat-label>Topic Name</mat-label>
-            <input matInput [(ngModel)]="topic.topicName" [name]="'topicName_' + i" required>
-          </mat-form-field>
+      <!-- A teacher editing: the class and subject stay as they are. -->
+      <div class="sf-fields sf-fields--locked" *ngIf="lockScope && scope">
+        <div class="sf-field"><span>Year</span><b>{{ scope.year }}</b></div>
+        <div class="sf-field"><span>Class</span><b>{{ scope.cls }}</b></div>
+        <div class="sf-field"><span>Section</span><b>{{ scope.sec || '–' }}</b></div>
+        <div class="sf-field"><span>Subject</span><b>{{ scope.subject }}</b></div>
+      </div>
+    </section>
 
-          <mat-form-field appearance="outline" class="topic-desc-field">
-            <mat-label>Description</mat-label>
-            <input matInput [(ngModel)]="topic.description" [name]="'description_' + i">
-          </mat-form-field>
-
-          <mat-form-field appearance="outline" class="topic-date-field">
-            <mat-label>Planned Date</mat-label>
-            <input matInput [matDatepicker]="picker" [(ngModel)]="topic.plannedDate" [name]="'plannedDate_' + i">
-            <mat-datepicker-toggle matIconSuffix [for]="picker"></mat-datepicker-toggle>
-            <mat-datepicker #picker></mat-datepicker>
-          </mat-form-field>
-
-          <button mat-icon-button type="button" (click)="removeTopic(i)" class="remove-btn" [disabled]="topics.length === 1">
-            <mat-icon>delete</mat-icon>
+    <!-- ─── 2. The topics, in teaching order ─── -->
+    <section class="sf-card sf-topics">
+      <div class="sf-card__head">
+        <span class="sf-step" aria-hidden="true">2</span>
+        <h2>Topics <b>{{ namedCount }}</b></h2>
+        <small>{{ datedCount }} with a planned date</small>
+        <div class="sf-tools">
+          <button type="button" class="nv-btn nv-btn--soft nv-btn--sm" [attr.aria-expanded]="bulkOpen" (click)="bulkOpen = !bulkOpen">
+            <mat-icon>playlist_add</mat-icon><span>Add many</span>
+          </button>
+          <button type="button" class="nv-btn nv-btn--soft nv-btn--sm" [disabled]="!canFillDates" (click)="fillDates()"
+                  matTooltip="Each empty date gets one week after the topic above it">
+            <mat-icon>date_range</mat-icon><span>Fill dates</span>
           </button>
         </div>
-        <mat-divider *ngIf="i < topics.length - 1"></mat-divider>
       </div>
-    </mat-card>
 
-    <div class="form-actions">
-      <button mat-stroked-button type="button" (click)="cancel()">Cancel</button>
-      <button mat-raised-button type="submit" class="save-btn" [disabled]="isSaving">
-        {{ isSaving ? 'Saving...' : (isEdit ? 'Update Syllabus' : 'Create Syllabus') }}
+      <div class="sf-bulk" *ngIf="bulkOpen">
+        <label for="sf-bulk">Paste or type topics, one on each line</label>
+        <textarea id="sf-bulk" name="bulkText" rows="5" [(ngModel)]="bulkText"
+                  placeholder="1. Numbers&#10;2. Addition&#10;3. Subtraction"></textarea>
+        <div class="sf-bulk__actions">
+          <button type="button" class="nv-btn nv-btn--outline nv-btn--sm" (click)="bulkOpen = false; bulkText = ''">Cancel</button>
+          <button type="button" class="nv-btn nv-btn--primary nv-btn--sm" [disabled]="!bulkLines.length" (click)="addBulk()">
+            <mat-icon>add</mat-icon>Add {{ bulkLines.length || '' }} {{ bulkLines.length === 1 ? 'topic' : 'topics' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="sf-cols" aria-hidden="true">
+        <span></span><span>Topic</span><span>Note (optional)</span><span>Planned date</span><span></span>
+      </div>
+
+      <ol class="sf-rows">
+        <li class="sf-row" *ngFor="let t of topics; let i = index" [attr.data-k]="rowKind(t)">
+          <span class="sf-no" [matTooltip]="rowTip(t)" [matTooltipDisabled]="!rowTip(t)">
+            <mat-icon *ngIf="t.status === 'COMPLETED'" aria-hidden="true">check</mat-icon>
+            <ng-container *ngIf="t.status !== 'COMPLETED'">{{ i + 1 }}</ng-container>
+          </span>
+          <input class="sf-input sf-input--name" [id]="'sf-name-' + i" [name]="'topicName_' + i" [(ngModel)]="t.topicName"
+                 placeholder="Topic name" [attr.aria-label]="'Topic ' + (i + 1) + ' name'"
+                 [class.is-missing]="tried && !namedCount && i === 0" (keydown.enter)="onEnter($event, i)">
+          <input class="sf-input" [name]="'description_' + i" [(ngModel)]="t.description"
+                 placeholder="Short note" [attr.aria-label]="'Topic ' + (i + 1) + ' note'" (keydown.enter)="onEnter($event, i)">
+          <div class="sf-date" [class.is-set]="t.plannedDate">
+            <mat-icon aria-hidden="true">event</mat-icon>
+            <input [matDatepicker]="picker" [name]="'plannedDate_' + i" [(ngModel)]="t.plannedDate" readonly
+                   placeholder="Add date" [attr.aria-label]="'Topic ' + (i + 1) + ' planned date'"
+                   (click)="picker.open()" (keydown.enter)="$event.preventDefault(); picker.open()">
+            <button type="button" *ngIf="t.plannedDate" (click)="clearDate(t)" aria-label="Clear date"><mat-icon>close</mat-icon></button>
+            <mat-datepicker #picker></mat-datepicker>
+          </div>
+          <button type="button" class="nv-icon-btn sf-del" [disabled]="topics.length === 1" (click)="removeTopic(i)"
+                  matTooltip="Remove topic" [attr.aria-label]="'Remove topic ' + (i + 1)">
+            <mat-icon>delete_outline</mat-icon>
+          </button>
+        </li>
+      </ol>
+
+      <button type="button" class="sf-add" (click)="addTopic()">
+        <mat-icon aria-hidden="true">add</mat-icon>Add topic<small>or press Enter after a topic</small>
       </button>
-    </div>
+    </section>
+
+    <footer class="sf-foot">
+      <span>{{ namedCount }} {{ namedCount === 1 ? 'topic' : 'topics' }} · {{ datedCount }} with dates</span>
+      <button type="button" class="nv-btn nv-btn--outline" (click)="cancel()">Cancel</button>
+      <button type="submit" class="nv-btn nv-btn--primary" [disabled]="isSaving">
+        <mat-spinner *ngIf="isSaving" diameter="16"></mat-spinner>
+        {{ isSaving ? 'Saving...' : (isEdit ? 'Save changes' : 'Create syllabus') }}
+      </button>
+    </footer>
   </form>
 </div>

@@ -1,0 +1,539 @@
+// Exams (teacher): a one-line summary, then one slim row per exam with a
+// date stub tinted by where the exam stands.
+
+:host { display: block; }
+
+.tx {
+  container: tx / inline-size;
+
+  // Grey for locked, sky blue for coming up: fixed, so neither looks
+  // like the amber "waiting" in the gold theme.
+  --tx-slate: #64748B;
+  --tx-slate-ink: #334155;
+  --tx-slate-soft: rgba(100, 116, 139, 0.13);
+  --tx-sky: #0284C7;
+  --tx-sky-ink: #075985;
+  --tx-sky-soft: rgba(2, 132, 199, 0.1);
+  --tx-on-green: #FFFFFF;
+}
+
+:host-context(body.dark-theme) .tx {
+  --tx-slate: #94A3B8;
+  --tx-slate-ink: #CBD5E1;
+  --tx-slate-soft: rgba(148, 163, 184, 0.16);
+  --tx-sky: #7DD3FC;
+  --tx-sky-ink: #BAE6FD;
+  --tx-sky-soft: rgba(56, 189, 248, 0.16);
+  --tx-on-green: #0B1F12;
+}
+
+// Each state's colour: waiting amber, coming up sky, marks in green, locked grey.
+.tx [data-k="todo"], .tx [data-state="todo"] { --st: var(--nv-amber); --st-soft: var(--nv-amber-soft); --st-ink: var(--nv-amber-ink); }
+.tx [data-k="soon"], .tx [data-state="soon"] { --st: var(--tx-sky); --st-soft: var(--tx-sky-soft); --st-ink: var(--tx-sky-ink); }
+.tx [data-k="done"], .tx [data-state="done"] { --st: var(--nv-green); --st-soft: var(--nv-green-soft); --st-ink: var(--nv-green-ink); }
+.tx [data-k="locked"], .tx [data-state="locked"] { --st: var(--tx-slate); --st-soft: var(--tx-slate-soft); --st-ink: var(--tx-slate-ink); }
+
+// Text on the theme fill: dark on gold, white on the other themes.
+.tx .nv-btn--primary,
+.tx .nv-btn--primary:hover:not(:disabled) { color: var(--brand-on-fill); }
+
+// ── Top ─────────────────────────────────────────────────────────────────
+
+// Less room above the page than the others: this page is all list.
+.nv-page.tx { padding-top: 12px; }
+
+// The breadcrumb is the title: "Dashboard › Exams", refresh on the right.
+.tx-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+
+  .tx-refresh { width: 32px; height: 32px; }
+  .tx-refresh mat-icon { width: 18px; height: 18px; font-size: 18px; line-height: 18px; }
+}
+
+.tx-crumb {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  color: var(--nv-ink-3);
+  font-size: 0.8125rem;
+
+  a { color: var(--nv-ink-2); font-weight: 600; text-decoration: none; }
+  a:hover { color: var(--nv-primary-ink); text-decoration: underline; }
+  a:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; border-radius: 4px; }
+  mat-icon { width: 16px; height: 16px; font-size: 16px; }
+  h1 { margin: 0; color: var(--nv-ink); font-size: 1.125rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.01em; }
+}
+
+:host-context(body.dark-theme) .tx-crumb a { color: var(--nv-ink-2) !important; }
+
+.tx-refresh {
+  border: 1px solid var(--nv-field-line);
+  background: var(--nv-surface);
+}
+
+// A select with its name written small above the value.
+.tx-filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.tx-field {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  height: 42px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--nv-field-line);
+  border-radius: 12px;
+  background: var(--nv-surface);
+
+  &:focus-within { border-color: var(--nv-primary); box-shadow: 0 0 0 3px var(--nv-primary-soft); }
+  &:has(.mat-mdc-select-disabled) { background: var(--nv-surface-2); }
+  &:has(.mat-mdc-select-disabled) > span { cursor: default; }
+
+  > span {
+    color: var(--nv-ink-3);
+    font-size: 0.5625rem;
+    font-weight: 800;
+    line-height: 1.3;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .nv-select.mat-mdc-select {
+    min-height: 0;
+    height: 22px;
+    padding: 0 4px 0 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    font-size: 0.875rem;
+  }
+
+  .nv-select.mat-mdc-select ::ng-deep .mat-mdc-select-trigger { min-height: 22px; }
+}
+
+// ── The list ────────────────────────────────────────────────────────────
+
+.tx-board {
+  overflow: hidden;
+  border: 1px solid var(--nv-line);
+  border-radius: 18px;
+  background: var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+  transition: opacity 0.15s;
+
+  &.is-busy { opacity: 0.55; }
+}
+
+// Summary, one line: the count, the marks meter, and what to do next,
+// on a soft glow of the theme colour.
+.tx-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 1px solid var(--nv-line);
+  background:
+    radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--nv-primary) 14%, transparent), transparent 55%),
+    radial-gradient(90% 140% at 100% 100%, color-mix(in srgb, var(--nv-amber) 10%, transparent), transparent 60%),
+    var(--nv-surface);
+
+  &__fig {
+    display: grid;
+    flex: none;
+    gap: 2px;
+
+    b { color: var(--nv-ink); font-size: 1.625rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+    b small { color: var(--nv-ink-2); font-size: 0.9375rem; font-weight: 800; letter-spacing: 0; }
+
+    span { display: flex; align-items: center; gap: 5px; color: var(--nv-ink-2); font-size: 0.6875rem; font-weight: 700; white-space: nowrap; }
+    em {
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--nv-green-soft);
+      color: var(--nv-green-ink);
+      font-size: 0.625rem;
+      font-style: normal;
+      font-weight: 800;
+      line-height: 1.5;
+    }
+  }
+}
+
+// The marks meter: one block per state, as wide as its count, each a filter.
+.tx-meter {
+  display: flex;
+  flex: 1 1 300px;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px;
+  border: 1px solid var(--nv-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--nv-surface) 70%, transparent);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
+
+  button {
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    height: 38px;
+    padding: 0 12px 0 10px;
+    border: 0;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--st) 15%, var(--nv-surface));
+    box-shadow: inset 0 -3px 0 var(--st);
+    color: var(--st-ink);
+    font: 700 0.75rem/1 var(--font-sans);
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s, box-shadow 0.15s, transform 0.12s;
+
+    mat-icon { flex: none; width: 16px; height: 16px; font-size: 16px; }
+    b { flex: none; font-size: 1rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+    span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+    &:hover { background: color-mix(in srgb, var(--st) 24%, var(--nv-surface)); }
+    &:active { transform: scale(0.98); }
+    &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
+    &[aria-pressed="true"] { background: color-mix(in srgb, var(--st) 28%, var(--nv-surface)); box-shadow: inset 0 0 0 2px var(--st), 0 4px 12px -4px var(--st); }
+  }
+
+  // With one picked, the others step back.
+  &.has-pick button:not([aria-pressed="true"]) { background: var(--nv-surface-2); box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--st) 45%, transparent); }
+
+  &__short { display: none; }
+
+  // Three or four blocks: short words ("Entered", "Waiting").
+  &.is-tight button { gap: 4px; padding: 0 8px; }
+  &.is-tight .tx-meter__long { display: none; }
+  &.is-tight .tx-meter__short { display: inline; }
+}
+
+// What to do next: a pulsing dot, the exam, and the button.
+.tx-next {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid color-mix(in srgb, var(--nv-amber) 40%, transparent);
+  border-radius: 14px;
+  background: linear-gradient(100deg, var(--nv-amber-soft), color-mix(in srgb, var(--nv-amber-soft) 30%, var(--nv-surface)));
+
+  &__pulse {
+    position: relative;
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--nv-amber);
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: var(--nv-amber);
+      animation: tx-pulse 1.8s ease-out infinite;
+    }
+  }
+
+  &__text {
+    display: grid;
+    min-width: 0;
+    max-width: 240px;
+
+    small { color: var(--nv-amber-ink); font-size: 0.5625rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+    b { overflow: hidden; color: var(--nv-ink); font-size: 0.8125rem; font-weight: 800; white-space: nowrap; text-overflow: ellipsis; }
+    em { color: var(--nv-ink-2); font-size: 0.75rem; font-style: normal; font-weight: 600; }
+  }
+
+  .nv-btn { flex: none; min-height: 38px; border-radius: 10px; }
+
+  &.is-clear {
+    padding: 6px 14px 6px 10px;
+    border-color: color-mix(in srgb, var(--nv-green) 40%, transparent);
+    background: linear-gradient(100deg, var(--nv-green-soft), color-mix(in srgb, var(--nv-green-soft) 30%, var(--nv-surface)));
+
+    > mat-icon { flex: none; width: 20px; height: 20px; font-size: 20px; color: var(--nv-green-ink); }
+    small { color: var(--nv-green-ink); }
+  }
+}
+
+@keyframes tx-pulse {
+  from { opacity: 0.6; transform: scale(1); }
+  to { opacity: 0; transform: scale(2.6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tx-next__pulse::after { animation: none; }
+}
+
+.tx-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// One exam: stub · name and class · marks out of · state · buttons.
+.tx-item {
+  display: grid;
+  grid-template-columns: 58px minmax(140px, 1fr) minmax(0, 1.15fr) minmax(124px, 0.8fr) auto;
+  grid-template-areas: "stub main score state act";
+  align-items: center;
+  column-gap: 14px;
+  min-height: 60px;
+  padding-right: 12px;
+  border-top: 1px solid var(--nv-line);
+  transition: background 0.12s;
+
+  &:first-child { border-top: 0; }
+  &:hover { background: color-mix(in srgb, var(--nv-primary-soft) 45%, transparent); }
+}
+
+// The date, like the stub of a ticket.
+.tx-stub {
+  grid-area: stub;
+  align-self: stretch;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0;
+  border-right: 2px dashed color-mix(in srgb, var(--st) 40%, transparent);
+  background: var(--st-soft);
+  color: var(--st-ink);
+  line-height: 1.1;
+
+  b { font-size: 1.125rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+  small { font-size: 0.5625rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+  mat-icon { width: 18px; height: 18px; font-size: 18px; }
+}
+
+.tx-main {
+  grid-area: main;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 0;
+
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+
+    b { overflow: hidden; color: var(--nv-ink); font-size: 0.875rem; font-weight: 800; white-space: nowrap; text-overflow: ellipsis; }
+  }
+
+  &__meta {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--nv-ink-2);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+
+    mat-icon { flex: none; width: 15px; height: 15px; font-size: 15px; color: var(--nv-ink-3); }
+  }
+}
+
+// The round as a small badge: FA, SA, UT.
+.tx-tag {
+  flex: none;
+  padding: 2px 6px;
+  border: 1px solid color-mix(in srgb, var(--nv-primary) 30%, transparent);
+  border-radius: 6px;
+  background: var(--nv-primary-soft);
+  color: var(--nv-primary-ink);
+  font: 800 0.625rem/1.3 var(--font-sans);
+  font-style: normal;
+  letter-spacing: 0.04em;
+}
+
+.tx-score {
+  grid-area: score;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--nv-ink-2);
+  font-size: 0.75rem;
+  line-height: 1.35;
+
+  mat-icon { flex: none; width: 16px; height: 16px; font-size: 16px; color: var(--nv-ink-3); }
+  span { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+}
+
+.tx-state {
+  grid-area: state;
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+
+  &__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--st-ink);
+    font-size: 0.8125rem;
+    font-weight: 800;
+    white-space: nowrap;
+
+    i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--st); }
+  }
+
+  small { overflow: hidden; padding-left: 14px; color: var(--nv-ink-2); font-size: 0.6875rem; white-space: nowrap; text-overflow: ellipsis; }
+}
+
+.tx-act {
+  grid-area: act;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+
+  .nv-btn { min-height: 32px; padding: 0 11px; }
+  // Same width on every row, so the columns line up.
+  .tx-act__results { min-width: 94px; }
+  .tx-act__marks { min-width: 124px; }
+  .nv-btn mat-icon { width: 16px; height: 16px; font-size: 16px; line-height: 16px; }
+  .nv-btn:disabled { opacity: 0.45; }
+}
+
+.tx-none {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 8px;
+  padding: 22px 16px;
+  color: var(--nv-ink-2);
+  font-size: 0.8125rem;
+}
+
+// Clear filters on the left, page numbers on the right.
+.tx-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  padding: 0 8px 0 14px;
+  border-top: 1px solid var(--nv-line);
+  background: var(--nv-surface-2);
+
+  &:empty { display: none; }
+
+  .nv-btn--link { gap: 4px; min-height: 40px; }
+  .nv-btn--link mat-icon { width: 16px; height: 16px; font-size: 16px; }
+
+  mat-paginator { margin-left: auto; background: transparent; color: var(--nv-ink-2); font-family: var(--font-sans); }
+  ::ng-deep .mat-mdc-paginator-container { min-height: 48px; padding: 0; }
+}
+
+// The app's dark rule paints every paginator one grey; keep the row's own.
+:host-context(body.dark-theme) .tx-foot mat-paginator { background: transparent !important; color: var(--nv-ink-2) !important; }
+
+// ── Empty states ────────────────────────────────────────────────────────
+
+.tx-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 36px 20px;
+  border: 1px dashed var(--nv-line);
+  border-radius: 18px;
+  background: var(--nv-surface);
+  text-align: center;
+
+  mat-icon { width: 40px; height: 40px; font-size: 40px; color: var(--nv-ink-3); }
+  h3 { margin: 4px 0 0; color: var(--nv-ink); font-size: 1rem; font-weight: 800; }
+  p { max-width: 420px; margin: 0; color: var(--nv-ink-2); font-size: 0.875rem; line-height: 1.5; }
+  .nv-btn { margin-top: 6px; }
+
+  &--small { padding: 22px 16px; }
+}
+
+// ── Narrower screens ────────────────────────────────────────────────────
+
+// Marks-out-of goes under the name, and Next to do to its own line.
+@container tx (max-width: 879px) {
+  .tx-next { flex: 1 1 100%; }
+  .tx-next__text { flex: 1 1 auto; max-width: none; }
+
+  .tx-item {
+    grid-template-columns: 58px minmax(0, 1fr) minmax(130px, auto) auto;
+    grid-template-areas:
+      "stub main  state act"
+      "stub score state act";
+    row-gap: 0;
+  }
+
+  .tx-main { padding-bottom: 0; }
+  .tx-score { padding-bottom: 8px; }
+}
+
+@container tx (max-width: 899px) {
+  .tx-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+// Phones: state under the name, buttons as icons.
+@container tx (max-width: 639px) {
+  .tx-filters { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .tx-filters .tx-field:first-child { grid-column: 1 / -1; }
+  .tx-field { height: 42px; padding-left: 10px; }
+  .tx-field .nv-select.mat-mdc-select { font-size: 0.8125rem; }
+
+  .tx-sum { gap: 8px 10px; padding: 10px; }
+  .tx-sum__fig { display: flex; align-items: baseline; gap: 8px; }
+  .tx-meter { flex: 1 1 100%; }
+  .tx-meter button { justify-content: center; gap: 4px; height: 36px; padding: 0 6px; }
+  .tx-meter__long { display: none; }
+  .tx-meter__short { display: inline; }
+  // Phones with three or four blocks: icon and number only.
+  .tx-meter.is-tight .tx-meter__short { display: none; }
+
+  .tx-item {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "stub main  act"
+      "stub state state"
+      "stub score score";
+    column-gap: 10px;
+    padding-right: 10px;
+  }
+
+  .tx-stub b { font-size: 1rem; }
+  .tx-main { padding: 8px 0 1px; }
+  .tx-main__title b { font-size: 0.8125rem; }
+  .tx-state { display: flex; align-items: baseline; gap: 6px; padding-bottom: 2px; }
+  .tx-state__label { font-size: 0.75rem; }
+  .tx-state small { padding-left: 0; }
+  .tx-score { padding-bottom: 8px; font-size: 0.6875rem; }
+  .tx-score mat-icon { display: none; }
+
+  .tx-act { align-self: start; padding-top: 8px; gap: 5px; }
+  .tx-act .nv-btn { width: 34px; min-width: 0; min-height: 32px; padding: 0; }
+  .tx-act .nv-btn span { display: none; }
+
+  .tx-foot { padding: 0 4px 0 8px; }
+  .tx-foot ::ng-deep .mat-mdc-paginator-page-size-label { display: none; }
+}

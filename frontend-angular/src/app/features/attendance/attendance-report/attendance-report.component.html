@@ -1,219 +1,210 @@
-<div class="attendance-report-container">
-  <app-page-header
-    title="Attendance Report"
-    subtitle="View day-wise and period-wise attendance reports"
-    [breadcrumbs]="[{ label: 'Dashboard', link: '/dashboard' }, { label: 'Attendance Report' }]">
-  </app-page-header>
+<div class="nv-page ar">
+  <nav class="ar-crumb" aria-label="Breadcrumb">
+    <a routerLink="/dashboard">Dashboard</a>
+    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    <span>Attendance Report</span>
+  </nav>
 
-  <!-- Filters -->
-  <mat-card class="filter-card">
-    <div class="filter-row">
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>Academic Year</mat-label>
-        <mat-select [(ngModel)]="selectedAcademicYearId" (selectionChange)="onAcademicYearChange()">
-          <mat-option *ngFor="let ay of academicYears" [value]="ay.academicYearId">
-            {{ ay.label }} {{ ay.current ? '(Current)' : '' }}
-          </mat-option>
+  <!-- ═══ One card: which class and days, and the class at a glance ═══ -->
+  <section class="ar-hero" [class.is-busy]="isLoading && reportLoaded" aria-label="Class report">
+    <div class="ar-hero__bar" *ngIf="isLoading" aria-hidden="true"></div>
+
+    <div class="ar-hero__top">
+      <h1 class="ar-eyebrow">Attendance Report<span>{{ isDayWiseMode ? 'Day-wise' : 'Subject-wise' }}</span></h1>
+      <div class="ar-field ar-year">
+        <span>Year</span>
+        <mat-select class="nv-select" panelClass="nv-select-panel" aria-label="Academic year"
+                    [(ngModel)]="selectedAcademicYearId" (selectionChange)="onAcademicYearChange()">
+          <mat-option *ngFor="let ay of academicYears" [value]="ay.academicYearId">{{ ay.label }}{{ ay.current ? ' (Current)' : '' }}</mat-option>
         </mat-select>
-      </mat-form-field>
+      </div>
+    </div>
 
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>Class</mat-label>
-        <mat-select [(ngModel)]="selectedClassId" [disabled]="!selectedAcademicYearId" (selectionChange)="onClassChange()">
-          <mat-option *ngFor="let cls of classes" [value]="cls.classId">{{ cls.name }}</mat-option>
+    <!-- Which class and which days: the report loads as soon as one changes -->
+    <div class="ar-scope">
+      <div class="ar-field ar-scope__class">
+        <span>Class</span>
+        <mat-select class="nv-select" panelClass="nv-select-panel" aria-label="Class" placeholder="Pick a class"
+                    [(ngModel)]="selectedClassId" [disabled]="!selectedAcademicYearId" (selectionChange)="onClassChange()">
+          <mat-option *ngFor="let cls of pickableClasses" [value]="cls.classId">{{ cls.name }}</mat-option>
         </mat-select>
-      </mat-form-field>
+      </div>
 
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>Section</mat-label>
-        <mat-select [(ngModel)]="selectedSectionId" [disabled]="!selectedClassId">
+      <div class="ar-field ar-scope__section">
+        <span>Section</span>
+        <mat-select class="nv-select" panelClass="nv-select-panel" aria-label="Section" placeholder="Pick a section"
+                    [(ngModel)]="selectedSectionId" [disabled]="!selectedClassId" (selectionChange)="onSectionChange()">
           <mat-option *ngFor="let sec of sections" [value]="sec.sectionId">{{ sec.name }}</mat-option>
         </mat-select>
-      </mat-form-field>
+      </div>
 
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>From</mat-label>
-        <input matInput type="date" [(ngModel)]="startDate">
-      </mat-form-field>
+      <div class="ar-field ar-date ar-scope__from">
+        <span>From</span>
+        <button type="button" class="ar-date__btn" (click)="fromPicker.open()" [attr.aria-label]="'From ' + dayText(fromDate) + '. Change'">
+          <mat-icon>calendar_month</mat-icon>{{ dayText(fromDate) }}
+        </button>
+        <input class="ar-date__input" tabindex="-1" aria-hidden="true" [matDatepicker]="fromPicker"
+               [max]="toDate || today" [ngModel]="fromDate" (dateChange)="setFrom($event.value)">
+        <mat-datepicker #fromPicker panelClass="ar-date-panel"></mat-datepicker>
+      </div>
 
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>To</mat-label>
-        <input matInput type="date" [(ngModel)]="endDate">
-      </mat-form-field>
+      <div class="ar-field ar-date ar-scope__to">
+        <span>To</span>
+        <button type="button" class="ar-date__btn" (click)="toPicker.open()" [attr.aria-label]="'To ' + dayText(toDate) + '. Change'">
+          <mat-icon>calendar_month</mat-icon>{{ dayText(toDate) }}
+        </button>
+        <input class="ar-date__input" tabindex="-1" aria-hidden="true" [matDatepicker]="toPicker"
+               [min]="fromDate" [max]="today" [ngModel]="toDate" (dateChange)="setTo($event.value)">
+        <mat-datepicker #toPicker panelClass="ar-date-panel"></mat-datepicker>
+      </div>
+    </div>
 
-      <button mat-raised-button class="generate-btn" (click)="loadReport()"
-              [disabled]="isLoading || !selectedAcademicYearId || !selectedClassId || !selectedSectionId">
-        <mat-icon>analytics</mat-icon>
-        Generate Report
+    <div class="ar-hero__head">
+      <div class="ar-quick" role="group" aria-label="Quick date ranges">
+        <ng-container *ngFor="let r of ranges">
+          <button type="button" *ngIf="canRange(r.key)" [class.is-on]="isRange(r.key)" [attr.aria-pressed]="isRange(r.key)"
+                  (click)="setRange(r.key)">{{ r.label }}</button>
+        </ng-container>
+      </div>
+
+      <dl class="ar-facts" *ngIf="reportLoaded && hasData">
+        <div><dt>{{ isDayWiseMode ? 'Days marked' : 'Periods marked' }}</dt><dd>{{ isDayWiseMode ? totalDayRecords : totalPeriodRecords }}</dd></div>
+        <div><dt>Students</dt><dd>{{ totalStudents }}</dd></div>
+        <div class="is-a"><dt>Absences</dt><dd>{{ sums.absent }}</dd></div>
+        <div class="is-l" *ngIf="sums.late > 0"><dt>Late</dt><dd>{{ sums.late }}</dd></div>
+      </dl>
+    </div>
+
+    <!-- First load -->
+    <div class="nv-loading" *ngIf="isLoading && !reportLoaded"><mat-spinner diameter="32"></mat-spinner></div>
+
+    <!-- No classes to pick -->
+    <p class="ar-note" *ngIf="!isLoading && !reportLoaded && !pickableClasses.length">
+      <mat-icon>info</mat-icon>No classes with sections for this academic year.
+    </p>
+
+    <!-- No data for the school's attendance mode -->
+    <div class="ar-empty" *ngIf="reportLoaded && !hasData">
+      <span class="ar-empty__icon"><mat-icon>event_busy</mat-icon></span>
+      <div>
+        <h2>No {{ isDayWiseMode ? 'day-wise' : 'subject-wise' }} attendance found</h2>
+        <p>Nothing was marked for {{ shownTitle }} in this period ({{ shownRange }}).</p>
+      </div>
+      <button type="button" class="nv-btn nv-btn--outline nv-btn--sm" *ngIf="canRange('year') && !isRange('year')" (click)="setRange('year')">
+        <mat-icon>date_range</mat-icon>Try since year start
       </button>
     </div>
-  </mat-card>
 
-  <!-- Loading -->
-  <div class="loading-container" *ngIf="isLoading">
-    <mat-spinner diameter="40"></mat-spinner>
-  </div>
-
-  <!-- Report Tabs -->
-  <div *ngIf="reportLoaded && !isLoading">
-
-    <div class="summary-bar">
-      <mat-chip-set>
-        <mat-chip>Total Students: {{ totalStudents }}</mat-chip>
-        <mat-chip class="chip-day">Mode: {{ isDayWiseMode ? 'Day-wise' : 'Subject-wise' }}</mat-chip>
-      </mat-chip-set>
-    </div>
-
-    <mat-tab-group class="report-tabs">
-
-      <!-- Day-wise Tab (only if mode is DAY_WISE) -->
-      <mat-tab label="Day-wise Attendance" *ngIf="isDayWiseMode && hasDayWise">
-        <div class="tab-content">
-          <table mat-table [dataSource]="dayWiseReports" class="report-table">
-            <ng-container matColumnDef="rollNumber">
-              <th mat-header-cell *matHeaderCellDef>Roll No</th>
-              <td mat-cell *matCellDef="let r">{{ r.rollNumber }}</td>
-            </ng-container>
-            <ng-container matColumnDef="studentName">
-              <th mat-header-cell *matHeaderCellDef>Student Name</th>
-              <td mat-cell *matCellDef="let r">{{ r.studentName }}</td>
-            </ng-container>
-            <ng-container matColumnDef="present">
-              <th mat-header-cell *matHeaderCellDef>Present</th>
-              <td mat-cell *matCellDef="let r" class="status-present">{{ r.present }}</td>
-            </ng-container>
-            <ng-container matColumnDef="absent">
-              <th mat-header-cell *matHeaderCellDef>Absent</th>
-              <td mat-cell *matCellDef="let r" class="status-absent">{{ r.absent }}</td>
-            </ng-container>
-            <ng-container matColumnDef="late">
-              <th mat-header-cell *matHeaderCellDef>Late</th>
-              <td mat-cell *matCellDef="let r" class="status-late">{{ r.late }}</td>
-            </ng-container>
-            <ng-container matColumnDef="total">
-              <th mat-header-cell *matHeaderCellDef>Total Days</th>
-              <td mat-cell *matCellDef="let r">{{ r.total }}</td>
-            </ng-container>
-            <ng-container matColumnDef="percentage">
-              <th mat-header-cell *matHeaderCellDef>%</th>
-              <td mat-cell *matCellDef="let r">
-                <span [style.color]="getPercentageColor(r.percentage)">{{ r.percentage }}%</span>
-              </td>
-            </ng-container>
-
-            <tr mat-header-row *matHeaderRowDef="dayColumns"></tr>
-            <tr mat-row *matRowDef="let row; columns: dayColumns;"></tr>
-            <tr class="mat-row" *matNoDataRow>
-              <td class="mat-cell no-data" [attr.colspan]="dayColumns.length">No day-wise attendance data</td>
-            </tr>
-          </table>
+    <!-- The class at a glance -->
+    <div class="ar-glance" *ngIf="reportLoaded && hasData">
+      <!-- Class average on a 0–100 scale marked at 60, 75 and 90 -->
+      <div class="ar-avg" [attr.data-band]="bandOf(classAverage)">
+        <p class="ar-avg__num"><b>{{ classAverage }}</b><small>%</small></p>
+        <p class="ar-avg__label">Class average<ng-container *ngIf="isSubjectWiseMode && selectedSubjectFilter"> · {{ subjectNameOf(selectedSubjectFilter) }}</ng-container></p>
+        <div class="ar-scale" aria-hidden="true">
+          <div class="ar-scale__track"><i data-band="poor"></i><i data-band="low"></i><i data-band="ok"></i><i data-band="great"></i></div>
+          <span class="ar-scale__pin" [style.left.%]="classAverage"></span>
+          <div class="ar-scale__ticks"><span>0</span><span style="left: 60%">60</span><span style="left: 75%">75</span><span style="left: 90%">90</span></div>
         </div>
-      </mat-tab>
+      </div>
 
-      <!-- Period/Subject-wise Tab (only if mode is SUBJECT_WISE) -->
-      <mat-tab label="Subject-wise Attendance" *ngIf="isSubjectWiseMode && hasPeriodWise">
-        <div class="tab-content">
+      <!-- How many students sit in each band; a band filters the list -->
+      <div class="ar-dist">
+        <p class="ar-dist__label">{{ rowNoun === 'students' ? 'Students' : 'Student–subject entries' }} by attendance</p>
+        <div class="ar-dist__bar" role="img" [attr.aria-label]="distLabel">
+          <ng-container *ngFor="let b of bands">
+            <i *ngIf="bandCount(b.key) > 0" [attr.data-band]="b.key" [style.flex-grow]="bandCount(b.key)"></i>
+          </ng-container>
+        </div>
+        <div class="ar-bands" role="group" aria-label="Show only students in a band">
+          <button *ngFor="let b of bands" type="button" class="ar-band" [attr.data-band]="b.key"
+                  [class.is-on]="bandFilter === b.key" [attr.aria-pressed]="bandFilter === b.key"
+                  [disabled]="bandCount(b.key) === 0" (click)="setBand(b.key)">
+            <b>{{ bandCount(b.key) }}</b>
+            <span>{{ b.label }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
 
-          <!-- Subject Summary Cards -->
-          <div class="subject-summary-grid" *ngIf="subjectSummaries.length > 0">
-            <mat-card class="subject-card" *ngFor="let sub of subjectSummaries">
-              <div class="subject-card-title">{{ sub.subjectName }}</div>
-              <div class="subject-card-stats">
-                <span class="status-present">P: {{ sub.present }}</span>
-                <span class="status-absent">A: {{ sub.absent }}</span>
-                <span class="status-late">L: {{ sub.late }}</span>
-              </div>
-              <div class="subject-card-pct" [style.color]="getPercentageColor(sub.presentPercent)">
-                {{ sub.presentPercent }}%
-              </div>
-            </mat-card>
+  <ng-container *ngIf="reportLoaded && hasData">
+
+    <!-- ═══ Subjects (subject-wise schools) — also the subject filter ═══ -->
+    <section class="ar-subs" *ngIf="isSubjectWiseMode && subjectSummaries.length > 0" [class.is-busy]="isLoading" aria-label="Attendance by subject">
+      <h3>By subject</h3>
+      <div class="ar-subs__list" role="group" aria-label="Filter by subject">
+        <button type="button" class="ar-sub ar-sub--all" [class.is-on]="!selectedSubjectFilter"
+                [attr.aria-pressed]="!selectedSubjectFilter" (click)="setSubject('')">
+          <mat-icon>apps</mat-icon><span>All subjects</span>
+        </button>
+        <button *ngFor="let s of subjectSummaries" type="button" class="ar-sub" [attr.data-band]="bandOf(s.presentPercent)"
+                [class.is-on]="selectedSubjectFilter === s.subjectId" [attr.aria-pressed]="selectedSubjectFilter === s.subjectId"
+                (click)="setSubject(s.subjectId)">
+          <span class="ar-sub__top"><span class="ar-sub__name">{{ s.subjectName }}</span><b>{{ s.presentPercent }}%</b></span>
+          <span class="ar-sub__meter"><i [style.width.%]="s.presentPercent"></i></span>
+          <small>{{ s.present }} present · {{ s.absent }} absent<ng-container *ngIf="s.late"> · {{ s.late }} late</ng-container></small>
+        </button>
+      </div>
+    </section>
+
+    <!-- ═══ Every student ═══ -->
+    <section class="ar-list" [class.is-busy]="isLoading" aria-label="Students">
+      <div class="ar-list__head">
+        <h3>
+          {{ isSubjectWiseMode && !selectedSubjectFilter ? 'Students by subject' : 'Students' }}
+          <small>{{ visibleRows.length }}<ng-container *ngIf="visibleRows.length !== baseRows.length"> of {{ baseRows.length }}</ng-container></small>
+        </h3>
+        <div class="ar-list__tools">
+          <button type="button" class="ar-chip" *ngIf="bandFilter" [attr.data-band]="bandFilter" (click)="bandFilter = ''"
+                  [attr.aria-label]="'Showing ' + bandLabel(bandFilter) + '. Show everyone'">
+            {{ bandLabel(bandFilter) }}<mat-icon>close</mat-icon>
+          </button>
+          <label class="nv-search ar-search">
+            <mat-icon>search</mat-icon>
+            <input class="nv-input" type="search" placeholder="Find a student" [(ngModel)]="search" aria-label="Find a student by name or roll number">
+          </label>
+          <div class="ar-field ar-sort">
+            <span>Sort</span>
+            <mat-select class="nv-select" panelClass="nv-select-panel" aria-label="Sort students" [(ngModel)]="sortBy">
+              <mat-option value="roll">Roll number</mat-option>
+              <mat-option value="name">Name</mat-option>
+              <mat-option value="low">Lowest first</mat-option>
+              <mat-option value="high">Highest first</mat-option>
+            </mat-select>
           </div>
+        </div>
+      </div>
 
-          <!-- Filter by subject -->
-          <div class="period-filter">
-            <mat-form-field appearance="outline" class="filter-field">
-              <mat-label>Filter by Subject</mat-label>
-              <mat-select [(ngModel)]="selectedSubjectFilter" (selectionChange)="onSubjectFilterChange()">
-                <mat-option value="">All Subjects</mat-option>
-                <mat-option *ngFor="let sub of subjectSummaries" [value]="sub.subjectId">
-                  {{ sub.subjectName }}
-                </mat-option>
-              </mat-select>
-            </mat-form-field>
+      <ul class="ar-rows" *ngIf="visibleRows.length > 0">
+        <li class="ar-row" *ngFor="let r of visibleRows; trackBy: trackRow" [attr.data-band]="bandOf(r.percentage)">
+          <span class="ar-av" [attr.data-hue]="hueOf(r)" aria-hidden="true">{{ initialOf(r) }}</span>
+          <div class="ar-who">
+            <b>{{ r.studentName }}</b>
+            <small>Roll {{ r.rollNumber }}<ng-container *ngIf="isSubjectWiseMode && $any(r).subjectName"> · <em>{{ $any(r).subjectName }}</em></ng-container></small>
           </div>
-
-          <!-- Mobile cards (< 600px) -->
-          <div class="responsive-cards">
-            <div class="r-card" *ngFor="let r of filteredPeriodDetails">
-              <div class="r-card__header">
-                <span class="r-card__title">{{ r.studentName }}</span>
-                <span class="r-card__big">{{ r.percentage }}%</span>
-              </div>
-              <div class="r-card__inline">
-                <span><strong>Roll</strong> {{ r.rollNumber }}</span>
-                <span *ngIf="r.subjectName"><strong>{{ r.subjectName }}</strong></span>
-              </div>
-              <div class="r-card__inline">
-                <span><strong>{{ r.present }}</strong> Present</span>
-                <span><strong>{{ r.absent }}</strong> Absent</span>
-                <span *ngIf="r.late"><strong>{{ r.late }}</strong> Late</span>
-                <span><strong>{{ r.total }}</strong> Total</span>
-              </div>
+          <div class="ar-days">
+            <div class="ar-split" aria-hidden="true">
+              <i class="is-p" *ngIf="r.present" [style.flex-grow]="r.present"></i>
+              <i class="is-l" *ngIf="r.late" [style.flex-grow]="r.late"></i>
+              <i class="is-o" *ngIf="otherOf(r)" [style.flex-grow]="otherOf(r)"></i>
+              <i class="is-a" *ngIf="r.absent" [style.flex-grow]="r.absent"></i>
             </div>
+            <p>
+              <span class="is-p"><b>{{ r.present }}</b> present</span>
+              <span class="is-a"><b>{{ r.absent }}</b> absent</span>
+              <span class="is-l" [class.is-zero]="!r.late"><b>{{ r.late }}</b> late</span>
+              <span class="is-t">of {{ r.total }} {{ isDayWiseMode ? (r.total === 1 ? 'day' : 'days') : (r.total === 1 ? 'period' : 'periods') }}</span>
+            </p>
           </div>
+          <span class="ar-pct">{{ r.percentage }}%</span>
+        </li>
+      </ul>
 
-          <!-- Student-Subject Table -->
-          <table mat-table [dataSource]="filteredPeriodDetails" class="report-table responsive-table">
-            <ng-container matColumnDef="rollNumber">
-              <th mat-header-cell *matHeaderCellDef>Roll No</th>
-              <td mat-cell *matCellDef="let r">{{ r.rollNumber }}</td>
-            </ng-container>
-            <ng-container matColumnDef="studentName">
-              <th mat-header-cell *matHeaderCellDef>Student</th>
-              <td mat-cell *matCellDef="let r">{{ r.studentName }}</td>
-            </ng-container>
-            <ng-container matColumnDef="subjectName">
-              <th mat-header-cell *matHeaderCellDef>Subject</th>
-              <td mat-cell *matCellDef="let r">{{ r.subjectName }}</td>
-            </ng-container>
-            <ng-container matColumnDef="present">
-              <th mat-header-cell *matHeaderCellDef>Present</th>
-              <td mat-cell *matCellDef="let r" class="status-present">{{ r.present }}</td>
-            </ng-container>
-            <ng-container matColumnDef="absent">
-              <th mat-header-cell *matHeaderCellDef>Absent</th>
-              <td mat-cell *matCellDef="let r" class="status-absent">{{ r.absent }}</td>
-            </ng-container>
-            <ng-container matColumnDef="late">
-              <th mat-header-cell *matHeaderCellDef>Late</th>
-              <td mat-cell *matCellDef="let r" class="status-late">{{ r.late }}</td>
-            </ng-container>
-            <ng-container matColumnDef="total">
-              <th mat-header-cell *matHeaderCellDef>Total</th>
-              <td mat-cell *matCellDef="let r">{{ r.total }}</td>
-            </ng-container>
-            <ng-container matColumnDef="percentage">
-              <th mat-header-cell *matHeaderCellDef>%</th>
-              <td mat-cell *matCellDef="let r">
-                <span [style.color]="getPercentageColor(r.percentage)">{{ r.percentage }}%</span>
-              </td>
-            </ng-container>
-
-            <tr mat-header-row *matHeaderRowDef="periodColumns"></tr>
-            <tr mat-row *matRowDef="let row; columns: periodColumns;"></tr>
-            <tr class="mat-row" *matNoDataRow>
-              <td class="mat-cell no-data" [attr.colspan]="periodColumns.length">No period-wise attendance data</td>
-            </tr>
-          </table>
-        </div>
-      </mat-tab>
-
-    </mat-tab-group>
-
-    <!-- No data -->
-    <div class="empty-state" *ngIf="(isDayWiseMode && !hasDayWise) || (isSubjectWiseMode && !hasPeriodWise)">
-      <mat-icon>event_busy</mat-icon>
-      <p>No {{ isDayWiseMode ? 'day-wise' : 'subject-wise' }} attendance data found for the selected date range</p>
-    </div>
-  </div>
+      <p class="ar-nomatch" *ngIf="visibleRows.length === 0">
+        No student matches<ng-container *ngIf="search.trim()"> “{{ search.trim() }}”</ng-container><ng-container *ngIf="bandFilter"> in {{ bandLabel(bandFilter) }}</ng-container>.
+        <button type="button" (click)="search = ''; bandFilter = ''">Show everyone</button>
+      </p>
+    </section>
+  </ng-container>
 </div>

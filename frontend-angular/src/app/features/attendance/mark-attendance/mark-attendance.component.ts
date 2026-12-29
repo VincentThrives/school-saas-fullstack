@@ -2,21 +2,13 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { MatCardModule } from '@angular/material/card';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { MatInputModule } from '@angular/material/input';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTableModule } from '@angular/material/table';
-import { MatRadioModule } from '@angular/material/radio';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { TenantFeatureService } from '../../../core/services/tenant-feature.service';
@@ -25,6 +17,7 @@ import {
   OverrideReasonDialogComponent,
   OverrideReasonResult,
 } from '../override-reason/override-reason-dialog.component';
+import { hueFor } from '../../students/student-format';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
@@ -60,21 +53,13 @@ interface StudentAttendance {
     CommonModule,
     FormsModule,
     RouterLink,
-    MatCardModule,
-    MatFormFieldModule,
     MatSelectModule,
-    MatInputModule,
     MatDatepickerModule,
     MatNativeDateModule,
-    MatButtonModule,
     MatIconModule,
-    MatTableModule,
-    MatRadioModule,
-    MatChipsModule,
     MatProgressSpinnerModule,
     MatSnackBarModule,
     MatDialogModule,
-    PageHeaderComponent,
   ],
   templateUrl: './mark-attendance.component.html',
   styleUrl: './mark-attendance.component.scss',
@@ -89,8 +74,12 @@ export class MarkAttendanceComponent implements OnInit {
   selectedDate: Date = new Date();
   today: Date = new Date();
   students: StudentAttendance[] = [];
-  displayedColumns = ['rollNumber', 'name', 'status', 'remarks'];
   isLoading = false;
+  /** Find a student in the list by name or roll number. Only narrows what is
+   *  shown; Mark all present and Save still cover the whole class. */
+  search = '';
+  /** Students whose note box is open on a phone (it is always open on wider screens). */
+  private openNotes = new Set<string>();
   isSaving = false;
   studentsLoaded = false;
   isHoliday = false;
@@ -869,6 +858,13 @@ export class MarkAttendanceComponent implements OnInit {
       if (match) {
         this.isHoliday = true;
         this.holidayTitle = match.title;
+        // "Mark attendance anyway" was chosen for this day (or it was already
+        // marked): load the class. The save carries the reason, which is what
+        // lets the backend accept a holiday.
+        if (this.overrideDayBlock) {
+          this.fetchStudents();
+          return;
+        }
         this.students = [];
         this.studentsLoaded = false;
         this.isLoading = false;
@@ -1026,7 +1022,8 @@ export class MarkAttendanceComponent implements OnInit {
   }
 
   markAllPresent(): void {
-    this.students = this.students.map((s) => ({ ...s, status: 'PRESENT' as const }));
+    // The teacher chose Present for everyone, so nobody is "not marked" any more.
+    this.students = this.students.map((s) => ({ ...s, status: 'PRESENT' as const, unmarked: false }));
   }
 
   /** Above this absentee count the post-save card folds the list behind
@@ -1221,6 +1218,82 @@ export class MarkAttendanceComponent implements OnInit {
     const clsLabel = cls?.name || this.selectedClassId;
     const secLabel = (sec as any)?.name || this.selectedSectionId;
     return `${clsLabel} — Section ${secLabel} · ${dateLabel}`;
+  }
+
+  // ── Register helpers ──
+
+  /** The list as shown: everyone, or the students matching the search. */
+  get visibleStudents(): StudentAttendance[] {
+    const q = this.search.trim().toLowerCase();
+    if (!q) return this.students;
+    return this.students.filter(s =>
+      `${s.firstName} ${s.lastName}`.toLowerCase().includes(q) || (s.rollNumber || '').toLowerCase().includes(q));
+  }
+
+  trackStudent(_i: number, s: StudentAttendance): string {
+    return s.studentId;
+  }
+
+  fullName(s: StudentAttendance): string {
+    return `${s.firstName || ''} ${s.lastName || ''}`.trim();
+  }
+
+  /** Same avatar colour as on My Students and the student details page. */
+  hueOf(s: StudentAttendance): string {
+    return hueFor(this.fullName(s));
+  }
+
+  /** Present / Absent buttons: true when this one is picked. A student with
+   *  no mark yet shows Present outlined, because that is what Save stores. */
+  isPicked(s: StudentAttendance, value: string): boolean {
+    return this.statusRadioValue(s.status) === value;
+  }
+
+  setStatus(s: StudentAttendance, value: string): void {
+    this.onStatusRadioChange(s, value);
+  }
+
+  noteOpen(s: StudentAttendance): boolean {
+    return this.openNotes.has(s.studentId) || !!(s.remarks || '').trim();
+  }
+
+  toggleNote(s: StudentAttendance): void {
+    if (this.openNotes.has(s.studentId)) this.openNotes.delete(s.studentId);
+    else this.openNotes.add(s.studentId);
+  }
+
+  /** Width of one part of the tally bar, as a % of the class. */
+  share(n: number): number {
+    return this.students.length ? (n / this.students.length) * 100 : 0;
+  }
+
+  /** Width of one part of the saved card's bar. */
+  savedShare(n: number): number {
+    return this.savedSummary.total ? (n / this.savedSummary.total) * 100 : 0;
+  }
+
+  /** "10th — C" for the register's title. */
+  get scopeTitle(): string {
+    const cls = this.classes.find(c => c.classId === this.selectedClassId);
+    const sec = (cls?.sections || []).find((x: any) => x.sectionId === this.selectedSectionId);
+    return `${cls?.name || ''} — ${(sec as any)?.name || ''}`;
+  }
+
+  get isToday(): boolean {
+    return this.formatDate(this.selectedDate) === this.formatDate(this.today);
+  }
+
+  /** "Sat, 27 Dec 2026". */
+  get dateText(): string {
+    return this.selectedDate.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  /** The arrows beside the date: one day back or forward (never past today). */
+  shiftDay(days: number): void {
+    const d = new Date(this.selectedDate.getFullYear(), this.selectedDate.getMonth(), this.selectedDate.getDate() + days);
+    if (this.formatDate(d) > this.formatDate(this.today)) return;
+    this.selectedDate = d;
+    this.onDateChange();
   }
 
   private formatDate(date: Date): string {

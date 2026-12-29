@@ -1,147 +1,150 @@
-<div class="teacher-tt-container">
-  <app-page-header
-    title="My Timetable"
-    subtitle="Your assigned classes and subjects for the week"
-    [breadcrumbs]="[
-      { label: 'Dashboard', link: '/dashboard' },
-      { label: 'My Timetable' }
-    ]">
-  </app-page-header>
+<div class="nv-page tt">
+  <nav class="tt-crumb" aria-label="Breadcrumb">
+    <a routerLink="/dashboard">Dashboard</a>
+    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    <span>My Timetable</span>
+  </nav>
 
-  <!-- Controls + summary -->
-  <mat-card class="tt-header-card">
-    <div class="tt-header-row">
-      <div class="tt-teacher-info">
-        <div class="teacher-avatar">{{ (teacherName || '?').charAt(0) }}</div>
-        <div class="teacher-meta">
-          <div class="teacher-name">{{ teacherName || 'Teacher' }}</div>
-          <div class="teacher-role">Teacher</div>
-        </div>
-      </div>
-
-      <mat-form-field appearance="outline" class="year-field">
-        <mat-label>Academic Year</mat-label>
-        <mat-select [(ngModel)]="selectedAcademicYearId" (selectionChange)="onAcademicYearChange()">
-          <mat-option *ngFor="let ay of academicYears" [value]="ay.academicYearId">
-            {{ ay.label }} {{ ay.current ? '(Current)' : '' }}
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <div class="tt-stats" *ngIf="hasAnyPeriods()">
-        <div class="stat">
-          <mat-icon>schedule</mat-icon>
-          <div>
-            <div class="stat-num">{{ totalPeriodsPerWeek }}</div>
-            <div class="stat-label">Periods / week</div>
-          </div>
-        </div>
-        <div class="stat">
-          <mat-icon>menu_book</mat-icon>
-          <div>
-            <div class="stat-num">{{ uniqueSubjects }}</div>
-            <div class="stat-label">Subjects</div>
-          </div>
-        </div>
-        <div class="stat">
-          <mat-icon>class</mat-icon>
-          <div>
-            <div class="stat-num">{{ uniqueClasses }}</div>
-            <div class="stat-label">Classes</div>
-          </div>
-        </div>
-      </div>
+  <header class="tt-head">
+    <span class="nv-head__icon"><mat-icon>calendar_view_week</mat-icon></span>
+    <div class="tt-head__text">
+      <h1>My Timetable</h1>
+      <p *ngIf="weekCaption && hasAnyPeriods()">{{ weekCaption }}</p>
     </div>
-  </mat-card>
-
-  <!-- Today holiday banner -->
-  <div class="holiday-banner" *ngIf="!isLoading && todayHolidayTitle">
-    <mat-icon class="holiday-banner-icon">beach_access</mat-icon>
-    <div class="holiday-banner-text">
-      <h3>Today is a Holiday — {{ todayHolidayTitle }}</h3>
-      <p>No classes are scheduled today. Enjoy!</p>
+    <div class="tt-field">
+      <span>Year</span>
+      <mat-select class="nv-select" panelClass="nv-select-panel" aria-label="Academic year"
+                  [(ngModel)]="selectedAcademicYearId" (selectionChange)="onAcademicYearChange()">
+        <mat-option *ngFor="let ay of academicYears" [value]="ay.academicYearId">{{ ay.label }}{{ ay.current ? ' (Current)' : '' }}</mat-option>
+      </mat-select>
     </div>
-  </div>
+  </header>
 
-  <!-- Loading -->
-  <div class="loading-container" *ngIf="isLoading">
-    <mat-spinner diameter="40"></mat-spinner>
-  </div>
+  <div class="nv-loading" *ngIf="isLoading && !hasAnyPeriods()"><mat-spinner diameter="36"></mat-spinner></div>
 
-  <!-- Grid -->
-  <mat-card class="tt-grid-card" *ngIf="!isLoading && hasAnyPeriods()" appDragScroll>
-    <div class="tt-grid" [style.--cols]="periodNumbers.length + 1">
-      <!-- Header row: blank + period numbers -->
-      <div class="tt-cell header corner">Day</div>
-      <div class="tt-cell header" *ngFor="let pn of periodNumbers">
-        <div class="period-header-number">Period {{ pn }}</div>
+  <!-- ═══ The week as one board ═══ -->
+  <section class="tt-board" *ngIf="hasAnyPeriods()" [class.is-busy]="isLoading" aria-label="Your week">
+    <!-- What is on now, and the week in numbers -->
+    <div class="tt-top">
+      <div class="tt-status" *ngIf="status as s" [attr.data-tone]="s.tone" aria-live="polite">
+        <span class="tt-status__icon">
+          <i *ngIf="s.tone === 'live'; else statusIcon" aria-hidden="true"></i>
+          <ng-template #statusIcon><mat-icon>{{ s.icon }}</mat-icon></ng-template>
+        </span>
+        <span class="tt-status__text">
+          <b>{{ s.main }}</b>
+          <small *ngIf="s.sub">{{ s.sub }}</small>
+        </span>
+        <i class="tt-status__bar" *ngIf="s.progress !== null" [style.width.%]="s.progress" aria-hidden="true"></i>
       </div>
 
-      <!-- Rows: one per day -->
-      <ng-container *ngFor="let day of days">
-        <div class="tt-cell day-cell" [class.today]="day.isToday" [class.holiday-day]="day.holidayTitle">
-          <div class="day-short">{{ day.shortLabel }}</div>
-          <div class="today-pill" *ngIf="day.isToday && !day.holidayTitle">Today</div>
-          <div class="holiday-pill" *ngIf="day.holidayTitle" [matTooltip]="day.holidayTitle">
-            <mat-icon>beach_access</mat-icon>
-          </div>
-        </div>
+      <!-- Each number in its own colour, like the dashboard's -->
+      <dl class="tt-facts">
+        <div data-hue="orange"><dt><mat-icon aria-hidden="true">schedule</mat-icon>Periods a week</dt><dd>{{ totalPeriodsPerWeek }}</dd></div>
+        <div data-hue="green" *ngIf="freePerWeek !== null"><dt><mat-icon aria-hidden="true">coffee</mat-icon>Free a week</dt><dd>{{ freePerWeek }}</dd></div>
+        <div data-hue="violet"><dt><mat-icon aria-hidden="true">menu_book</mat-icon>Subjects</dt><dd>{{ uniqueSubjects }}</dd></div>
+        <div data-hue="indigo"><dt><mat-icon aria-hidden="true">class</mat-icon>Classes</dt><dd>{{ uniqueClasses }}</dd></div>
+      </dl>
+    </div>
 
-        <!-- Holiday row: one wide strip across all period columns -->
-        <div class="tt-cell holiday-strip"
-             *ngIf="day.holidayTitle"
-             [style.grid-column]="'span ' + periodNumbers.length"
-             [matTooltip]="day.holidayTitle">
-          <mat-icon>beach_access</mat-icon>
-          <span>Holiday — {{ day.holidayTitle }}</span>
-        </div>
+    <!-- Classes, in their board colours: tap one to light up only its periods -->
+    <div class="tt-legend" role="group" aria-label="Light up one class">
+      <button type="button" class="tt-chip" *ngFor="let c of chips" [attr.data-hue]="c.hue"
+              [attr.aria-pressed]="focus === c.key" (click)="setFocus(c.key)">
+        <i aria-hidden="true"></i>
+        <b>{{ c.label }}</b>
+        <small>{{ c.subjects }} · {{ c.count }} a week</small>
+      </button>
+      <button type="button" class="tt-chip tt-chip--all" *ngIf="focus" (click)="setFocus(focus)">
+        <mat-icon>close</mat-icon><b>Show all</b>
+      </button>
+    </div>
 
-        <!-- Normal day: render period cells -->
-        <ng-container *ngIf="!day.holidayTitle">
-          <ng-container *ngFor="let pn of periodNumbers">
-            <ng-container *ngIf="getPeriodForCell(day, pn) as p; else emptyCell">
-              <div class="tt-cell period-cell"
-                   [class.now]="p.isNow"
-                   [attr.data-color]="p.colorIndex"
-                   [matTooltip]="(p.subjectName || 'Subject') + ' — ' + (p.className || '') + ' ' + (p.sectionName || '')">
-                <div class="period-top">
-                  <span class="period-time">{{ p.startTime }} – {{ p.endTime }}</span>
-                  <span class="now-tag" *ngIf="p.isNow">Now</span>
-                </div>
-                <div class="period-class-pill">
-                  <mat-icon>class</mat-icon>
-                  <span>{{ p.className }}<span *ngIf="p.sectionName"> · {{ p.sectionName }}</span></span>
-                </div>
-                <div class="period-subject">
-                  {{ p.subjectName || 'Subject' }}<span *ngIf="p.componentLabel" class="period-component"> ({{ p.componentLabel }})</span>
-                </div>
-                <div class="period-room" *ngIf="p.roomNumber">
-                  <mat-icon>meeting_room</mat-icon>
-                  Room {{ p.roomNumber }}
-                </div>
-              </div>
-            </ng-container>
-            <ng-template #emptyCell>
-              <div class="tt-cell empty-cell">
-                <span class="free-dash">—</span>
-              </div>
-            </ng-template>
+    <div class="tt-scroll" appDragScroll>
+      <div class="tt-grid" [style.grid-template-columns]="gridCols" [class.has-focus]="!!focus">
+        <!-- Period numbers and bell times -->
+        <div class="tt-row tt-row--head" aria-hidden="true">
+          <span class="tt-corner">Day</span>
+          <ng-container *ngFor="let c of cols">
+            <span class="tt-colhead"><b><span class="tt-p">P</span>{{ c.n }}</b><small *ngIf="c.time">{{ c.time }}</small></span>
+            <span class="tt-lunch tt-lunch--head" *ngIf="lunchAfter && c.n === lunchAfter"
+                  [matTooltip]="lunchTime ? 'Lunch · ' + lunchTime : 'Lunch'"><mat-icon>restaurant</mat-icon></span>
           </ng-container>
-        </ng-container>
-      </ng-container>
+          <span class="tt-loadhead">Load</span>
+        </div>
+
+        <div class="tt-row" *ngFor="let r of rows; trackBy: trackRow" [class.is-today]="r.isToday" [class.is-holiday]="!!r.holiday">
+          <span class="tt-day">
+            <b>{{ r.short }}</b>
+            <small>{{ r.isToday ? 'Today' : dayDate(r) }}</small>
+          </span>
+
+          <!-- Holiday this week: one strip across the day -->
+          <span class="tt-off" *ngIf="r.holiday" [style.grid-column]="'span ' + (cols.length + (lunchAfter ? 1 : 0))"
+                [attr.aria-label]="r.long + ': holiday, ' + r.holiday">
+            <mat-icon aria-hidden="true">beach_access</mat-icon><b>Holiday</b><span>{{ r.holiday }}</span>
+          </span>
+
+          <ng-container *ngIf="!r.holiday">
+            <ng-container *ngFor="let c of r.cells; trackBy: trackCell">
+              <button type="button" class="tt-cell"
+                      [class.is-free]="!c.lesson" [class.is-dim]="isDim(c)" [class.is-picked]="isPicked(r, c)"
+                      [attr.data-hue]="c.lesson?.hue || null" [attr.data-state]="cellState(r, c) || null"
+                      [attr.aria-label]="cellLabel(r, c)" [attr.aria-pressed]="isPicked(r, c)" (click)="pick(r, c)">
+                <ng-container *ngIf="c.lesson as l; else freeCell">
+                  <b class="tt-cell__class">{{ l.classLabel }}</b>
+                  <b class="tt-cell__code">{{ l.code }}</b>
+                  <span class="tt-cell__subj">{{ l.subject }}</span>
+                  <small class="tt-cell__meta" *ngIf="l.room || c.showTime">
+                    <ng-container *ngIf="c.showTime">{{ cellTime(c) }}</ng-container><ng-container *ngIf="c.showTime && l.room"> · </ng-container><ng-container *ngIf="l.room">{{ roomOf(l) }}</ng-container>
+                  </small>
+                  <em class="tt-cell__extra" *ngIf="c.extra">+{{ c.extra }}</em>
+                  <span class="tt-cell__now" *ngIf="cellState(r, c) === 'now'">Now</span>
+                </ng-container>
+                <ng-template #freeCell><span class="tt-cell__free">Free</span></ng-template>
+              </button>
+              <span class="tt-lunch" *ngIf="lunchAfter && c.n === lunchAfter" aria-hidden="true"></span>
+            </ng-container>
+          </ng-container>
+
+          <!-- How full the day is; with a class lit up, that class's periods -->
+          <span class="tt-load" [attr.aria-label]="r.holiday ? r.long + ': holiday' : r.long + ': ' + r.count + ' of ' + r.slots + ' periods'">
+            <b>{{ r.holiday ? '–' : focus ? focusCount(r) : r.count }}</b>
+            <small *ngIf="!r.holiday && r.slots">of {{ r.slots }}</small>
+            <i aria-hidden="true"><s [style.width.%]="r.holiday ? 0 : loadShare(r)"></s></i>
+          </span>
+        </div>
+      </div>
     </div>
-  </mat-card>
 
-  <!-- Empty state -->
-  <mat-card class="empty-card" *ngIf="!isLoading && !hasAnyPeriods() && selectedAcademicYearId">
-    <mat-icon class="empty-icon">event_busy</mat-icon>
-    <h3>No assigned periods</h3>
-    <p>You have no timetable periods assigned for this academic year. Please contact your school admin if this seems wrong.</p>
-  </mat-card>
+    <!-- The tapped period, in full -->
+    <div class="tt-detail" *ngIf="picked as k" [attr.data-hue]="k.cell.lesson?.hue || null" aria-live="polite">
+      <span class="tt-detail__when"><b>{{ k.row.short }}</b><small>P{{ k.cell.n }}</small></span>
+      <div class="tt-detail__body" *ngIf="k.cell.lesson as l; else freeDetail">
+        <b>{{ l.subject }}</b>
+        <span>{{ l.classLabel }}<ng-container *ngIf="l.room"> · {{ roomOf(l) }}</ng-container><ng-container *ngIf="cellTime(k.cell)"> · {{ cellTime(k.cell) }}</ng-container></span>
+      </div>
+      <ng-template #freeDetail>
+        <div class="tt-detail__body">
+          <b>Free period</b>
+          <span>{{ k.row.long }}<ng-container *ngIf="cellTime(k.cell)"> · {{ cellTime(k.cell) }}</ng-container></span>
+        </div>
+      </ng-template>
+      <button type="button" class="nv-icon-btn tt-detail__close" aria-label="Close" (click)="picked = null"><mat-icon>close</mat-icon></button>
+    </div>
+    <p class="tt-hint" *ngIf="!picked"><mat-icon>touch_app</mat-icon>Tap a period to see it in full.</p>
+  </section>
 
-  <mat-card class="empty-card" *ngIf="!isLoading && !selectedAcademicYearId">
-    <mat-icon class="empty-icon">date_range</mat-icon>
-    <h3>Select an academic year</h3>
-    <p>Choose an academic year above to view your timetable.</p>
-  </mat-card>
+  <!-- Nothing to show -->
+  <div class="tt-empty" *ngIf="!isLoading && selectedAcademicYearId && !hasAnyPeriods()">
+    <mat-icon>event_busy</mat-icon>
+    <h2>No periods for you this year</h2>
+    <p>The school has not put you in the timetable for this academic year. Ask your school admin if this looks wrong.</p>
+  </div>
+
+  <div class="tt-empty" *ngIf="!isLoading && !selectedAcademicYearId">
+    <mat-icon>date_range</mat-icon>
+    <h2>Pick an academic year</h2>
+    <p>Choose a year above to see your timetable.</p>
+  </div>
 </div>

@@ -1,20 +1,11 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
-import { MatCardModule } from '@angular/material/card';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
-import { MatInputModule } from '@angular/material/input';
-import { MatButtonModule } from '@angular/material/button';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTableModule } from '@angular/material/table';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { GridNavDirective } from '../../../shared/directives/grid-nav.directive';
 import { ApiService } from '../../../core/services/api.service';
 import { GradingService } from '../../../core/services/grading.service';
@@ -67,25 +58,48 @@ interface ExamSubComponentDef {
   parentKey: string;
 }
 
+/** One column of the marks sheet. "sum" is the read-only total of a
+ *  component's sub-parts; every other kind is a box the teacher types in. */
+interface SheetCol {
+  kind: 'single' | 'comp' | 'sub' | 'sum';
+  key: string;
+  label: string;
+  /** The component a sub-part belongs to ("Theory" for "Paper 1"). */
+  parent?: string;
+  max: number;
+  pass: number;
+  comp?: ExamComponentDef;
+  sub?: ExamSubComponentDef;
+}
+
+/** The live board above the sheet. */
+interface MarksBoard {
+  total: number;
+  entered: number;
+  left: number;
+  absent: number;
+  pass: number;
+  fail: number;
+  avg: number | null;
+  high: number | null;
+  pct: number;
+  /** Five bands of the total, for the marks spread. */
+  bins: { label: string; n: number; h: number; k: 'pass' | 'fail' | 'mix' }[];
+  /** Where the pass mark sits on the spread, 0–100. */
+  passAt: number;
+}
+
 @Component({
   selector: 'app-enter-marks',
   standalone: true,
   imports: [
     CommonModule,
     FormsModule,
-    MatCardModule,
-    MatFormFieldModule,
-    MatSelectModule,
-    MatInputModule,
-    MatButtonModule,
+    RouterLink,
     MatIconModule,
-    MatTableModule,
-    MatChipsModule,
-    MatCheckboxModule,
-    MatSlideToggleModule,
+    MatTooltipModule,
     MatProgressSpinnerModule,
     MatSnackBarModule,
-    PageHeaderComponent,
     GridNavDirective,
   ],
   templateUrl: './enter-marks.component.html',
@@ -95,9 +109,15 @@ export class EnterMarksComponent implements OnInit {
   examId: string = '';
   exam: any = null;
   students: StudentMark[] = [];
-  displayedColumns: string[] = [];
+  /** Columns of the marks sheet, and the grid that lays them out. */
+  sheetCols: SheetCol[] = [];
+  gridCols = '';
   isLoading = false;
   isSaving = false;
+  loadFailed = false;
+  /** Something changed since the page opened or the last save. */
+  dirty = false;
+  savedAt: Date | null = null;
   classMap: Record<string, string> = {};
 
   /** Component columns for combined-mode exams. Empty for per-component. */
@@ -156,18 +176,23 @@ export class EnterMarksComponent implements OnInit {
 
   loadExamAndStudents(): void {
     this.isLoading = true;
+    this.loadFailed = false;
     // Load exam details by ID
     this.api.getExamById(this.examId).subscribe({
       next: (res) => {
         if (res.success && res.data) {
           this.exam = res.data;
           this.examComponents = this.resolveExamComponents(res.data);
-          this.displayedColumns = this.buildDisplayedColumns();
+          this.sheetCols = this.buildSheetCols();
+          this.gridCols = this.buildGridCols();
+        } else {
+          this.loadFailed = true;
         }
         this.loadStudents();
       },
       error: () => {
         this.isLoading = false;
+        this.loadFailed = true;
         this.snackBar.open('Failed to load exam', 'Close', { duration: 3000 });
       },
     });
@@ -204,24 +229,40 @@ export class EnterMarksComponent implements OnInit {
     });
   }
 
-  /** Column set for the marks table — adapts to combined vs per-component.
+  /** Columns of the marks sheet — adapts to combined vs per-component.
    *  When a component has sub-parts: each sub-part gets its own input column
    *  AND the component itself gets a read-only auto-sum column. */
-  private buildDisplayedColumns(): string[] {
-    if (this.examComponents.length > 0) {
-      const cols = ['rollNumber', 'name'];
-      for (const c of this.examComponents) {
-        if (c.subComponents?.length) {
-          for (const sc of c.subComponents) cols.push('subcomp_' + sc.fullKey);
-          cols.push('compsum_' + c.key);
-        } else {
-          cols.push('comp_' + c.key);
-        }
-      }
-      cols.push('total', 'status', 'remarks');
-      return cols;
+  private buildSheetCols(): SheetCol[] {
+    if (this.examComponents.length === 0) {
+      return [{ kind: 'single', key: 'marks', label: 'Marks', max: this.maxMarks, pass: this.passingMarks }];
     }
-    return ['rollNumber', 'name', 'marksObtained', 'status', 'remarks'];
+    const cols: SheetCol[] = [];
+    for (const c of this.examComponents) {
+      if (c.subComponents?.length) {
+        for (const sc of c.subComponents) {
+          cols.push({ kind: 'sub', key: sc.fullKey, label: sc.label, parent: c.label, max: sc.maxMarks, pass: sc.passingMarks, sub: sc });
+        }
+        cols.push({ kind: 'sum', key: 'sum_' + c.key, label: c.label, max: c.maxMarks, pass: c.passingMarks, comp: c });
+      } else {
+        cols.push({ kind: 'comp', key: c.key, label: c.label, max: c.maxMarks, pass: c.passingMarks, comp: c });
+      }
+    }
+    return cols;
+  }
+
+  /** Roll · student · absent · marks boxes · total · result · remarks. */
+  private buildGridCols(): string {
+    const marks = this.sheetCols.map(c => (c.kind === 'sum' ? '62px' : '78px')).join(' ');
+    return `44px minmax(150px, 1.5fr) 56px ${marks} ${this.isCombined ? '62px ' : ''}98px minmax(130px, 1.3fr)`;
+  }
+
+  /** Boxes a teacher types in on each row, plus remarks: for arrow keys. */
+  get gridNavCols(): number {
+    return this.sheetCols.filter(c => c.kind !== 'sum').length + 1;
+  }
+
+  get isLocked(): boolean {
+    return !!this.exam?.marksLocked;
   }
 
   /** Flat list of every input column — components with sub-parts contribute
@@ -632,13 +673,116 @@ export class EnterMarksComponent implements OnInit {
     this.api.enterMarks({ examId: this.examId, marks: validMarks }).subscribe({
       next: () => {
         this.isSaving = false;
+        this.dirty = false;
+        this.savedAt = new Date();
         this.snackBar.open('Marks saved successfully', 'Close', { duration: 3000 });
       },
-      error: () => {
+      error: (err) => {
         this.isSaving = false;
-        this.snackBar.open('Failed to save marks', 'Close', { duration: 3000 });
+        const why = err?.error?.message;
+        this.snackBar.open(why ? 'Could not save marks: ' + why : 'Failed to save marks', 'Close', { duration: 4000 });
       },
     });
+  }
+
+  // ── The sheet: one handler per box, whatever kind of column it is ──────
+
+  cellValue(s: StudentMark, col: SheetCol): number | null {
+    switch (col.kind) {
+      case 'single': return s.marksObtained;
+      case 'sum': return col.comp && this.hasComponentEntry(s, col.comp) ? this.componentSumFor(s, col.comp) : null;
+      default: return s.componentMarks[col.key] ?? null;
+    }
+  }
+
+  /** Green box at or above the pass mark, red below it. */
+  cellState(s: StudentMark, col: SheetCol): '' | 'pass' | 'fail' {
+    if (s.absent) return '';
+    const v = this.cellValue(s, col);
+    if (v === null || v === undefined) return '';
+    return v >= col.pass ? 'pass' : 'fail';
+  }
+
+  onCell(s: StudentMark, col: SheetCol, value: string, event: Event): void {
+    if (col.kind === 'single') this.onMarksChange(s, value, event);
+    else if (col.kind === 'comp' && col.comp) this.onComponentMarksChange(s, col.comp, value, event);
+    else if (col.kind === 'sub' && col.sub) this.onSubComponentMarksChange(s, col.sub, value, event);
+    this.dirty = true;
+  }
+
+  flipAbsent(s: StudentMark): void {
+    this.toggleAbsent(s, !s.absent);
+    this.dirty = true;
+  }
+
+  hasEntry(s: StudentMark): boolean {
+    return this.isCombined ? this.hasAnyCombinedEntry(s) : s.marksObtained !== null;
+  }
+
+  /** 'absent', 'pass', 'fail', or '' when nothing is entered yet. */
+  resultOf(s: StudentMark): '' | 'absent' | 'pass' | 'fail' {
+    if (s.absent) return 'absent';
+    if (!this.hasEntry(s)) return '';
+    const ok = this.isCombined ? this.isCombinedPassing(s) : this.isPassing(s.marksObtained);
+    return ok ? 'pass' : 'fail';
+  }
+
+  /** Counts, average and a five-band spread of totals, live as marks go in. */
+  get board(): MarksBoard {
+    const total = this.students.length;
+    let absent = 0, pass = 0, fail = 0, sum = 0, high: number | null = null;
+    const scores: number[] = [];
+    for (const s of this.students) {
+      const r = this.resultOf(s);
+      if (r === 'absent') { absent++; continue; }
+      if (!r) continue;
+      const v = this.totalFor(s);
+      scores.push(v);
+      sum += v;
+      high = high === null ? v : Math.max(high, v);
+      if (r === 'pass') pass++; else fail++;
+    }
+    const entered = scores.length + absent;
+    const max = Math.max(1, this.maxMarks), passMark = this.passingMarks;
+    const w = max / 5;
+    const raw = Array.from({ length: 5 }, (_, i) => {
+      const lo = Math.round(i * w), hi = i === 4 ? max : Math.round((i + 1) * w) - 1;
+      const n = scores.filter(v => v >= lo && v <= hi).length;
+      const k: 'pass' | 'fail' | 'mix' = hi < passMark ? 'fail' : lo >= passMark ? 'pass' : 'mix';
+      return { label: lo === hi ? `${lo}` : `${lo}–${hi}`, n, k };
+    });
+    const top = Math.max(1, ...raw.map(b => b.n));
+    return {
+      total, entered, left: total - entered, absent, pass, fail,
+      avg: scores.length ? sum / scores.length : null,
+      high,
+      pct: total ? Math.round((entered / total) * 100) : 0,
+      bins: raw.map(b => ({ ...b, h: b.n ? Math.max(8, Math.round((b.n / top) * 100)) : 0 })),
+      passAt: Math.min(100, Math.max(0, (passMark / max) * 100)),
+    };
+  }
+
+  /** "FA" from "FA1 · Kannada". */
+  get examTag(): string {
+    const round = String(this.exam?.name || '').split(/ · | — | - /)[0].trim();
+    const base = round.replace(/[\s\d]+$/, '').trim() || round;
+    const words = base.split(/\s+/).filter(Boolean);
+    if (words.length > 1) return words.map(w => w[0]).join('').slice(0, 3).toUpperCase();
+    return base.slice(0, 3).toUpperCase();
+  }
+
+  /** Show the subject only when the exam name does not already say it. */
+  get showSubject(): boolean {
+    const sub = this.getSubjectName();
+    return sub !== '-' && !String(this.exam?.name || '').toLowerCase().includes(sub.toLowerCase());
+  }
+
+  trackStudent(_: number, s: StudentMark): string {
+    return s.studentId;
+  }
+
+  trackCol(_: number, c: SheetCol): string {
+    return c.key;
   }
 
   goBack(): void {

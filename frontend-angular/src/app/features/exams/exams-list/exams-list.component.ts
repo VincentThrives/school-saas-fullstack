@@ -16,6 +16,7 @@ import { MatDialogModule, MatDialog } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { TeacherExamsComponent } from '../teacher-exams/teacher-exams.component';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SubjectService, SubjectItem } from '../../../core/services/subject.service';
@@ -44,6 +45,7 @@ import { catchError } from 'rxjs/operators';
     MatProgressSpinnerModule,
     MatSnackBarModule,
     PageHeaderComponent,
+    TeacherExamsComponent,
   ],
   templateUrl: './exams-list.component.html',
   styleUrl: './exams-list.component.scss',
@@ -133,6 +135,8 @@ export class ExamsListComponent implements OnInit {
 
   ngOnInit(): void {
     this.isTeacherMode = this.auth.currentRole === UserRole.TEACHER;
+    // Teachers get their own page (TeacherExamsComponent), which loads its own data.
+    if (this.isTeacherMode) return;
 
     // One-shot read of the school's Exam settings so Publish/Draft UI
     // and the Publish menu item only appear for schools that opted in.

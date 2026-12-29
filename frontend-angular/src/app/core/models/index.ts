@@ -991,6 +991,8 @@ export interface UpdateTopicStatusRequest {
   topicId: string;
   status: SyllabusTopicStatus;
   completionPercentage: number;
+  /** YYYY-MM-DD; sent when a topic is marked done. */
+  completedDate?: string;
 }
 
 // ── Assignments ─────────────────────────────────────────────────────────

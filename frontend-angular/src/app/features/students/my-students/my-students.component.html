@@ -1,19 +1,32 @@
-<div class="my-students-container">
-  <app-page-header
-    title="My Students"
-    subtitle="Students in the class where you are the class teacher"
-    [breadcrumbs]="[{ label: 'Dashboard', link: '/dashboard' }, { label: 'My Students' }]">
-  </app-page-header>
+<div class="nv-page ms">
+  <div class="ms-bar">
+    <nav class="ms-crumb" aria-label="Breadcrumb">
+      <a routerLink="/dashboard">Dashboard</a>
+      <mat-icon aria-hidden="true">chevron_right</mat-icon>
+      <span>My Students</span>
+    </nav>
 
-  <!-- ── Loading ── -->
-  <div class="loading-container" *ngIf="isLoading">
-    <mat-spinner diameter="36"></mat-spinner>
+    <!-- Class picker (only when the teacher is class teacher of more than one section) -->
+    <div class="ms-classes" role="tablist" aria-label="Pick a class" *ngIf="!isLoading && hasClasses && response!.classes.length > 1">
+      <button type="button" role="tab" class="ms-class" *ngFor="let c of response!.classes; let i = index"
+              [class.is-on]="c === selectedClass" [attr.aria-selected]="c === selectedClass" (click)="selectClass(i)">
+        <b>{{ classLabel(c) }}</b><small>{{ c.students.length }}</small>
+      </button>
+    </div>
   </div>
 
+  <header class="ms-top" *ngIf="isLoading || !hasClasses">
+    <h1>My Students</h1>
+    <p>Students in the class where you are the class teacher</p>
+  </header>
+
+  <!-- ── Loading ── -->
+  <div class="nv-loading" *ngIf="isLoading"><mat-spinner diameter="36"></mat-spinner></div>
+
   <!-- ── Not a class teacher ── -->
-  <mat-card class="empty-card" *ngIf="!isLoading && response && !response.classTeacher">
-    <mat-icon class="empty-icon">school</mat-icon>
-    <h3>You are not a class teacher</h3>
+  <section class="ms-empty" *ngIf="!isLoading && response && !response.classTeacher">
+    <span class="ms-empty__icon"><mat-icon>school</mat-icon></span>
+    <h2>You are not a class teacher</h2>
     <p *ngIf="response.reason === 'NO_PROFILE'">
       Your login isn't linked to a staff record yet. Ask your school admin to set you up in <strong>Employees</strong>.
     </p>
@@ -22,116 +35,117 @@
       <strong>Class Teacher</strong>. Ask your school admin to set you as the Class Teacher
       for a section on the <strong>Teacher Assignments</strong> page.
     </p>
-  </mat-card>
+  </section>
 
   <!-- ── Class teacher view ── -->
-  <ng-container *ngIf="!isLoading && hasClasses">
-    <!-- Class picker (only shown when teacher is class teacher of multiple sections) -->
-    <mat-card class="filter-card" *ngIf="response!.classes.length > 1">
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>Class</mat-label>
-        <mat-select [(ngModel)]="selectedClassIndex">
-          <mat-option *ngFor="let c of response!.classes; let i = index" [value]="i">
-            {{ classLabel(c) }} ({{ c.students.length }} student{{ c.students.length === 1 ? '' : 's' }})
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
-    </mat-card>
+  <ng-container *ngIf="!isLoading && hasClasses && selectedClass as cls">
+    <!-- ── Title, the class at a glance and birthdays, in one card ── -->
+    <section class="ms-hero" aria-label="Your class">
+      <div class="ms-hero__main">
+        <span class="ms-hero__badge" aria-hidden="true">
+          <b>{{ cls.className || 'Class' }}</b>
+          <small *ngIf="cls.sectionName">{{ cls.sectionName }}</small>
+        </span>
+        <div class="ms-hero__name">
+          <h1>My Students</h1>
+          <p>
+            <span class="ms-role"><mat-icon>verified</mat-icon>Class Teacher</span>
+            <span class="ms-hero__cls">{{ cls.className || 'Class' }}<ng-container *ngIf="cls.sectionName"> — {{ cls.sectionName }}</ng-container></span>
+            <span *ngIf="cls.academicYearLabel">{{ cls.academicYearLabel }}</span>
+          </p>
+        </div>
 
-    <!-- Header chip when there's only one class -->
-    <mat-card class="header-card" *ngIf="response!.classes.length === 1 && selectedClass">
-      <div class="header-left">
-        <mat-icon class="header-icon">school</mat-icon>
-        <div>
-          <h3 class="header-title">{{ selectedClass.className }}<span *ngIf="selectedClass.sectionName"> — {{ selectedClass.sectionName }}</span></h3>
-          <span class="header-meta" *ngIf="selectedClass.academicYearLabel">{{ selectedClass.academicYearLabel }}</span>
+        <div class="ms-hero__mix" *ngIf="rows.length">
+          <p class="ms-hero__total">
+            <span><b>{{ rows.length }}</b> {{ rows.length === 1 ? 'student' : 'students' }}</span>
+            <span class="ms-split__keys">
+              <span class="is-m">{{ count('m') }} boys</span>
+              <span class="is-f">{{ count('f') }} girls</span>
+              <span class="is-o" *ngIf="count('o')">{{ count('o') }} other</span>
+              <span class="is-x" *ngIf="count('')">{{ count('') }} not set</span>
+            </span>
+          </p>
+          <div class="ms-split" role="img"
+               [attr.aria-label]="count('m') + ' boys, ' + count('f') + ' girls' + (count('o') ? ', ' + count('o') + ' other' : '') + (count('') ? ', ' + count('') + ' not set' : '')">
+            <i class="is-m" [style.width.%]="share('m')"></i>
+            <i class="is-f" [style.width.%]="share('f')"></i>
+            <i class="is-o" [style.width.%]="share('o')"></i>
+            <i class="is-x" [style.width.%]="share('')"></i>
+          </div>
         </div>
       </div>
-      <span class="chip chip-role"><mat-icon class="mini">verified</mat-icon> Class Teacher</span>
-    </mat-card>
 
-    <mat-card class="table-card" *ngIf="selectedClass">
-      <div class="table-header">
-        <h3>
-          Students
-          <span class="count-badge">
-            {{ filteredStudents.length }}<span *ngIf="searchQuery"> of {{ selectedClass.students.length }}</span>
+      <!-- Birthdays this week -->
+      <div class="ms-bday" *ngIf="birthdays.length" aria-label="Birthdays this week" role="group">
+        <b class="ms-bday__title"><span class="ms-bday__icon"><mat-icon>cake</mat-icon></span>Birthdays this week</b>
+        <ul>
+          <li *ngFor="let r of birthdays" [class.is-today]="r.bdayIn === 0">
+            <a [routerLink]="['/my-students', r.s.studentId]">
+              <span class="ms-av" [attr.data-hue]="r.hue">{{ r.initial }}</span>
+              <span>{{ r.name }}<small> · {{ bdayText(r) }}<ng-container *ngIf="r.age !== null && r.bdayIn === 0"> · turns {{ r.age }}</ng-container></small></span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ── The students ── -->
+    <section class="ms-list" aria-label="Students">
+      <div class="ms-tools">
+        <h2>Students <span class="ms-count">{{ filteredRows.length }}<ng-container *ngIf="isFiltered"> of {{ rows.length }}</ng-container></span></h2>
+
+        <div class="ms-filter" role="group" aria-label="Show">
+          <button type="button" [class.is-on]="genderFilter === 'all'" [attr.aria-pressed]="genderFilter === 'all'" (click)="genderFilter = 'all'">All</button>
+          <button type="button" [class.is-on]="genderFilter === 'm'" [attr.aria-pressed]="genderFilter === 'm'" (click)="genderFilter = 'm'">Boys <small>{{ count('m') }}</small></button>
+          <button type="button" [class.is-on]="genderFilter === 'f'" [attr.aria-pressed]="genderFilter === 'f'" (click)="genderFilter = 'f'">Girls <small>{{ count('f') }}</small></button>
+          <button type="button" *ngIf="count('o')" [class.is-on]="genderFilter === 'o'" [attr.aria-pressed]="genderFilter === 'o'" (click)="genderFilter = 'o'">Other <small>{{ count('o') }}</small></button>
+        </div>
+
+        <label class="ms-search">
+          <mat-icon aria-hidden="true">search</mat-icon>
+          <input type="search" [(ngModel)]="searchQuery" placeholder="Name, admission or roll no." aria-label="Search students">
+          <button type="button" *ngIf="searchQuery" (click)="searchQuery = ''" aria-label="Clear search"><mat-icon>close</mat-icon></button>
+        </label>
+      </div>
+
+      <div class="ms-head" aria-hidden="true">
+        <span>Roll No</span><span>Student</span><span>Gender</span><span>Date of birth</span><span>Parent</span>
+      </div>
+
+      <ul class="ms-rows" *ngIf="filteredRows.length; else noRows">
+        <li class="ms-row" *ngFor="let r of filteredRows; trackBy: trackRow" [class.is-bday]="r.bdayIn === 0">
+          <span class="ms-roll"><small>Roll</small>{{ r.roll }}</span>
+          <span class="ms-who">
+            <span class="ms-av" [attr.data-hue]="r.hue">{{ r.initial }}</span>
+            <span class="ms-who__text">
+              <a class="ms-name" [routerLink]="['/my-students', r.s.studentId]">{{ r.name }}</a>
+              <code>{{ r.s.admissionNumber }}</code>
+            </span>
           </span>
-        </h3>
+          <span class="ms-gender" [attr.data-g]="r.gender">{{ r.genderText }}</span>
+          <span class="ms-dob">
+            {{ r.dob }}<small *ngIf="r.age !== null"> · {{ r.age }} yrs</small>
+            <em *ngIf="r.bdayIn === 0"><mat-icon>cake</mat-icon>Today</em>
+          </span>
+          <span class="ms-parent">
+            <b *ngIf="r.s.parentName">{{ r.s.parentName }}</b>
+            <a *ngIf="r.s.parentPhone" [href]="phoneHref(r.s.parentPhone)" [attr.aria-label]="'Call ' + (r.s.parentName || 'parent') + ', ' + r.s.parentPhone">
+              <mat-icon>call</mat-icon>{{ r.s.parentPhone }}
+            </a>
+            <span *ngIf="!r.s.parentName && !r.s.parentPhone">—</span>
+          </span>
+          <mat-icon class="ms-chev" aria-hidden="true">chevron_right</mat-icon>
+        </li>
+      </ul>
 
-        <mat-form-field appearance="outline" class="search-field">
-          <mat-label>Search</mat-label>
-          <mat-icon matPrefix>search</mat-icon>
-          <input matInput [(ngModel)]="searchQuery" placeholder="Name, admission or roll no.">
-          <button mat-icon-button matSuffix *ngIf="searchQuery" type="button" (click)="searchQuery = ''">
-            <mat-icon>close</mat-icon>
-          </button>
-        </mat-form-field>
-      </div>
-
-      <!-- Mobile cards (< 600px) -->
-      <div class="responsive-cards">
-        <div class="r-card" *ngFor="let s of filteredStudents">
-          <div class="r-card__header">
-            <span class="r-card__title">{{ s.firstName }} {{ s.lastName }}</span>
-            <span class="r-card__pill">#{{ s.rollNumber || s.admissionNumber || '-' }}</span>
-          </div>
-          <div class="r-card__rows">
-            <div class="row"><label>Admission</label><span class="value"><code>{{ s.admissionNumber }}</code></span></div>
-            <div class="row"><label>Gender</label><span class="value">{{ s.gender || '—' }}</span></div>
-            <div class="row"><label>Date of birth</label><span class="value">{{ formatDate(s.dateOfBirth) }}</span></div>
-            <div class="row" *ngIf="parentLine(s)"><label>Parent</label><span class="value">{{ parentLine(s) }}</span></div>
-          </div>
-        </div>
-      </div>
-
-      <table mat-table [dataSource]="filteredStudents" class="students-table responsive-table">
-        <ng-container matColumnDef="rollNumber">
-          <th mat-header-cell *matHeaderCellDef>Roll No</th>
-          <td mat-cell *matCellDef="let s">{{ s.rollNumber || s.admissionNumber || '-' }}</td>
-        </ng-container>
-
-        <ng-container matColumnDef="name">
-          <th mat-header-cell *matHeaderCellDef>Student Name</th>
-          <td mat-cell *matCellDef="let s">
-            <div class="student-cell">
-              <div class="student-avatar">{{ studentInitial(s) }}</div>
-              <span class="student-name">{{ studentName(s) }}</span>
-            </div>
-          </td>
-        </ng-container>
-
-        <ng-container matColumnDef="admissionNumber">
-          <th mat-header-cell *matHeaderCellDef>Admission No</th>
-          <td mat-cell *matCellDef="let s"><code>{{ s.admissionNumber }}</code></td>
-        </ng-container>
-
-        <ng-container matColumnDef="gender">
-          <th mat-header-cell *matHeaderCellDef>Gender</th>
-          <td mat-cell *matCellDef="let s">{{ s.gender || '—' }}</td>
-        </ng-container>
-
-        <ng-container matColumnDef="dob">
-          <th mat-header-cell *matHeaderCellDef>DOB</th>
-          <td mat-cell *matCellDef="let s">{{ formatDate(s.dateOfBirth) }}</td>
-        </ng-container>
-
-        <ng-container matColumnDef="parent">
-          <th mat-header-cell *matHeaderCellDef>Parent</th>
-          <td mat-cell *matCellDef="let s">{{ parentLine(s) }}</td>
-        </ng-container>
-
-        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-        <tr mat-row *matRowDef="let row; columns: displayedColumns;"
-            class="clickable-row" (click)="openStudent(row)"></tr>
-
-        <tr class="mat-row" *matNoDataRow>
-          <td class="mat-cell no-data-cell" [attr.colspan]="displayedColumns.length">
-            <ng-container *ngIf="searchQuery">No students matching "<strong>{{ searchQuery }}</strong>"</ng-container>
-            <ng-container *ngIf="!searchQuery">No students in this class &amp; section yet</ng-container>
-          </td>
-        </tr>
-      </table>
-    </mat-card>
+      <ng-template #noRows>
+        <p class="ms-none">
+          <mat-icon>person_search</mat-icon>
+          <span *ngIf="searchQuery">No students matching "<strong>{{ searchQuery }}</strong>"</span>
+          <span *ngIf="!searchQuery && isFiltered">No students in this group</span>
+          <span *ngIf="!isFiltered">No students in this class &amp; section yet</span>
+        </p>
+      </ng-template>
+    </section>
   </ng-container>
 </div>

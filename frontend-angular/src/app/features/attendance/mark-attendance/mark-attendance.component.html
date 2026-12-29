@@ -1,473 +1,274 @@
-<div class="mark-attendance-container">
-  <!-- Back lives in the page header's secondary action slot — sits
-       top-right of the title row instead of taking its own row above. -->
-  <app-page-header
-    title="Mark Attendance"
-    subtitle="Record daily attendance for students"
-    [breadcrumbs]="[
-      { label: 'Dashboard', link: '/dashboard' },
-      { label: 'Attendance' },
-      { label: 'Mark Attendance' }
-    ]"
-    secondaryActionLabel="Back"
-    secondaryActionIcon="arrow_back"
-    (secondaryActionClick)="goBack()"
-  ></app-page-header>
-
-  <!-- Filters -->
-  <mat-card class="filters-card">
-    <mat-card-content>
-      <div class="filters-row">
-        <mat-form-field appearance="outline" class="filter-field">
-          <mat-label>Academic Year</mat-label>
-          <mat-select [(ngModel)]="selectedAcademicYearId" (selectionChange)="onAcademicYearChange()">
-            <mat-option *ngFor="let ay of academicYears" [value]="ay.academicYearId">
-              {{ ay.label }} {{ ay.current ? '(Current)' : '' }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field appearance="outline" class="filter-field">
-          <mat-label>Class</mat-label>
-          <mat-select [(ngModel)]="selectedClassId" [disabled]="!selectedAcademicYearId" (selectionChange)="onClassChange()">
-            <mat-option *ngFor="let cls of classes" [value]="cls.classId">
-              {{ cls.name }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field appearance="outline" class="filter-field">
-          <mat-label>Section</mat-label>
-          <mat-select [(ngModel)]="selectedSectionId"
-                      [disabled]="!selectedClassId"
-                      (selectionChange)="onSectionChange()">
-            <mat-option *ngFor="let sec of sections" [value]="sec.sectionId">
-              {{ sec.name }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field appearance="outline" class="filter-field">
-          <mat-label>Date</mat-label>
-          <input matInput [matDatepicker]="picker" [(ngModel)]="selectedDate" [max]="today" (dateChange)="onDateChange()">
-          <mat-datepicker-toggle matIconSuffix [for]="picker"></mat-datepicker-toggle>
-          <mat-datepicker #picker></mat-datepicker>
-        </mat-form-field>
-
-        <!-- Load Students button retired — picking AY + class + section
-             + date auto-loads the roster the moment every gate clears
-             (see maybeAutoLoadStudents). A small inline spinner
-             elsewhere on the page covers the "loading" feedback the
-             button used to provide. -->
-        <div class="load-status" *ngIf="isLoading">
-          <mat-spinner diameter="20"></mat-spinner>
-          <span>Loading students…</span>
-        </div>
-      </div>
-    </mat-card-content>
-  </mat-card>
-
-  <!-- Holiday Banner — "Mark attendance anyway" escape hatch covers
-       Sunday makeup classes, exam days on gazetted holidays, and
-       lets testers mark on a day that's normally off. Hidden once
-       the admin overrides so the roster + summary take over. -->
-  <div class="holiday-banner" *ngIf="isHoliday && !overrideDayBlock">
-    <mat-icon class="holiday-banner-icon">beach_access</mat-icon>
-    <div class="holiday-banner-text">
-      <h3>Holiday - {{ holidayTitle }}</h3>
-      <p>Attendance is normally not marked on this day. If school was open (makeup class, exam, event), you can still record it.</p>
-      <button mat-stroked-button class="mark-anyway-btn" (click)="markAnyway()">
-        <mat-icon>edit_calendar</mat-icon>
-        Mark attendance anyway
-      </button>
-    </div>
-  </div>
-
-  <!-- "Timetable not configured" Banner — fires when no timetable doc
-       exists for the chosen (class, section, year). Attendance can't be
-       gated until the school sets one up; pointer to the Timetables
-       page nudges the admin to the right place. No "Mark anyway" here
-       intentionally — a missing timetable is a setup problem, not a
-       "we're open on Sunday" case. -->
-  <div class="holiday-banner" *ngIf="noTimetableConfigured && !isHoliday">
-    <mat-icon class="holiday-banner-icon">schedule</mat-icon>
-    <div class="holiday-banner-text">
-      <h3>Timetable not configured</h3>
-      <p>This class–section has no timetable for the selected academic year. Create one from the Timetables page before marking attendance.</p>
-    </div>
-  </div>
-
-  <!-- "No periods scheduled" Banner — fires when the section's
-       timetable has zero periods for the picked day-of-week. Typically
-       a Sunday on a Mon-Sat timetable, but also covers half-day grades
-       skipping a weekday. Same "Mark anyway" escape hatch as the
-       holiday banner. -->
-  <div class="holiday-banner"
-       *ngIf="noPeriodsToday && !isHoliday && !noTimetableConfigured && !overrideDayBlock">
-    <mat-icon class="holiday-banner-icon">event_busy</mat-icon>
-    <div class="holiday-banner-text">
-      <h3>No class scheduled on {{ noPeriodsDayLabel }}</h3>
-      <p>The timetable has no periods for this day. If school was open (makeup class, exam, event), you can still record attendance.</p>
-      <button mat-stroked-button class="mark-anyway-btn" (click)="markAnyway()">
-        <mat-icon>edit_calendar</mat-icon>
-        Mark attendance anyway
-      </button>
-    </div>
-  </div>
-
-  <!-- Weekly-off Banner — fires when the picked class has today's
-       day-of-week in its weeklyOffDays (LKG on Saturday, etc.). No
-       "Mark anyway" hatch here — the block is structural, not a
-       schedule quirk. If a school genuinely needs to mark this class
-       today, they should clear the class's weekly-off in Class Edit
-       instead of side-stepping per-day. -->
-  <div class="holiday-banner class-off-banner"
-       *ngIf="isClassOffToday && !isHoliday && !noPeriodsToday && !noTimetableConfigured">
-    <mat-icon class="holiday-banner-icon">event_busy</mat-icon>
-    <div class="holiday-banner-text">
-      <h3>Weekly off — {{ classOffDayLabel }}</h3>
-      <p>
-        This class is configured as off on {{ classOffDayLabel }}s.
-        No attendance to mark. Edit the class if this needs to change.
-      </p>
-    </div>
-  </div>
-
-  <!-- Optional "override on" hint chip — reminds the admin that they
-       chose to mark on a non-working day, and lets them back out with
-       one click if they clicked "Mark anyway" by mistake. Hidden once
-       attendance has been saved for the day (nothing to back out of at
-       that point — the post-save summary card takes over). -->
-  <div class="override-strip"
-       *ngIf="overrideDayBlock && (isHoliday || noPeriodsToday) && !attendanceSaved">
-    <mat-icon>info</mat-icon>
-    <span>
-      <ng-container *ngIf="isHoliday">
-        Marking on a holiday ({{ holidayTitle }}).
-      </ng-container>
-      <ng-container *ngIf="!isHoliday && noPeriodsToday">
-        Marking on {{ noPeriodsDayLabel }} — no timetable for this day.
-      </ng-container>
-      <em *ngIf="overrideReason" class="override-strip-reason">
-        Reason: <strong>{{ overrideReason }}</strong>
-      </em>
-    </span>
-    <button mat-button class="override-strip-cancel" (click)="cancelOverride()">
-      <mat-icon>close</mat-icon>
-      Back
+<div class="nv-page ma">
+  <div class="ma-bar">
+    <nav class="ma-crumb" aria-label="Breadcrumb">
+      <a routerLink="/dashboard">Dashboard</a>
+      <mat-icon aria-hidden="true">chevron_right</mat-icon>
+      <a routerLink="/attendance">Attendance</a>
+      <mat-icon aria-hidden="true">chevron_right</mat-icon>
+      <span>Mark Attendance</span>
+    </nav>
+    <!-- Back goes to wherever the user came from (class list, dashboard, report). -->
+    <button type="button" class="ma-back" (click)="goBack()" aria-label="Back">
+      <mat-icon>arrow_back</mat-icon><span>Back</span>
     </button>
   </div>
 
-  <!-- Quick Actions & Summary — visible when a roster is loaded and the
-       admin is in an editable state (not on a blocked day unless they
-       explicitly overrode, and no post-save summary showing). -->
-  <mat-card class="actions-card"
-            *ngIf="studentsLoaded && students.length > 0 && !isDayBlockedAndNotOverridden && !attendanceSaved">
-    <mat-card-content>
-      <div class="actions-row">
-        <div class="quick-actions">
-          <span class="section-label">Quick Actions</span>
-          <button mat-stroked-button class="mark-all-btn" (click)="markAllPresent()">
-            <mat-icon>check_circle</mat-icon>
-            Mark All Present
+  <!-- ═══ Which class and which day ═══ -->
+  <section class="ma-scope" aria-label="Class and date">
+    <div class="ma-field">
+      <span>Year</span>
+      <mat-select class="nv-select" panelClass="nv-select-panel" aria-label="Academic year"
+                  [(ngModel)]="selectedAcademicYearId" (selectionChange)="onAcademicYearChange()">
+        <mat-option *ngFor="let ay of academicYears" [value]="ay.academicYearId">{{ ay.label }}{{ ay.current ? ' (Current)' : '' }}</mat-option>
+      </mat-select>
+    </div>
+
+    <div class="ma-field">
+      <span>Class</span>
+      <mat-select class="nv-select" panelClass="nv-select-panel" aria-label="Class" placeholder="Pick a class"
+                  [(ngModel)]="selectedClassId" [disabled]="!selectedAcademicYearId" (selectionChange)="onClassChange()">
+        <mat-option *ngFor="let cls of classes" [value]="cls.classId">{{ cls.name }}</mat-option>
+      </mat-select>
+    </div>
+
+    <div class="ma-field">
+      <span>Section</span>
+      <mat-select class="nv-select" panelClass="nv-select-panel" aria-label="Section" placeholder="Pick a section"
+                  [(ngModel)]="selectedSectionId" [disabled]="!selectedClassId" (selectionChange)="onSectionChange()">
+        <mat-option *ngFor="let sec of sections" [value]="sec.sectionId">{{ sec.name }}</mat-option>
+      </mat-select>
+    </div>
+
+    <div class="ma-date" role="group" aria-label="Date">
+      <button type="button" class="ma-date__nav" (click)="shiftDay(-1)" aria-label="Previous day">
+        <mat-icon>chevron_left</mat-icon>
+      </button>
+      <div class="ma-date__wrap">
+        <button type="button" class="ma-date__btn" (click)="picker.open()" [attr.aria-label]="'Date: ' + dateText + '. Change'">
+          <mat-icon>calendar_month</mat-icon>
+          <span>{{ dateText }}</span>
+          <small *ngIf="isToday">Today</small>
+        </button>
+        <input class="ma-date__input" tabindex="-1" aria-hidden="true" [matDatepicker]="picker" [max]="today"
+               [(ngModel)]="selectedDate" (dateChange)="onDateChange()">
+        <mat-datepicker #picker></mat-datepicker>
+      </div>
+      <button type="button" class="ma-date__nav" (click)="shiftDay(1)" [disabled]="isToday" aria-label="Next day">
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+    </div>
+  </section>
+
+  <!-- ═══ Days with no attendance ═══ -->
+
+  <!-- Holiday — "Mark attendance anyway" covers Sunday makeup classes,
+       exam days on holidays, and events. Hidden once overridden. -->
+  <section class="ma-notice" data-tone="holiday" *ngIf="isHoliday && !overrideDayBlock">
+    <span class="ma-notice__icon"><mat-icon>beach_access</mat-icon></span>
+    <div class="ma-notice__text">
+      <h2>Holiday: {{ holidayTitle }}</h2>
+      <p>Attendance is normally not marked on this day. If school was open (makeup class, exam, event), you can still record it.</p>
+    </div>
+    <button type="button" class="nv-btn nv-btn--outline" (click)="markAnyway()">
+      <mat-icon>edit_calendar</mat-icon>Mark attendance anyway
+    </button>
+  </section>
+
+  <!-- No timetable for this class-section and year. No "Mark anyway":
+       a missing timetable is a setup problem, not a "we're open" case. -->
+  <section class="ma-notice" data-tone="setup" *ngIf="noTimetableConfigured && !isHoliday">
+    <span class="ma-notice__icon"><mat-icon>schedule</mat-icon></span>
+    <div class="ma-notice__text">
+      <h2>Timetable not configured</h2>
+      <p>This class–section has no timetable for the selected academic year. Create one from the Timetables page before marking attendance.</p>
+    </div>
+  </section>
+
+  <!-- The timetable has no periods on this weekday (a Sunday on a
+       Mon–Sat timetable). Same "Mark anyway" as a holiday. -->
+  <section class="ma-notice" data-tone="off"
+           *ngIf="noPeriodsToday && !isHoliday && !noTimetableConfigured && !overrideDayBlock">
+    <span class="ma-notice__icon"><mat-icon>event_busy</mat-icon></span>
+    <div class="ma-notice__text">
+      <h2>No class scheduled on {{ noPeriodsDayLabel }}</h2>
+      <p>The timetable has no periods for this day. If school was open (makeup class, exam, event), you can still record attendance.</p>
+    </div>
+    <button type="button" class="nv-btn nv-btn--outline" (click)="markAnyway()">
+      <mat-icon>edit_calendar</mat-icon>Mark attendance anyway
+    </button>
+  </section>
+
+  <!-- The class's weekly off day (LKG on Saturday, etc.). No "Mark
+       anyway": change the class's weekly off in Class Edit instead. -->
+  <section class="ma-notice" data-tone="off"
+           *ngIf="isClassOffToday && !isHoliday && !noPeriodsToday && !noTimetableConfigured">
+    <span class="ma-notice__icon"><mat-icon>event_busy</mat-icon></span>
+    <div class="ma-notice__text">
+      <h2>Weekly off — {{ classOffDayLabel }}</h2>
+      <p>This class is configured as off on {{ classOffDayLabel }}s. No attendance to mark. Edit the class if this needs to change.</p>
+    </div>
+  </section>
+
+  <!-- Reminder that "Mark anyway" is on, with a way back out. Hidden
+       once saved (the saved card takes over). -->
+  <div class="ma-override" *ngIf="overrideDayBlock && (isHoliday || noPeriodsToday) && !attendanceSaved">
+    <mat-icon>info</mat-icon>
+    <span>
+      <ng-container *ngIf="isHoliday">Marking on a holiday ({{ holidayTitle }}).</ng-container>
+      <ng-container *ngIf="!isHoliday && noPeriodsToday">Marking on {{ noPeriodsDayLabel }} — no timetable for this day.</ng-container>
+      <em *ngIf="overrideReason"> Reason: <strong>{{ overrideReason }}</strong></em>
+    </span>
+    <button type="button" class="nv-btn nv-btn--sm" (click)="cancelOverride()">
+      <mat-icon>close</mat-icon>Back
+    </button>
+  </div>
+
+  <div class="nv-loading" *ngIf="isLoading"><mat-spinner diameter="36"></mat-spinner></div>
+
+  <!-- ═══ The register ═══
+       Hidden on a blocked day until "Mark anyway", and after saving. -->
+  <section class="ma-sheet" *ngIf="studentsLoaded && !isLoading && !isDayBlockedAndNotOverridden && !attendanceSaved">
+    <header class="ma-sheet__head">
+      <div class="ma-sheet__title">
+        <h1>{{ scopeTitle }}</h1>
+        <p>{{ dateText }} · {{ students.length }} {{ students.length === 1 ? 'student' : 'students' }}<span *ngIf="editMode" class="ma-editing">Editing saved attendance</span></p>
+      </div>
+      <div class="ma-sheet__tools" *ngIf="students.length > 0">
+        <label class="nv-search ma-search">
+          <mat-icon>search</mat-icon>
+          <input class="nv-input" type="search" placeholder="Find a student" [(ngModel)]="search" aria-label="Find a student by name or roll number">
+        </label>
+        <button type="button" class="nv-btn ma-allp" (click)="markAllPresent()">
+          <mat-icon>done_all</mat-icon>Mark all present
+        </button>
+      </div>
+    </header>
+
+    <ul class="ma-list" *ngIf="students.length > 0">
+      <li class="ma-row" *ngFor="let s of visibleStudents; trackBy: trackStudent"
+          [class.is-absent]="!s.unmarked && s.status === 'ABSENT'" [class.is-noting]="noteOpen(s)">
+        <span class="ma-av" [attr.data-hue]="hueOf(s)" aria-hidden="true">{{ s.firstName.charAt(0) || 'S' }}</span>
+
+        <div class="ma-who">
+          <b>{{ fullName(s) }}</b>
+          <small>
+            <span *ngIf="s.rollNumber">Roll {{ s.rollNumber }}</span>
+            <span class="ma-late" *ngIf="isLate(s)"><mat-icon>schedule</mat-icon>{{ punchTimeLabel(s) }}</span>
+          </small>
+        </div>
+
+        <div class="ma-pick" role="group" [attr.aria-label]="'Attendance for ' + fullName(s)">
+          <button type="button" *ngFor="let opt of statusOptions" [class]="'is-' + opt.value.toLowerCase()"
+                  [class.is-on]="isPicked(s, opt.value)" [class.is-ghost]="s.unmarked && isPicked(s, opt.value)"
+                  [attr.aria-pressed]="isPicked(s, opt.value) && !s.unmarked" [attr.aria-label]="opt.label" (click)="setStatus(s, opt.value)"
+                  [title]="s.unmarked && isPicked(s, opt.value) ? 'Not marked yet: saved as Present' : opt.label">
+            <mat-icon>{{ opt.icon }}</mat-icon><span>{{ opt.label }}</span>
           </button>
         </div>
 
-        <div class="summary-chips">
-          <mat-chip-set>
-            <mat-chip class="chip-present">
-              <mat-icon>check_circle</mat-icon>
-              Present: {{ summary.present }}
-            </mat-chip>
-            <mat-chip class="chip-absent">
-              <mat-icon>cancel</mat-icon>
-              Absent: {{ summary.absent }}
-            </mat-chip>
-            <mat-chip class="chip-unmarked" *ngIf="summary.unmarked > 0"
-                      matTooltip="Not yet marked (no biometric scan and no teacher pick)">
-              <mat-icon>help_outline</mat-icon>
-              Unmarked: {{ summary.unmarked }}
-            </mat-chip>
-            <!-- Late is a sub-count of Present now — student still
-                 attended, just after the cutoff. Only surfaces for
-                 biometric-enabled tenants (nobody else has a Late
-                 signal to report on) AND only when at least one kid
-                 was tardy today. -->
-            <mat-chip class="chip-late" *ngIf="biometricTerminalOn && summary.late > 0">
-              <mat-icon>schedule</mat-icon>
-              of which {{ summary.late }} late
-            </mat-chip>
-            <!-- Half Day chip hidden — no live source. Uncomment when
-                 a teacher-set Half Day workflow is introduced.
-            <mat-chip class="chip-halfday" *ngIf="biometricTerminalOn">
-              <mat-icon>hourglass_bottom</mat-icon>
-              Half Day: {{ summary.halfDay }}
-            </mat-chip>
-            -->
-          </mat-chip-set>
-        </div>
-      </div>
-    </mat-card-content>
-  </mat-card>
+        <button type="button" class="ma-note-btn" (click)="toggleNote(s)" [class.has-note]="!!s.remarks"
+                [attr.aria-expanded]="noteOpen(s)" [attr.aria-label]="'Note for ' + fullName(s)">
+          <mat-icon>{{ s.remarks ? 'sticky_note_2' : 'edit_note' }}</mat-icon>
+        </button>
+        <input class="nv-input ma-note" [(ngModel)]="s.remarks" placeholder="Add remarks…" [attr.aria-label]="'Remarks for ' + fullName(s)">
+      </li>
+    </ul>
 
-  <!-- Loading Spinner -->
-  <div class="loading-container" *ngIf="isLoading">
-    <mat-spinner diameter="40"></mat-spinner>
-  </div>
+    <p class="ma-nomatch" *ngIf="students.length > 0 && visibleStudents.length === 0">
+      No student matches “{{ search }}”. <button type="button" (click)="search = ''">Show everyone</button>
+    </p>
+    <p class="ma-nomatch" *ngIf="students.length === 0">No students found in this class/section</p>
 
-  <!-- Students Table — hidden when the day is blocked and the admin
-       hasn't overridden (or has clicked Back), so cancelling the
-       "Mark anyway" flow returns to the banner cleanly. -->
-  <mat-card class="table-card"
-            *ngIf="studentsLoaded && !isLoading && !isDayBlockedAndNotOverridden && !attendanceSaved">
-    <!-- Mobile cards (< 600px): each student is a self-contained card with status radios. -->
-    <div class="responsive-cards">
-      <div class="r-card" *ngFor="let student of students">
-        <div class="r-card__header">
-          <div class="r-card__title">
-            <span class="student-avatar" style="margin-right:8px;">{{ student.firstName?.charAt(0) || 'S' }}</span>
-            {{ student.firstName }} {{ student.lastName }}
-          </div>
-          <span class="r-card__pill">#{{ student.rollNumber }}</span>
-        </div>
-        <div class="status-cell">
-          <mat-radio-group
-            [value]="statusRadioValue(student.status)"
-            (change)="onStatusRadioChange(student, $event.value)"
-            class="status-radio-group"
-          >
-            <mat-radio-button
-              *ngFor="let opt of statusOptions"
-              [value]="opt.value"
-              class="status-radio"
-              [class]="'status-' + opt.value.toLowerCase()"
-            >
-              {{ opt.label }}
-            </mat-radio-button>
-          </mat-radio-group>
-          <span class="late-badge" *ngIf="isLate(student)">
-            <mat-icon>schedule</mat-icon>
-            {{ punchTimeLabel(student) }}
-          </span>
-        </div>
-        <mat-form-field appearance="outline" class="remarks-field" style="width:100%;">
-          <input matInput [(ngModel)]="student.remarks" placeholder="Add remarks...">
-        </mat-form-field>
-      </div>
-    </div>
-
-    <table mat-table [dataSource]="students" class="attendance-table responsive-table">
-      <!-- Roll Number Column -->
-      <ng-container matColumnDef="rollNumber">
-        <th mat-header-cell *matHeaderCellDef>Roll No</th>
-        <td mat-cell *matCellDef="let student">{{ student.rollNumber }}</td>
-      </ng-container>
-
-      <!-- Name Column -->
-      <ng-container matColumnDef="name">
-        <th mat-header-cell *matHeaderCellDef>Student Name</th>
-        <td mat-cell *matCellDef="let student">
-          <div class="student-name">
-            <div class="student-avatar">{{ student.firstName?.charAt(0) || 'S' }}</div>
-            {{ student.firstName }} {{ student.lastName }}
-          </div>
-        </td>
-      </ng-container>
-
-      <!-- Status Column -->
-      <ng-container matColumnDef="status">
-        <th mat-header-cell *matHeaderCellDef>Status</th>
-        <td mat-cell *matCellDef="let student">
-          <div class="status-cell">
-            <mat-radio-group
-              [value]="statusRadioValue(student.status)"
-              (change)="onStatusRadioChange(student, $event.value)"
-              class="status-radio-group"
-            >
-              <mat-radio-button
-                *ngFor="let opt of statusOptions"
-                [value]="opt.value"
-                class="status-radio"
-                [class]="'status-' + opt.value.toLowerCase()"
-              >
-                {{ opt.label }}
-              </mat-radio-button>
-            </mat-radio-group>
-            <span class="late-badge" *ngIf="isLate(student)">
-              <mat-icon>schedule</mat-icon>
-              {{ punchTimeLabel(student) }}
-            </span>
-          </div>
-        </td>
-      </ng-container>
-
-      <!-- Remarks Column -->
-      <ng-container matColumnDef="remarks">
-        <th mat-header-cell *matHeaderCellDef>Remarks</th>
-        <td mat-cell *matCellDef="let student">
-          <mat-form-field appearance="outline" class="remarks-field">
-            <input matInput [(ngModel)]="student.remarks" placeholder="Add remarks...">
-          </mat-form-field>
-        </td>
-      </ng-container>
-
-      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-      <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
-    </table>
-
-    <div class="empty-state" *ngIf="students.length === 0">
-      No students found in this class/section
-    </div>
-  </mat-card>
-
-  <!-- Old "Parents of N absent students will receive an SMS alert when
-       you save" banner removed. Backend stopped auto-firing absence
-       SMS some time ago (see AttendanceService.fireAbsenceAlerts) —
-       SMS is dispatched only from the SMS Notifications page via
-       "Send today's absence alerts". Banner was misinforming the
-       teacher that saving here would trigger parent SMSes when it
-       no longer does. -->
-
-  <!-- Save Button — copy flips to "Update Attendance" after the
-       teacher clicks Edit on the post-save Summary Card, so they know
-       the record already exists and is being amended. -->
-  <div class="save-section"
-       *ngIf="studentsLoaded && students.length > 0 && !isDayBlockedAndNotOverridden && !attendanceSaved">
-    <button
-      mat-flat-button
-      class="save-btn"
-      (click)="saveAttendance()"
-      [disabled]="isSaving || students.length === 0"
-    >
-      <mat-spinner diameter="20" *ngIf="isSaving"></mat-spinner>
-      <mat-icon *ngIf="!isSaving">save</mat-icon>
-      {{ isSaving
-          ? (editMode ? 'Updating…' : 'Saving…')
-          : (editMode ? 'Update Attendance' : 'Save Attendance') }}
-    </button>
-  </div>
-
-  <!-- Post-save Summary Card — replaces the roster + Save button once
-       the save lands. Frozen counters so the teacher reads off exactly
-       what was committed; Edit drops them back into the editable
-       roster with the same data and "Update Attendance" copy. -->
-  <mat-card class="saved-summary-card" *ngIf="attendanceSaved">
-    <mat-card-content>
-      <!-- Non-working-day chip — surfaces the fact that this row
-           was recorded on a Sunday / holiday, plus the reason chosen
-           in the "Mark anyway" dialog. Only rendered when the record
-           carries an overrideReason (normal weekday saves stay clean). -->
-      <div class="saved-override-chip" *ngIf="overrideReason">
-        <mat-icon>edit_calendar</mat-icon>
-        <span>
-          <ng-container *ngIf="overrideDayType === 'HOLIDAY'">
-            Marked on holiday
-            <ng-container *ngIf="holidayTitle"> ({{ holidayTitle }})</ng-container>
-          </ng-container>
-          <ng-container *ngIf="overrideDayType !== 'HOLIDAY'">
-            Marked on {{ noPeriodsDayLabel || 'a non-working day' }}
-          </ng-container>
-          — <strong>{{ overrideReason }}</strong>
+    <!-- Live count and Save, stuck to the bottom of the screen while scrolling. -->
+    <div class="ma-dock" *ngIf="students.length > 0">
+      <div class="ma-tally">
+        <span class="ma-split" aria-hidden="true">
+          <i class="is-p" [style.width.%]="share(summary.present)"></i>
+          <i class="is-a" [style.width.%]="share(summary.absent)"></i>
         </span>
+        <p>
+          <span class="is-p"><b>{{ summary.present }}</b> present</span>
+          <!-- Late is part of Present; only for schools with a biometric terminal. -->
+          <span class="is-l" *ngIf="biometricTerminalOn && summary.late > 0">of which {{ summary.late }} late</span>
+          <span class="is-a"><b>{{ summary.absent }}</b> absent</span>
+          <span class="is-u" *ngIf="summary.unmarked > 0"><b>{{ summary.unmarked }}</b> not marked</span>
+        </p>
+        <small *ngIf="summary.unmarked > 0">Students not marked are saved as Present.</small>
       </div>
+      <button type="button" class="nv-btn nv-btn--primary ma-save" (click)="saveAttendance()" [disabled]="isSaving || students.length === 0">
+        <mat-spinner diameter="18" *ngIf="isSaving"></mat-spinner>
+        <mat-icon *ngIf="!isSaving">save</mat-icon>
+        {{ isSaving ? (editMode ? 'Updating…' : 'Saving…') : (editMode ? 'Update Attendance' : 'Save Attendance') }}
+      </button>
+    </div>
+  </section>
 
-      <div class="saved-summary-row"
-           [class.saved-summary-row--partial]="savedSummary.unmarked > 0">
-        <mat-icon class="saved-summary-tick"
-                  [class.saved-summary-tick--partial]="savedSummary.unmarked > 0">
-          {{ savedSummary.unmarked > 0 ? 'pending_actions' : 'check_circle' }}
-        </mat-icon>
-        <div class="saved-summary-text">
-          <!-- Heading reflects reality: "in progress" when biometric
-               marked only some students and the teacher hasn't
-               finished yet; "marked" when everyone's accounted for. -->
-          <h3 *ngIf="savedSummary.unmarked === 0">Today's attendance marked</h3>
-          <h3 *ngIf="savedSummary.unmarked > 0">
-            Attendance in progress
-            <span class="saved-partial-hint">
-              — {{ savedSummary.unmarked }} of {{ savedSummary.total }} still unmarked
-            </span>
-          </h3>
-          <p class="saved-summary-scope">{{ savedScopeLabel }}</p>
-          <div class="saved-summary-counters">
-            <span class="saved-counter present">
-              <mat-icon>check_circle</mat-icon>
-              Present: <strong>{{ savedSummary.present }}</strong>
-            </span>
-            <span class="saved-counter absent">
-              <mat-icon>cancel</mat-icon>
-              Absent: <strong>{{ savedSummary.absent }}</strong>
-            </span>
-            <span class="saved-counter unmarked" *ngIf="savedSummary.unmarked > 0"
-                  matTooltip="Students with no biometric scan and no teacher mark yet">
-              <mat-icon>help_outline</mat-icon>
-              Unmarked: <strong>{{ savedSummary.unmarked }}</strong>
-            </span>
-            <span class="saved-counter total">
-              Total: <strong>{{ savedSummary.total }}</strong>
-            </span>
-          </div>
+  <!-- ═══ Saved ═══ Frozen counts of what was saved; Edit opens the register again. -->
+  <section class="ma-done" *ngIf="attendanceSaved" [class.is-partial]="savedSummary.unmarked > 0">
+    <!-- Recorded on a Sunday / holiday through "Mark anyway", with the reason. -->
+    <p class="ma-done__override" *ngIf="overrideReason">
+      <mat-icon>edit_calendar</mat-icon>
+      <span>
+        <ng-container *ngIf="overrideDayType === 'HOLIDAY'">Marked on holiday<ng-container *ngIf="holidayTitle"> ({{ holidayTitle }})</ng-container></ng-container>
+        <ng-container *ngIf="overrideDayType !== 'HOLIDAY'">Marked on {{ noPeriodsDayLabel || 'a non-working day' }}</ng-container>
+        — <strong>{{ overrideReason }}</strong>
+      </span>
+    </p>
 
-          <!-- Absent student names — sorted by roll number so admins can
-               scan straight to the missing kids without scrolling the
-               full roster. Hidden when nobody was absent; folded behind
-               a Show toggle when the absentee count crosses the
-               accordion threshold so 15+ absentees don't blow out the
-               summary card height. -->
-          <div class="saved-absentees" *ngIf="savedAbsentees.length > 0">
-            <div class="saved-absentees-label">
-              <span>Absent students ({{ savedAbsentees.length }})</span>
-              <button type="button" class="saved-absentees-toggle"
-                      *ngIf="shouldCollapseSavedAbsentees"
-                      (click)="toggleSavedAbsentees()"
-                      [attr.aria-expanded]="savedAbsenteesExpanded">
-                {{ savedAbsenteesExpanded ? 'Hide' : 'Show' }}
-                <mat-icon>{{ savedAbsenteesExpanded ? 'expand_less' : 'expand_more' }}</mat-icon>
-              </button>
-            </div>
-            <div class="saved-absentees-list"
-                 *ngIf="!shouldCollapseSavedAbsentees || savedAbsenteesExpanded">
-              <span class="saved-absentee-chip" *ngFor="let a of savedAbsentees">
-                <ng-container *ngIf="a.rollNumber">{{ a.rollNumber }} · </ng-container>{{ a.fullName }}
-              </span>
-            </div>
-          </div>
-        </div>
-        <button mat-stroked-button class="saved-edit-btn" (click)="editAttendance()">
-          <mat-icon>edit</mat-icon>
-          Edit
+    <div class="ma-done__head">
+      <span class="ma-done__icon"><mat-icon>{{ savedSummary.unmarked > 0 ? 'pending_actions' : 'task_alt' }}</mat-icon></span>
+      <div class="ma-done__title">
+        <h1 *ngIf="savedSummary.unmarked === 0">{{ isToday ? "Today's attendance is marked" : 'Attendance marked' }}</h1>
+        <h1 *ngIf="savedSummary.unmarked > 0">Attendance in progress <span>— {{ savedSummary.unmarked }} of {{ savedSummary.total }} still not marked</span></h1>
+        <p>{{ savedScopeLabel }}</p>
+      </div>
+      <button type="button" class="nv-btn nv-btn--outline ma-done__edit" (click)="editAttendance()">
+        <mat-icon>edit</mat-icon>Edit
+      </button>
+    </div>
+
+    <div class="ma-done__nums">
+      <div class="is-p"><b>{{ savedSummary.present }}</b><span>Present</span></div>
+      <div class="is-a"><b>{{ savedSummary.absent }}</b><span>Absent</span></div>
+      <div class="is-u" *ngIf="savedSummary.unmarked > 0"><b>{{ savedSummary.unmarked }}</b><span>Not marked</span></div>
+      <div class="is-t"><b>{{ savedSummary.total }}</b><span>Total</span></div>
+    </div>
+    <span class="ma-split ma-split--big" aria-hidden="true">
+      <i class="is-p" [style.width.%]="savedShare(savedSummary.present)"></i>
+      <i class="is-a" [style.width.%]="savedShare(savedSummary.absent)"></i>
+    </span>
+
+    <!-- Absent students by roll number; folds behind Show when long. -->
+    <div class="ma-abs" *ngIf="savedAbsentees.length > 0">
+      <div class="ma-abs__head">
+        <span>Absent students ({{ savedAbsentees.length }})</span>
+        <button type="button" *ngIf="shouldCollapseSavedAbsentees" (click)="toggleSavedAbsentees()" [attr.aria-expanded]="savedAbsenteesExpanded">
+          {{ savedAbsenteesExpanded ? 'Hide' : 'Show' }}
+          <mat-icon>{{ savedAbsenteesExpanded ? 'expand_less' : 'expand_more' }}</mat-icon>
         </button>
       </div>
-    </mat-card-content>
-  </mat-card>
-
-  <!-- Info Alert -->
-  <mat-card class="info-alert" *ngIf="!selectedAcademicYearId">
-    <mat-icon>info</mat-icon>
-    <span>Please select an academic year first.</span>
-  </mat-card>
-  <!-- Teacher with no class-teacher assignment in this year — distinct
-       wording so they know it's an assignment problem, not a UI one.
-       Also offers a quick-link to Attendance Report so the page isn't a
-       dead-end for non-class-teachers (they can still review attendance
-       their colleagues have marked). -->
-  <mat-card class="info-alert info-alert--actionable" *ngIf="isTeacherWithNoAssignments">
-    <mat-icon>info</mat-icon>
-    <div class="info-alert__body">
-      <span>
-        You're not assigned as a class teacher of any section yet, so there's
-        no class to mark attendance for. Ask your school admin to set the
-        class-teacher assignment in Teacher Assignment.
-      </span>
-      <a mat-flat-button color="primary" routerLink="/attendance/report" class="info-alert__cta">
-        <mat-icon>assessment</mat-icon>
-        View Attendance Report
-      </a>
+      <div class="ma-abs__list" *ngIf="!shouldCollapseSavedAbsentees || savedAbsenteesExpanded">
+        <span *ngFor="let a of savedAbsentees"><ng-container *ngIf="a.rollNumber">{{ a.rollNumber }} · </ng-container>{{ a.fullName }}</span>
+      </div>
     </div>
-  </mat-card>
-  <mat-card class="info-alert"
-            *ngIf="selectedAcademicYearId && !selectedClassId && !isTeacherWithNoAssignments">
+  </section>
+
+  <!-- ═══ Nothing picked yet ═══ -->
+  <section class="ma-info" *ngIf="!selectedAcademicYearId">
     <mat-icon>info</mat-icon>
-    <span>Please select a class and section to mark attendance.</span>
-  </mat-card>
+    <p>Please select an academic year first.</p>
+  </section>
+
+  <!-- A teacher who is not class teacher of any section this year: say why,
+       and offer the Attendance Report so the page is not a dead end. -->
+  <section class="ma-info is-cta" *ngIf="isTeacherWithNoAssignments">
+    <mat-icon>info</mat-icon>
+    <p>You're not assigned as a class teacher of any section yet, so there's no class to mark attendance for. Ask your school admin to set the class-teacher assignment in Teacher Assignment.</p>
+    <a class="nv-btn nv-btn--primary" routerLink="/attendance/report"><mat-icon>assessment</mat-icon>View Attendance Report</a>
+  </section>
+
+  <section class="ma-info" *ngIf="selectedAcademicYearId && !selectedClassId && !isTeacherWithNoAssignments">
+    <mat-icon>touch_app</mat-icon>
+    <p>Please select a class and section to mark attendance.</p>
+  </section>
 </div>

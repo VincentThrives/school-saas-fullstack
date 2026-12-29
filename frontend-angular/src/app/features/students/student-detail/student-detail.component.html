@@ -1,247 +1,270 @@
-<div class="student-detail-container">
-  <app-page-header
-    [title]="summary?.student?.name || 'Student Detail'"
-    [subtitle]="subtitleText()"
-    [breadcrumbs]="[
-      { label: 'Dashboard', link: '/dashboard' },
-      { label: 'My Students', link: '/my-students' },
-      { label: summary?.student?.name || 'Detail' }
-    ]">
-  </app-page-header>
-
-  <div class="loading-container" *ngIf="isLoading">
-    <mat-spinner diameter="40"></mat-spinner>
+<div class="nv-page sd">
+  <div class="sd-bar">
+    <nav class="sd-crumb" aria-label="Breadcrumb">
+      <a routerLink="/dashboard">Dashboard</a>
+      <mat-icon aria-hidden="true">chevron_right</mat-icon>
+      <a routerLink="/my-students" [queryParams]="listParams">My Students</a>
+      <mat-icon aria-hidden="true">chevron_right</mat-icon>
+      <span>{{ summary?.student?.name || 'Detail' }}</span>
+    </nav>
+    <button type="button" class="sd-back" (click)="back()" *ngIf="!isLoading && summary" aria-label="Back to My Students">
+      <mat-icon>arrow_back</mat-icon><span>Back to My Students</span>
+    </button>
   </div>
 
-  <mat-card class="empty-card" *ngIf="!isLoading && notFound">
-    <mat-icon class="empty-icon">person_off</mat-icon>
-    <h3>Student not found</h3>
+  <!-- ── Loading ── -->
+  <div class="nv-loading" *ngIf="isLoading"><mat-spinner diameter="36"></mat-spinner></div>
+
+  <!-- ── Not found ── -->
+  <section class="sd-empty" *ngIf="!isLoading && notFound">
+    <span class="sd-empty__icon"><mat-icon>person_off</mat-icon></span>
+    <h1>Student not found</h1>
     <p>This student may have been removed, or you don't have access.</p>
-    <button mat-stroked-button (click)="back()">
-      <mat-icon>arrow_back</mat-icon> Back to My Students
+    <button type="button" class="sd-back" (click)="back()">
+      <mat-icon>arrow_back</mat-icon><span>Back to My Students</span>
     </button>
-  </mat-card>
+  </section>
 
-  <ng-container *ngIf="!isLoading && summary">
-    <!-- Back button bar -->
-    <div class="back-bar">
-      <button mat-stroked-button (click)="back()">
-        <mat-icon>arrow_back</mat-icon> Back to My Students
-      </button>
-    </div>
-
-    <!-- Student header card -->
-    <mat-card class="student-header-card">
-      <div class="student-header-left">
-        <div class="student-avatar">{{ initial() }}</div>
-        <div>
-          <h2 class="student-name">{{ summary.student.name }}</h2>
-          <div class="student-meta">
-            <span *ngIf="summary.student.admissionNumber">
-              Admission: <code>{{ summary.student.admissionNumber }}</code>
-            </span>
-            <span *ngIf="summary.student.rollNumber">
-              · Roll: <code>{{ summary.student.rollNumber }}</code>
-            </span>
-            <span *ngIf="summary.student.gender">· {{ summary.student.gender }}</span>
-            <span *ngIf="summary.student.dateOfBirth">· DOB {{ formatDate(summary.student.dateOfBirth) }}</span>
-          </div>
-          <div class="student-parent" *ngIf="summary.student.parentName || summary.student.parentPhone">
-            <mat-icon class="mini">family_restroom</mat-icon>
-            {{ summary.student.parentName || '—' }}
-            <span *ngIf="summary.student.parentPhone"> · {{ summary.student.parentPhone }}</span>
-          </div>
+  <div class="sd-grid" *ngIf="!isLoading && summary as sum">
+    <!-- ── The student, like an ID card ── -->
+    <aside class="sd-id" [attr.data-hue]="hue" aria-label="Student">
+      <div class="sd-id__top">
+        <span class="sd-av" aria-hidden="true">{{ initial() }}</span>
+        <div class="sd-id__name">
+          <h1>{{ sum.student.name }}</h1>
+          <p *ngIf="subtitleText()">{{ subtitleText() }}</p>
+          <span class="sd-bday" *ngIf="bdayIn >= 0 && bdayIn <= 6" [class.is-today]="bdayIn === 0">
+            <mat-icon>cake</mat-icon>
+            <ng-container *ngIf="bdayIn === 0">Birthday today<ng-container *ngIf="age !== null"> · turns {{ age }}</ng-container></ng-container>
+            <ng-container *ngIf="bdayIn > 0">Birthday {{ bdayText }}</ng-container>
+          </span>
         </div>
       </div>
 
-      <div class="attendance-ring" [ngClass]="percentClass(summary.attendance.overall.percentage)">
-        <div class="ring-value">{{ summary.attendance.overall.percentage | number:'1.0-0' }}%</div>
-        <div class="ring-label">Attendance</div>
+      <dl class="sd-facts">
+        <div><dt>Roll no</dt><dd>{{ sum.student.rollNumber || '—' }}</dd></div>
+        <div><dt>Admission no</dt><dd><code>{{ sum.student.admissionNumber || '—' }}</code></dd></div>
+        <div><dt>Gender</dt><dd><span class="sd-g" [attr.data-g]="gender">{{ genderLabel }}</span></dd></div>
+        <div><dt>Date of birth</dt><dd>{{ dob }}<small *ngIf="age !== null"> · {{ age }} yrs</small></dd></div>
+      </dl>
+
+      <div class="sd-parent">
+        <span class="sd-parent__icon"><mat-icon>family_restroom</mat-icon></span>
+        <div class="sd-parent__text">
+          <small>Parent</small>
+          <b>{{ sum.student.parentName || '—' }}</b>
+          <span *ngIf="sum.student.parentPhone">{{ sum.student.parentPhone }}</span>
+        </div>
+        <a class="sd-call" *ngIf="sum.student.parentPhone" [href]="phoneHref(sum.student.parentPhone)"
+           [attr.aria-label]="'Call ' + (sum.student.parentName || 'parent') + ', ' + sum.student.parentPhone">
+          <mat-icon>call</mat-icon><span>Call</span>
+        </a>
       </div>
-    </mat-card>
+    </aside>
 
-    <mat-tab-group animationDuration="250ms" class="detail-tabs">
-      <!-- ═══ Attendance tab ═══ -->
-      <mat-tab>
-        <ng-template mat-tab-label>
-          <mat-icon class="tab-icon">event_available</mat-icon> Attendance
-        </ng-template>
+    <!-- ── Attendance and exams ── -->
+    <section class="sd-main">
+      <div class="sd-tabs" role="tablist" aria-label="Student record">
+        <button type="button" role="tab" id="sd-tab-att" [class.is-on]="tab === 'attendance'"
+                [attr.aria-selected]="tab === 'attendance'" (click)="tab = 'attendance'">
+          <mat-icon>event_available</mat-icon>
+          <span>Attendance</span>
+          <small *ngIf="overall as o" [attr.data-level]="level(o.percentage)">{{ o.percentage | number:'1.0-0' }}%</small>
+        </button>
+        <button type="button" role="tab" id="sd-tab-exams" [class.is-on]="tab === 'exams'"
+                [attr.aria-selected]="tab === 'exams'" (click)="tab = 'exams'">
+          <mat-icon>grading</mat-icon>
+          <span>Exams</span>
+          <small>{{ sum.exams.length }}</small>
+        </button>
+        <button type="button" role="tab" id="sd-tab-tests" *ngIf="testsOk" [class.is-on]="tab === 'tests'"
+                [attr.aria-selected]="tab === 'tests'" (click)="tab = 'tests'">
+          <mat-icon>quiz</mat-icon>
+          <span>Other Assessments</span>
+          <small>{{ tests.length }}</small>
+        </button>
+      </div>
 
-        <div class="tab-content">
-          <!-- Overall summary cards -->
-          <div class="stats-grid">
-            <mat-card class="stat-card">
-              <mat-icon class="stat-icon stat-present">check_circle</mat-icon>
-              <div>
-                <div class="stat-value">{{ summary.attendance.overall.present }}</div>
-                <div class="stat-label">Present</div>
-              </div>
-            </mat-card>
-            <mat-card class="stat-card">
-              <mat-icon class="stat-icon stat-absent">cancel</mat-icon>
-              <div>
-                <div class="stat-value">{{ summary.attendance.overall.absent }}</div>
-                <div class="stat-label">Absent</div>
-              </div>
-            </mat-card>
-            <mat-card class="stat-card">
-              <mat-icon class="stat-icon stat-late">access_time</mat-icon>
-              <div>
-                <div class="stat-value">{{ summary.attendance.overall.late + summary.attendance.overall.halfDay }}</div>
-                <div class="stat-label">Late / Half-day</div>
-              </div>
-            </mat-card>
-            <mat-card class="stat-card">
-              <mat-icon class="stat-icon stat-total">event</mat-icon>
-              <div>
-                <div class="stat-value">{{ summary.attendance.overall.total }}</div>
-                <div class="stat-label">Total Days</div>
-              </div>
-            </mat-card>
-          </div>
-
-          <!-- Overall progress bar -->
-          <mat-card class="progress-card" *ngIf="summary.attendance.overall.total > 0">
-            <div class="progress-meta">
-              <span>Overall attendance</span>
-              <strong [ngClass]="percentClass(summary.attendance.overall.percentage)">
-                {{ summary.attendance.overall.percentage | number:'1.0-0' }}%
-              </strong>
+      <!-- ═══ Attendance ═══ -->
+      <div class="sd-panel" role="tabpanel" aria-labelledby="sd-tab-att" *ngIf="tab === 'attendance'">
+        <ng-container *ngIf="overall as o">
+          <div class="sd-att" [attr.data-level]="level(o.percentage)">
+            <div class="sd-att__big">
+              <b>{{ o.percentage | number:'1.0-0' }}<span>%</span></b>
+              <span class="sd-lv">{{ levelText(o.percentage) }}</span>
+              <p>{{ o.present }} of {{ o.total }} {{ unit(o.total) }} present</p>
             </div>
-            <mat-progress-bar
-              mode="determinate"
-              [value]="summary.attendance.overall.percentage"
-              [color]="percentColor(summary.attendance.overall.percentage)">
-            </mat-progress-bar>
-          </mat-card>
 
-          <!-- Per-subject table -->
-          <mat-card class="table-card" *ngIf="summary.attendance.bySubject.length > 0">
-            <h3 class="section-title">Subject-wise attendance</h3>
-
-            <table mat-table [dataSource]="summary.attendance.bySubject" class="w-full">
-              <ng-container matColumnDef="subjectName">
-                <th mat-header-cell *matHeaderCellDef>Subject</th>
-                <td mat-cell *matCellDef="let r">{{ r.subjectName }}</td>
-              </ng-container>
-
-              <ng-container matColumnDef="present">
-                <th mat-header-cell *matHeaderCellDef>Present</th>
-                <td mat-cell *matCellDef="let r">{{ r.present }}</td>
-              </ng-container>
-
-              <ng-container matColumnDef="absent">
-                <th mat-header-cell *matHeaderCellDef>Absent</th>
-                <td mat-cell *matCellDef="let r">{{ r.absent }}</td>
-              </ng-container>
-
-              <ng-container matColumnDef="total">
-                <th mat-header-cell *matHeaderCellDef>Total</th>
-                <td mat-cell *matCellDef="let r">{{ r.total }}</td>
-              </ng-container>
-
-              <ng-container matColumnDef="percentage">
-                <th mat-header-cell *matHeaderCellDef class="pct-col">Percentage</th>
-                <td mat-cell *matCellDef="let r" class="pct-col">
-                  <div class="pct-bar">
-                    <span class="pct-text" [ngClass]="percentClass(r.percentage)">
-                      {{ r.percentage | number:'1.0-0' }}%
-                    </span>
-                    <mat-progress-bar
-                      class="thin-bar"
-                      mode="determinate"
-                      [value]="r.percentage"
-                      [color]="percentColor(r.percentage)">
-                    </mat-progress-bar>
-                  </div>
-                </td>
-              </ng-container>
-
-              <tr mat-header-row *matHeaderRowDef="subjectColumns"></tr>
-              <tr mat-row *matRowDef="let row; columns: subjectColumns;"></tr>
-            </table>
-          </mat-card>
-
-          <div class="empty-state" *ngIf="summary.attendance.overall.total === 0 && summary.attendance.bySubject.length === 0">
-            <mat-icon class="empty-icon">event_busy</mat-icon>
-            <p>No attendance recorded for this student this year yet.</p>
+            <div class="sd-att__days">
+              <div class="sd-days" role="img"
+                   [attr.aria-label]="o.present + ' present, ' + o.late + ' late, ' + o.halfDay + ' half day, ' + o.absent + ' absent, out of ' + o.total + ' ' + unit(o.total)">
+                <i class="is-p" [style.width.%]="share(o.present, o.total)"></i>
+                <i class="is-l" [style.width.%]="share(o.late, o.total)"></i>
+                <i class="is-h" [style.width.%]="share(o.halfDay, o.total)"></i>
+                <i class="is-a" [style.width.%]="share(o.absent, o.total)"></i>
+              </div>
+              <ul class="sd-keys">
+                <li class="is-p"><b>{{ o.present }}</b> Present</li>
+                <li class="is-a"><b>{{ o.absent }}</b> Absent</li>
+                <li class="is-l"><b>{{ o.late }}</b> Late</li>
+                <li class="is-h"><b>{{ o.halfDay }}</b> Half-day</li>
+                <li class="is-t"><b>{{ o.total }}</b> Total {{ unit(2) }}</li>
+              </ul>
+              <p class="sd-note" *ngIf="attNote">
+                <mat-icon>{{ level(o.percentage) === 'good' ? 'verified' : 'trending_up' }}</mat-icon>{{ attNote }}
+              </p>
+            </div>
           </div>
+        </ng-container>
+
+        <div class="sd-subj" *ngIf="showSubjects">
+          <h2>Subject-wise attendance</h2>
+          <ul>
+            <li *ngFor="let r of sum.attendance.bySubject" [attr.data-level]="level(r.percentage)">
+              <span class="sd-subj__name">{{ r.subjectName }}</span>
+              <span class="sd-meter" aria-hidden="true"><i [style.width.%]="r.percentage"></i></span>
+              <b class="sd-subj__pct">{{ r.percentage | number:'1.0-0' }}%</b>
+              <small class="sd-subj__count">
+                {{ r.present }} of {{ r.total }} present · {{ r.absent }} absent<ng-container *ngIf="r.late"> · {{ r.late }} late</ng-container>
+              </small>
+            </li>
+          </ul>
         </div>
-      </mat-tab>
 
-      <!-- ═══ Exams tab ═══ -->
-      <mat-tab>
-        <ng-template mat-tab-label>
-          <mat-icon class="tab-icon">grading</mat-icon> Exams ({{ summary.exams.length }})
-        </ng-template>
+        <p class="sd-none" *ngIf="!overall && !showSubjects">
+          <mat-icon>event_busy</mat-icon>No attendance recorded for this student this year yet.
+        </p>
+      </div>
 
-        <div class="tab-content">
-          <mat-card class="table-card" *ngIf="summary.exams.length > 0">
-            <table mat-table [dataSource]="summary.exams" class="w-full">
-              <ng-container matColumnDef="examName">
-                <th mat-header-cell *matHeaderCellDef>Exam</th>
-                <td mat-cell *matCellDef="let e">
-                  <div class="exam-name">{{ e.examName }}</div>
-                  <div class="exam-type" *ngIf="e.examType">{{ e.examType }}</div>
-                </td>
-              </ng-container>
+      <!-- ═══ Exams ═══ -->
+      <div class="sd-panel" role="tabpanel" aria-labelledby="sd-tab-exams" *ngIf="tab === 'exams'">
+        <div class="sd-exsum" *ngIf="sum.exams.length > 0">
+          <span class="is-all"><b>{{ sum.exams.length }}</b> {{ sum.exams.length === 1 ? 'paper' : 'papers' }}</span>
+          <span class="is-pass"><mat-icon>check_circle</mat-icon><b>{{ examCount.passed }}</b> passed</span>
+          <span class="is-fail"><mat-icon>cancel</mat-icon><b>{{ examCount.failed }}</b> failed</span>
+          <span class="is-wait"><mat-icon>schedule</mat-icon><b>{{ examCount.pending }}</b> pending</span>
+        </div>
 
-              <ng-container matColumnDef="examDate">
-                <th mat-header-cell *matHeaderCellDef>Date</th>
-                <td mat-cell *matCellDef="let e">{{ formatDate(e.examDate) }}</td>
-              </ng-container>
-
-              <ng-container matColumnDef="subjectName">
-                <th mat-header-cell *matHeaderCellDef>Subject</th>
-                <td mat-cell *matCellDef="let e">{{ e.subjectName || '—' }}</td>
-              </ng-container>
-
-              <ng-container matColumnDef="marks">
-                <th mat-header-cell *matHeaderCellDef>Marks</th>
-                <td mat-cell *matCellDef="let e">
-                  <span *ngIf="e.marksObtained != null">
-                    <strong>{{ e.marksObtained }}</strong> / {{ e.maxMarks }}
-                    <span class="mark-pct" [ngClass]="percentClass(markPct(e))">
-                      · {{ markPct(e) }}%
-                    </span>
-                  </span>
-                  <span *ngIf="e.marksObtained == null" class="muted">—</span>
-                </td>
-              </ng-container>
-
-              <ng-container matColumnDef="grade">
-                <th mat-header-cell *matHeaderCellDef>Grade</th>
-                <td mat-cell *matCellDef="let e">
-                  <span class="grade-chip" *ngIf="e.grade">{{ e.grade }}</span>
-                  <span *ngIf="!e.grade" class="muted">—</span>
-                </td>
-              </ng-container>
-
-              <ng-container matColumnDef="status">
-                <th mat-header-cell *matHeaderCellDef>Result</th>
-                <td mat-cell *matCellDef="let e">
-                  <span class="status-chip"
-                        [ngClass]="{
-                          'status-pass': markStatus(e) === 'PASSED',
-                          'status-fail': markStatus(e) === 'FAILED',
-                          'status-pending': markStatus(e) === 'PENDING'
-                        }">
-                    {{ markStatus(e) }}
-                  </span>
-                </td>
-              </ng-container>
-
-              <tr mat-header-row *matHeaderRowDef="examColumns"></tr>
-              <tr mat-row *matRowDef="let row; columns: examColumns;"></tr>
+        <!-- Every mark in one grid: a row per subject, a column per exam -->
+        <section class="sd-mx" *ngIf="sum.exams.length > 0" aria-label="Marks by subject and exam">
+          <div class="sd-mx__scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col" class="sd-mx__sub">Subject</th>
+                  <th scope="col" *ngFor="let g of groups; trackBy: trackGroup">
+                    {{ g.title }}<small *ngIf="g.short">{{ g.short }}</small>
+                  </th>
+                  <th scope="col" class="sd-mx__trend">Trend</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let r of marks; trackBy: trackRow">
+                  <th scope="row" class="sd-mx__sub">{{ r.title }}</th>
+                  <td *ngFor="let e of r.cells; let i = index">
+                    <button type="button" class="sd-cell" *ngIf="e; else noCell"
+                            [attr.data-level]="markLevel(e)" [attr.data-st]="markStatus(e)"
+                            [class.is-on]="picked?.e === e" [attr.aria-pressed]="picked?.e === e"
+                            [attr.aria-label]="cellLabel(e, r.title, groups[i].title)"
+                            (click)="pick(e, groups[i].title)">
+                      <span class="sd-cell__m"><b>{{ e.marksObtained ?? '—' }}</b>/{{ e.maxMarks }}</span>
+                      <span class="sd-cell__g" *ngIf="e.marksObtained != null">{{ e.grade ? e.grade + ' · ' : '' }}{{ markPct(e) }}%</span>
+                      <span class="sd-cell__g" *ngIf="e.marksObtained == null">Pending</span>
+                      <mat-icon class="sd-cell__x" *ngIf="markStatus(e) === 'FAILED'" aria-hidden="true">cancel</mat-icon>
+                    </button>
+                    <ng-template #noCell><span class="sd-cell is-none" aria-label="No exam">·</span></ng-template>
+                  </td>
+                  <td class="sd-mx__trend">
+                    <svg *ngIf="r.last" viewBox="0 0 64 24" width="64" height="24" aria-hidden="true">
+                      <polyline *ngIf="r.spark" [attr.points]="r.spark"></polyline>
+                      <circle [attr.cx]="r.last.x" [attr.cy]="r.last.y" r="3"></circle>
+                    </svg>
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row" class="sd-mx__sub">Passed</th>
+                  <td *ngFor="let g of groups" [class.has-fail]="g.failed > 0">
+                    <b>{{ g.passed }}</b>/{{ g.rows.length }}
+                  </td>
+                  <td class="sd-mx__trend"></td>
+                </tr>
+              </tfoot>
             </table>
-          </mat-card>
-
-          <div class="empty-state" *ngIf="summary.exams.length === 0">
-            <mat-icon class="empty-icon">quiz</mat-icon>
-            <p>No exams scheduled for this student's class this year yet.</p>
           </div>
+
+          <!-- The tapped mark in full -->
+          <div class="sd-pick" *ngIf="picked as p; else pickHint" [attr.data-level]="markLevel(p.e)">
+            <div class="sd-pick__what">
+              <b>{{ rowTitle(p.e) }}</b><span>{{ p.exam }}<ng-container *ngIf="p.e.examDate"> · {{ formatDate(p.e.examDate) }}</ng-container></span>
+            </div>
+            <div class="sd-pick__nums">
+              <span class="sd-pick__marks" *ngIf="p.e.marksObtained != null"><b>{{ p.e.marksObtained }}</b>&thinsp;/&thinsp;{{ p.e.maxMarks }}<small>{{ markPct(p.e) }}%</small></span>
+              <span class="sd-pick__marks" *ngIf="p.e.marksObtained == null"><b>—</b>&thinsp;/&thinsp;{{ p.e.maxMarks }}</span>
+              <span class="sd-grade" [class.is-none]="!p.e.grade">{{ p.e.grade || '—' }}</span>
+              <span class="sd-st" [attr.data-st]="markStatus(p.e)">{{ statusText(p.e) }}</span>
+              <small class="sd-pick__pass" *ngIf="p.e.passingMarks">Pass mark {{ p.e.passingMarks }}</small>
+            </div>
+            <button type="button" class="sd-pick__close" (click)="picked = null" aria-label="Close"><mat-icon>close</mat-icon></button>
+          </div>
+          <ng-template #pickHint>
+            <p class="sd-mx__foot">
+              <span class="sd-mx__hint"><mat-icon>touch_app</mat-icon>Tap a mark to see it in full</span>
+              <span class="sd-mx__key" data-level="good">75% and above</span>
+              <span class="sd-mx__key" data-level="warn">Passed, below 75%</span>
+              <span class="sd-mx__key" data-level="bad">Failed</span>
+              <span class="sd-mx__key is-wait">Pending</span>
+            </p>
+          </ng-template>
+        </section>
+
+        <p class="sd-none" *ngIf="sum.exams.length === 0">
+          <mat-icon>quiz</mat-icon>No exams scheduled for this student's class this year yet.
+        </p>
+      </div>
+
+      <!-- ═══ Other Assessments ═══ -->
+      <div class="sd-panel" role="tabpanel" aria-labelledby="sd-tab-tests" *ngIf="tab === 'tests' && testsOk">
+        <div class="sd-exsum" *ngIf="tests.length > 0">
+          <span class="is-all"><b>{{ tests.length }}</b> {{ tests.length === 1 ? 'test' : 'tests' }}</span>
+          <span *ngIf="testAvg !== null"><mat-icon>percent</mat-icon>Average <b>{{ testAvg }}%</b></span>
+          <span *ngIf="bestRank !== null" class="is-best"><mat-icon>emoji_events</mat-icon>Best rank <b>{{ bestRank }}</b></span>
         </div>
-      </mat-tab>
-    </mat-tab-group>
-  </ng-container>
+
+        <ul class="sd-tests" *ngIf="tests.length > 0">
+          <li *ngFor="let t of tests; trackBy: trackTest" [attr.data-level]="t.level">
+            <span class="sd-test__date" [attr.aria-label]="t.date"><b>{{ t.day }}</b><small>{{ t.month }}</small></span>
+
+            <div class="sd-test__main">
+              <p class="sd-test__name"><b>{{ t.name }}</b><span *ngIf="t.type">{{ t.type }}</span></p>
+              <p class="sd-test__subs">
+                <span *ngFor="let m of t.marks">{{ m.name }} <b>{{ m.got ?? '—' }}</b>/{{ m.max }}</span>
+              </p>
+              <p class="sd-test__remark" *ngIf="t.remark"><mat-icon>chat_bubble_outline</mat-icon>{{ t.remark }}</p>
+            </div>
+
+            <div class="sd-test__score">
+              <ng-container *ngIf="t.marked">
+                <span><b>{{ t.total }}</b>&thinsp;/&thinsp;{{ t.max }}<small>{{ t.pct }}%</small></span>
+                <span class="sd-meter" aria-hidden="true"><i [style.width.%]="t.pct"></i></span>
+              </ng-container>
+              <span *ngIf="!t.marked" class="sd-test__wait">Not marked yet</span>
+              <small *ngIf="t.marked && t.pending" class="sd-test__wait">{{ t.pending }} {{ t.pending === 1 ? 'subject' : 'subjects' }} to mark</small>
+            </div>
+
+            <span class="sd-rank" *ngIf="t.rank !== null" [class.is-top]="t.rank <= 3"
+                  [attr.aria-label]="'Rank ' + t.rank + (t.of > 1 ? ' of ' + t.of : '')">
+              <mat-icon *ngIf="t.rank <= 3">emoji_events</mat-icon>#{{ t.rank }}<small *ngIf="t.of > 1">of {{ t.of }}</small>
+            </span>
+            <span class="sd-rank is-none" *ngIf="t.rank === null">No rank</span>
+          </li>
+        </ul>
+
+        <p class="sd-none" *ngIf="tests.length === 0">
+          <mat-icon>assignment</mat-icon>No other assessments for this student yet.
+        </p>
+      </div>
+    </section>
+  </div>
 </div>

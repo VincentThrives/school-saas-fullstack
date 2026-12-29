@@ -168,7 +168,22 @@ public class OtherAssessmentService {
         if (userId == null || userId.isBlank()) return Collections.emptyList();
         var studentOpt = studentRepository.findByUserIdAndDeletedAtIsNull(userId);
         if (studentOpt.isEmpty()) return Collections.emptyList();
-        var student = studentOpt.get();
+        return listFor(studentOpt.get());
+    }
+
+    /**
+     * Staff view of one student (teacher / principal / admin on the
+     * student details page) — the same rows, marks and rank the student
+     * sees on their own page, so the two never disagree. Read-only.
+     */
+    public List<StudentAssessmentView> listForStudentId(String studentId) {
+        if (studentId == null || studentId.isBlank()) return Collections.emptyList();
+        return studentRepository.findByStudentIdAndDeletedAtIsNull(studentId)
+                .map(this::listFor)
+                .orElse(Collections.emptyList());
+    }
+
+    private List<StudentAssessmentView> listFor(Student student) {
         String studentId = student.getStudentId();
         String academicYearId = student.getAcademicYearId();
         String classId = student.getClassId();

@@ -1,163 +1,179 @@
-<div class="syllabus-list-container">
-  <app-page-header
-    title="Syllabus Tracker"
-    subtitle="Track subject-wise syllabus completion"
-    [breadcrumbs]="[
-      { label: 'Dashboard', link: '/dashboard' },
-      { label: 'Syllabus Tracker' }
-    ]"
-    actionLabel="Create Syllabus"
-    actionIcon="add"
-    (actionClick)="createSyllabus()"
-  ></app-page-header>
+<div class="nv-page sy">
+  <!-- The breadcrumb is the title -->
+  <header class="sy-head">
+    <nav class="sy-crumb" aria-label="Breadcrumb">
+      <a routerLink="/dashboard">Dashboard</a>
+      <mat-icon aria-hidden="true">chevron_right</mat-icon>
+      <h1>Syllabus tracker</h1>
+    </nav>
+    <button type="button" class="nv-icon-btn sy-refresh" matTooltip="Refresh" aria-label="Refresh" (click)="loadSyllabus()" [disabled]="isLoading">
+      <mat-icon>refresh</mat-icon>
+    </button>
+    <button type="button" class="nv-btn nv-btn--primary nv-btn--sm sy-new" (click)="createSyllabus()">
+      <mat-icon>add</mat-icon><span>New syllabus</span>
+    </button>
+  </header>
 
-  <!-- ─── Summary stats ─── -->
-  <div class="stats-grid" *ngIf="!isLoading && syllabusList.length > 0">
-    <div class="stat-card">
-      <mat-icon class="stat-icon" style="background: #E3F2FD; color: #1976D2;">menu_book</mat-icon>
-      <div class="stat-body">
-        <span class="stat-value">{{ totalCount }}</span>
-        <span class="stat-label">Total Syllabi</span>
-      </div>
+  <!-- ─── Filters ─── -->
+  <div class="sy-filters">
+    <div class="sy-field">
+      <span (click)="ySel.open()">Year</span>
+      <mat-select #ySel class="nv-select" panelClass="nv-select-panel" aria-label="Academic year"
+                  [(ngModel)]="selectedAcademicYearId" (selectionChange)="onYearChange()">
+        <mat-option value="">All years</mat-option>
+        <mat-option *ngFor="let ay of academicYears" [value]="ay.academicYearId">{{ ay.label }}{{ ay.current ? ' (Current)' : '' }}</mat-option>
+      </mat-select>
     </div>
-    <div class="stat-card">
-      <mat-icon class="stat-icon" style="background: #FFF8E1; color: #F9A825;">schedule</mat-icon>
-      <div class="stat-body">
-        <span class="stat-value">{{ inProgressCount }}</span>
-        <span class="stat-label">In Progress</span>
-      </div>
+    <div class="sy-field">
+      <span (click)="cSel.open()">Class</span>
+      <mat-select #cSel class="nv-select" panelClass="nv-select-panel" aria-label="Class"
+                  [(ngModel)]="selectedClassId" (selectionChange)="onClassChange()">
+        <mat-option value="">All classes</mat-option>
+        <mat-option *ngFor="let cls of classOptions" [value]="cls.classId">{{ cls.name }}</mat-option>
+      </mat-select>
     </div>
-    <div class="stat-card">
-      <mat-icon class="stat-icon" style="background: #E8F5E9; color: #2E7D32;">task_alt</mat-icon>
-      <div class="stat-body">
-        <span class="stat-value">{{ completedCount }}</span>
-        <span class="stat-label">Completed</span>
-      </div>
+    <div class="sy-field">
+      <span (click)="!selectedClassId || sSel.open()">Section</span>
+      <mat-select #sSel class="nv-select" panelClass="nv-select-panel" aria-label="Section"
+                  [(ngModel)]="selectedSectionId" [disabled]="!selectedClassId || !sectionOptions.length" (selectionChange)="onSectionChange()">
+        <mat-option value="">All sections</mat-option>
+        <mat-option *ngFor="let sec of sectionOptions" [value]="sec.sectionId">{{ sec.name }}</mat-option>
+      </mat-select>
     </div>
-    <div class="stat-card">
-      <mat-icon class="stat-icon" style="background: #F3E5F5; color: #6A1B9A;">trending_up</mat-icon>
-      <div class="stat-body">
-        <span class="stat-value">{{ averageProgress }}%</span>
-        <span class="stat-label">Average Progress</span>
-      </div>
+    <div class="sy-field">
+      <span (click)="!selectedSectionId || subSel.open()">Subject</span>
+      <mat-select #subSel class="nv-select" panelClass="nv-select-panel" aria-label="Subject"
+                  [(ngModel)]="selectedSubjectId" [disabled]="!selectedSectionId || !subjectOptions.length" (selectionChange)="onSubjectChange()"
+                  [placeholder]="selectedSectionId ? 'All subjects' : 'Pick a section'">
+        <mat-option value="">All subjects</mat-option>
+        <mat-option *ngFor="let sub of subjectOptions" [value]="sub.id">{{ sub.name }}</mat-option>
+      </mat-select>
     </div>
   </div>
 
-  <!-- ─── Filter row ─── -->
-  <mat-card class="filter-card">
-    <div class="filter-row">
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>Academic Year</mat-label>
-        <mat-select [(ngModel)]="selectedAcademicYearId" (selectionChange)="onYearChange()">
-          <mat-option value="">All Years</mat-option>
-          <mat-option *ngFor="let ay of academicYears" [value]="ay.academicYearId">{{ ay.label }}</mat-option>
-        </mat-select>
-      </mat-form-field>
+  <div class="nv-loading" *ngIf="isLoading"><mat-spinner diameter="36"></mat-spinner></div>
 
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>Class</mat-label>
-        <mat-select [(ngModel)]="selectedClassId" (selectionChange)="onClassChange()">
-          <mat-option value="">All Classes</mat-option>
-          <mat-option *ngFor="let cls of classOptions" [value]="cls.classId">{{ cls.name }}</mat-option>
-        </mat-select>
-      </mat-form-field>
+  <ng-container *ngIf="!isLoading && syllabusList.length > 0">
+    <!-- ═══ Coverage: how much is taught, and against the plan ═══ -->
+    <section class="sy-cover" aria-label="Coverage">
+      <div class="sy-cover__fig">
+        <small>Average progress</small>
+        <b>{{ averageProgress }}<em>%</em></b>
+        <span>{{ topics.done }} of {{ topics.total }} topics done</span>
+      </div>
 
-      <mat-form-field appearance="outline" class="filter-field" *ngIf="selectedClassId && sectionOptions.length > 0">
-        <mat-label>Section</mat-label>
-        <mat-select [(ngModel)]="selectedSectionId" (selectionChange)="onSectionChange()">
-          <mat-option value="">All Sections</mat-option>
-          <mat-option *ngFor="let sec of sectionOptions" [value]="sec.sectionId">{{ sec.name }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="filter-field" *ngIf="selectedClassId && subjectOptions.length > 0">
-        <mat-label>Subject</mat-label>
-        <mat-select [(ngModel)]="selectedSubjectId" (selectionChange)="onSubjectChange()">
-          <mat-option value="">All Subjects</mat-option>
-          <mat-option *ngFor="let sub of subjectOptions" [value]="sub.id">{{ sub.name }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <button mat-icon-button matTooltip="Refresh" (click)="loadSyllabus()">
-        <mat-icon>refresh</mat-icon>
-      </button>
-    </div>
-  </mat-card>
-
-  <div class="loading-row" *ngIf="isLoading">
-    <mat-spinner diameter="36"></mat-spinner>
-  </div>
-
-  <!-- ─── Cards grid ─── -->
-  <div class="syllabus-grid" *ngIf="!isLoading">
-    <mat-card class="syllabus-card" *ngFor="let s of syllabusList" (click)="viewDetail(s.syllabusId)">
-      <div class="card-header">
-        <div class="subject-info">
-          <h3 class="subject-name">{{ s.subjectName }}</h3>
-          <span class="class-name">
-            {{ s.className }}<span *ngIf="s.sectionName"> — {{ s.sectionName }}</span>
+      <div class="sy-cover__pace">
+        <div class="sy-cover__line">
+          <span class="sy-pace" [attr.data-k]="!topics.paced ? 'none' : topics.behind ? 'behind' : 'ok'">
+            <mat-icon aria-hidden="true">{{ !topics.paced ? 'event_note' : topics.behind ? 'warning_amber' : 'check_circle' }}</mat-icon>{{ paceText }}
           </span>
+          <span class="sy-cover__hint" *ngIf="topics.paced">By today the plan says {{ topics.planned }} topic{{ topics.planned === 1 ? '' : 's' }}</span>
         </div>
-        <mat-icon class="card-icon">menu_book</mat-icon>
-      </div>
-
-      <div class="teacher-name" *ngIf="s.teacherName">
-        <mat-icon class="teacher-icon">person</mat-icon>
-        {{ s.teacherName }}
-      </div>
-
-      <div class="progress-section">
-        <div class="progress-header">
-          <span>Progress</span>
-          <span class="progress-value" [ngClass]="{
-            'progress-red': s.progressPercentage < 30,
-            'progress-amber': s.progressPercentage >= 30 && s.progressPercentage < 70,
-            'progress-green': s.progressPercentage >= 70
-          }">{{ s.progressPercentage | number:'1.0-0' }}%</span>
+        <!-- Done so far, with a mark where the plan says we should be today -->
+        <div class="sy-gauge" role="img"
+             [attr.aria-label]="topics.done + ' of ' + topics.total + ' topics done' + (topics.paced ? ', plan says ' + topics.planned + ' by today' : '')">
+          <i class="sy-gauge__done" [style.width.%]="topics.total ? (topics.done / topics.total) * 100 : 0"></i>
+          <u class="sy-gauge__plan" *ngIf="topics.paced" [style.left.%]="topics.total ? (topics.planned / topics.total) * 100 : 0"><span>Plan</span></u>
         </div>
-        <mat-progress-bar
-          mode="determinate"
-          [value]="s.progressPercentage"
-          [color]="progressColor(s.progressPercentage)"
-          class="progress-bar"
-        ></mat-progress-bar>
+        <div class="sy-gauge__axis"><span>0</span><span>{{ topics.total }} topics</span></div>
+      </div>
+    </section>
+
+    <!-- ═══ Every syllabus as a track of its topics ═══ -->
+    <section class="sy-list" aria-label="Syllabi">
+      <div class="sy-list__head">
+        <div class="sy-chips" role="group" aria-label="Show">
+          <button type="button" [attr.aria-pressed]="show === 'all'" (click)="setShow('all')">All<b>{{ totalCount }}</b></button>
+          <button type="button" data-k="todo" *ngIf="counts.todo" [attr.aria-pressed]="show === 'todo'" (click)="setShow('todo')"><i aria-hidden="true"></i>Not started<b>{{ counts.todo }}</b></button>
+          <button type="button" data-k="doing" [attr.aria-pressed]="show === 'doing'" (click)="setShow('doing')"><i aria-hidden="true"></i>In progress<b>{{ inProgressCount }}</b></button>
+          <button type="button" data-k="done" [attr.aria-pressed]="show === 'done'" (click)="setShow('done')"><i aria-hidden="true"></i>Completed<b>{{ completedCount }}</b></button>
+          <button type="button" data-k="behind" *ngIf="counts.behind" [attr.aria-pressed]="show === 'behind'" (click)="setShow('behind')"><i aria-hidden="true"></i>Behind plan<b>{{ counts.behind }}</b></button>
+        </div>
+        <div class="sy-key" aria-hidden="true">
+          <span data-k="done"><i></i>Done</span>
+          <span data-k="doing"><i></i>In progress</span>
+          <span data-k="late"><i></i>Late</span>
+          <span data-k="todo"><i></i>Not started</span>
+        </div>
       </div>
 
-      <div class="card-footer">
-        <span class="topics-count">
-          {{ s.completedTopics }} / {{ s.totalTopics }} topics completed
-        </span>
-        <div class="card-actions" *ngIf="canModify(s)" (click)="$event.stopPropagation()">
-          <button mat-icon-button matTooltip="Edit" (click)="editSyllabus($event, s)">
-            <mat-icon>edit</mat-icon>
+      <article class="sy-row" *ngFor="let c of rows; trackBy: trackCard" [attr.data-state]="c.state" [class.is-behind]="c.behind > 0">
+        <button type="button" class="sy-row__who" (click)="viewDetail(c.s.syllabusId)" [attr.aria-label]="'Open ' + c.s.subjectName + ', ' + c.s.className + (c.s.sectionName ? ' ' + c.s.sectionName : '')">
+          <i class="sy-tile" aria-hidden="true">{{ (c.s.subjectName || 'S').slice(0, 2) }}</i>
+          <span>
+            <b>{{ c.s.subjectName }}</b>
+            <small>
+              <mat-icon aria-hidden="true">groups</mat-icon>{{ c.s.className }}<ng-container *ngIf="c.s.sectionName"> - {{ c.s.sectionName }}</ng-container>
+              <ng-container *ngIf="c.s.teacherName && !c.isMine"><em aria-hidden="true">·</em><mat-icon aria-hidden="true">person</mat-icon>{{ c.s.teacherName }}</ng-container>
+            </small>
+          </span>
+        </button>
+
+        <div class="sy-row__track">
+          <div class="sy-beads" *ngIf="c.beads.length; else noTopics">
+            <i *ngFor="let b of c.beads" [attr.data-k]="b.k" [matTooltip]="b.tip"></i>
+            <u class="sy-beads__today" *ngIf="c.todayAt > 0 && c.todayAt < 100" [style.left.%]="c.todayAt" matTooltip="Where the plan says you should be today"></u>
+          </div>
+          <ng-template #noTopics><span class="sy-row__none">No topics added yet</span></ng-template>
+          <div class="sy-row__next">
+            <span *ngIf="c.next" [class.is-late]="c.next.late">
+              <mat-icon aria-hidden="true">{{ c.next.late ? 'schedule' : 'arrow_forward' }}</mat-icon>Next: <b>{{ c.next.name }}</b><ng-container *ngIf="c.next.when"> · {{ c.next.when }}</ng-container>
+            </span>
+            <span *ngIf="!c.next && c.beads.length" class="is-done"><mat-icon aria-hidden="true">task_alt</mat-icon>Every topic done</span>
+            <span class="sy-behind" *ngIf="c.behind">{{ c.behind }} behind plan</span>
+          </div>
+        </div>
+
+        <div class="sy-row__pct">
+          <b>{{ c.pct }}<em>%</em></b>
+          <small>{{ c.s.completedTopics }}/{{ c.s.totalTopics }} topics</small>
+        </div>
+
+        <div class="sy-row__act">
+          <button type="button" class="nv-btn nv-btn--sm" [class.nv-btn--primary]="c.canEdit && c.state !== 'done'" [class.nv-btn--soft]="!c.canEdit || c.state === 'done'"
+                  (click)="viewDetail(c.s.syllabusId)">
+            <mat-icon>{{ c.canEdit && c.state !== 'done' ? 'checklist' : 'visibility' }}</mat-icon><span>{{ c.canEdit && c.state !== 'done' ? 'Update' : 'Open' }}</span>
           </button>
-          <button mat-icon-button matTooltip="Delete" color="warn" (click)="confirmDelete($event, s)">
-            <mat-icon>delete</mat-icon>
-          </button>
+          <ng-container *ngIf="c.canEdit">
+            <button type="button" class="nv-icon-btn" matTooltip="Edit" aria-label="Edit syllabus" (click)="editSyllabus($event, c.s)"><mat-icon>edit</mat-icon></button>
+            <button type="button" class="nv-icon-btn sy-del" matTooltip="Delete" aria-label="Delete syllabus" (click)="confirmDelete($event, c.s)"><mat-icon>delete</mat-icon></button>
+          </ng-container>
         </div>
-      </div>
-    </mat-card>
-  </div>
+      </article>
 
-  <div class="empty-state" *ngIf="!isLoading && syllabusList.length === 0">
-    <mat-icon class="empty-icon">menu_book</mat-icon>
-    <p class="empty-title">No syllabus records found</p>
-    <p class="empty-subtitle">Create a new syllabus to start tracking</p>
+      <div class="sy-none" *ngIf="!rows.length">
+        No syllabus here.
+        <button type="button" class="nv-btn nv-btn--link" (click)="setShow('all')">Show all</button>
+      </div>
+    </section>
+  </ng-container>
+
+  <!-- ═══ Nothing to show ═══ -->
+  <div class="sy-empty" *ngIf="!isLoading && syllabusList.length === 0">
+    <mat-icon>{{ loadFailed ? 'cloud_off' : 'menu_book' }}</mat-icon>
+    <h3>{{ loadFailed ? 'Could not load the syllabus' : 'No syllabus records found' }}</h3>
+    <p>{{ loadFailed ? 'Check the connection and try again.' : 'Create a new syllabus to start tracking' + (hasFilters ? ', or clear the filters.' : '.') }}</p>
+    <div class="sy-empty__actions">
+      <button type="button" class="nv-btn nv-btn--outline nv-btn--sm" *ngIf="loadFailed" (click)="loadSyllabus()"><mat-icon>refresh</mat-icon>Try again</button>
+      <button type="button" class="nv-btn nv-btn--sm" *ngIf="!loadFailed && hasFilters" (click)="clearFilters()">Clear filters</button>
+      <button type="button" class="nv-btn nv-btn--primary nv-btn--sm" *ngIf="!loadFailed" (click)="createSyllabus()"><mat-icon>add</mat-icon>New syllabus</button>
+    </div>
   </div>
 
   <!-- ─── Delete confirmation ─── -->
-  <div class="delete-overlay" *ngIf="deleteDialogOpen" (click)="cancelDelete()">
-    <div class="delete-dialog" (click)="$event.stopPropagation()">
-      <h3>Delete Syllabus</h3>
+  <div class="sy-overlay" *ngIf="deleteDialogOpen" (click)="cancelDelete()">
+    <div class="sy-dialog" role="dialog" aria-modal="true" aria-labelledby="sy-del-title" (click)="$event.stopPropagation()">
+      <mat-icon class="sy-dialog__icon" aria-hidden="true">delete</mat-icon>
+      <h3 id="sy-del-title">Delete syllabus</h3>
       <p>
         Are you sure you want to delete the syllabus for
         <strong>{{ selectedForDelete?.subjectName }}</strong>
-        ({{ selectedForDelete?.className }}<span *ngIf="selectedForDelete?.sectionName"> — {{ selectedForDelete?.sectionName }}</span>)?
+        ({{ selectedForDelete?.className }}<span *ngIf="selectedForDelete?.sectionName"> - {{ selectedForDelete?.sectionName }}</span>)?
         This action cannot be undone.
       </p>
-      <div class="dialog-actions">
-        <button mat-button [disabled]="isDeleting" (click)="cancelDelete()">Cancel</button>
-        <button mat-raised-button color="warn" [disabled]="isDeleting" (click)="deleteSyllabus()">
+      <div class="sy-dialog__actions">
+        <button type="button" class="nv-btn nv-btn--sm" [disabled]="isDeleting" (click)="cancelDelete()">Cancel</button>
+        <button type="button" class="nv-btn nv-btn--danger nv-btn--sm" [disabled]="isDeleting" (click)="deleteSyllabus()">
           {{ isDeleting ? 'Deleting…' : 'Delete' }}
         </button>
       </div>
