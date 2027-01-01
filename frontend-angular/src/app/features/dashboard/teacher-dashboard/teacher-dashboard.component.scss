@@ -244,6 +244,101 @@ $hues: (
   }
 }
 
+// ── Homework tile: the whole tile opens the Homework page, the round
+// button on it opens the Give homework popup. ──
+// Five across: every tile a little tighter so the labels stay whole.
+.td-stats.has-hw { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+@container td (min-width: 900px) {
+  .td-stats.has-hw {
+    .td-stat { column-gap: 9px; padding: 10px 12px; }
+    .td-stat__icon { width: 34px; height: 34px; border-radius: 11px; mat-icon { width: 18px; height: 18px; font-size: 18px; } }
+    .td-stat__label { font-size: 0.71875rem; }
+  }
+}
+
+.td-stat__when { margin-left: 1px; color: var(--nv-ink-3); font-size: 0.75rem; font-weight: 700; }
+
+.td-stat--hw {
+  position: relative;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+
+  &:has(.td-stat__link:hover) { border-color: color-mix(in srgb, var(--h) 45%, transparent); transform: translateY(-1px); }
+}
+
+.td-stat__link {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; }
+}
+
+.td-stat__give {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  grid-row: 1 / span 2;
+  grid-column: 3;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 34px;
+  height: 34px;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--h);
+  color: var(--h-on);
+  box-shadow: 0 6px 14px -6px var(--h);
+  font: 700 0.8125rem/1 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+
+  mat-icon { width: 20px; height: 20px; font-size: 20px; }
+  span { display: none; }
+
+  &:hover { transform: scale(1.06); }
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; }
+}
+
+// Narrower: four numbers in a row, Homework as a full row under them.
+@container td (max-width: 899px) {
+  .td-stats.has-hw { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+  // Four narrow tiles: a long label takes two lines instead of being cut.
+  .td-stat__label { line-height: 1.2; white-space: normal; }
+
+  .td-stat--hw {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 8px 8px 12px;
+    text-align: left;
+
+    // Homework, then how many today, then Give homework on the right.
+    .td-stat__icon { order: -2; }
+    .td-stat__label { order: -1; flex: none; color: var(--nv-ink); font-size: 0.875rem; font-weight: 800; }
+    b { margin-right: auto; font-size: 1rem; }
+  }
+
+  .td-stat__give {
+    width: auto;
+    height: 34px;
+    margin-left: 0;
+    padding: 0 14px 0 10px;
+    border-radius: 999px;
+
+    mat-icon { width: 18px; height: 18px; font-size: 18px; }
+    span { display: inline; }
+    &:hover { transform: none; filter: brightness(1.06); }
+  }
+}
+
 // ── Layout: two columns on wide screens ─────────────────────────────────
 
 .td-body {
@@ -1001,6 +1096,8 @@ $hues: (
       white-space: normal;
     }
   }
+
+  .td-stat--hw { justify-items: stretch; padding: 7px 7px 7px 10px; text-align: left; b { font-size: 1.125rem; } }
 
   .td-card { padding: 12px 12px 14px; border-radius: 16px; }
   .td-tabs { width: 100%; }

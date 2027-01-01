@@ -1,322 +1,283 @@
-<div class="report-view-container">
-  <app-page-header
-    title="Report Card"
-    [breadcrumbs]="[
-      { label: 'Dashboard', link: '/dashboard' },
-      { label: 'Report Cards', link: '/report-cards' },
-      { label: reportCard?.studentName || 'View' }
-    ]"
-    actionLabel="Download PDF"
-    actionIcon="download"
-    (actionClick)="downloadPdf()"
-    secondaryActionLabel="Back"
-    secondaryActionIcon="arrow_back"
-    (secondaryActionClick)="goBack()"
-  ></app-page-header>
+<div class="nv-page rv">
+  <nav class="rv-crumb" aria-label="Breadcrumb">
+    <a routerLink="/dashboard">Dashboard</a>
+    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    <a href="" (click)="$event.preventDefault(); goBack()">Report Cards</a>
+    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    <span>{{ reportCard?.studentName || finalCard?.studentName || 'View' }}</span>
+  </nav>
 
-  <!-- Mode switcher between per-exam view and scheme-weighted Final.
-       Only shows the Final tab when a scheme is configured for this
-       student's class in this year. -->
-  <mat-button-toggle-group class="mode-switch"
-                           [(ngModel)]="viewMode"
-                           (change)="onViewModeChange()"
-                           name="viewMode" hideSingleSelectionIndicator>
-    <mat-button-toggle value="exam" [disabled]="!selectedExamType">
-      <mat-icon>assignment</mat-icon>
-      By Exam
-    </mat-button-toggle>
-    <mat-button-toggle value="final" *ngIf="finalProbed && finalCard">
-      <mat-icon>emoji_events</mat-icon>
-      Final Report
-    </mat-button-toggle>
-  </mat-button-toggle-group>
+  <!-- ═══ Who: the student, the class, the year, and the two views ═══ -->
+  <header class="rv-head">
+    <button type="button" class="nv-icon-btn rv-back" matTooltip="Back" aria-label="Back" (click)="goBack()">
+      <mat-icon>arrow_back</mat-icon>
+    </button>
 
-  <div class="loading-row" *ngIf="isLoading || isLoadingFinal">
-    <mat-spinner diameter="36"></mat-spinner>
-  </div>
+    <ng-container *ngIf="reportCard || finalCard">
+      <span class="rv-avatar" aria-hidden="true">{{ initialOf(reportCard?.studentName || finalCard?.studentName) }}</span>
+      <div class="rv-who">
+        <h1>{{ reportCard?.studentName || finalCard?.studentName }}</h1>
+        <div class="rv-meta">
+          <span *ngIf="viewMode === 'exam' && reportCard">
+            <mat-icon aria-hidden="true">groups</mat-icon>{{ reportCard.className || '—' }}
+          </span>
+          <span *ngIf="viewMode === 'final' && finalCard">
+            <mat-icon aria-hidden="true">groups</mat-icon>{{ finalCard.className || '—' }}{{ finalCard.sectionName ? ' · ' + finalCard.sectionName : '' }}
+          </span>
+          <span>
+            <mat-icon aria-hidden="true">calendar_month</mat-icon>{{ (viewMode === 'final' ? (finalCard?.academicYearLabel || finalCard?.academicYearId) : (reportCard?.academicYearLabel || reportCard?.academicYearId)) || '—' }}
+          </span>
+          <span class="rv-meta__exam" *ngIf="viewMode === 'exam' && reportCard?.examType">{{ reportCard.examType }}</span>
+          <span class="rv-meta__exam" *ngIf="viewMode === 'final' && finalCard?.scheme?.name">{{ finalCard.scheme.name }}</span>
+        </div>
+      </div>
+    </ng-container>
 
-  <!-- ===== EXAM MODE ===== -->
-  <div *ngIf="viewMode === 'exam' && reportCard && !isLoading">
-    <!-- Meta pill bar — slim row of context chips. Replaces the former
-         wide Student Info card that spread 4 label/value pairs across
-         the viewport before even showing the KPIs. -->
-    <div class="student-meta-bar">
-      <span class="meta-pill meta-pill--primary">{{ reportCard.studentName }}</span>
-      <span class="meta-pill">{{ reportCard.className || '—' }}</span>
-      <span class="meta-pill">{{ reportCard.academicYearLabel || reportCard.academicYearId }}</span>
-      <span class="meta-pill meta-pill--exam" *ngIf="reportCard.examType">{{ reportCard.examType }}</span>
+    <div class="rv-head__acts">
+      <!-- By Exam, or the year's Final Report (only when the class has an exam scheme). -->
+      <div class="nv-segment rv-mode" role="group" aria-label="View">
+        <button type="button" [attr.aria-pressed]="viewMode === 'exam'" [disabled]="!selectedExamType" (click)="setMode('exam')">
+          <mat-icon aria-hidden="true">assignment</mat-icon>By Exam
+        </button>
+        <button type="button" *ngIf="finalProbed && finalCard" [attr.aria-pressed]="viewMode === 'final'" (click)="setMode('final')">
+          <mat-icon aria-hidden="true">emoji_events</mat-icon>Final Report
+        </button>
+      </div>
+      <button type="button" class="nv-btn nv-btn--primary nv-btn--sm" [disabled]="!reportCard || downloading" (click)="downloadPdf()">
+        <mat-icon>download</mat-icon><span>{{ downloading ? 'Preparing…' : 'Download PDF' }}</span>
+      </button>
     </div>
+  </header>
 
-    <!-- KPI strip — compact one-row summary with colored left-edge
-         accents (same visual language as the Exam Results page). -->
-    <div class="kpi-strip">
-      <div class="kpi kpi--rank">
-        <span class="kpi-value">{{ reportCard.rank || '—' }}</span>
-        <span class="kpi-label">Rank</span>
-      </div>
-      <div class="kpi kpi--pct">
-        <span class="kpi-value">{{ reportCard.percentage }}<span class="kpi-sub">%</span></span>
-        <span class="kpi-label">Overall</span>
-      </div>
-      <div class="kpi kpi--grade">
-        <span class="kpi-value"><span class="grade-pill" [attr.data-grade]="reportCard.grade">{{ reportCard.grade }}</span></span>
-        <span class="kpi-label">Grade</span>
-      </div>
-      <div class="kpi" [class.kpi--pass]="reportCard.passed" [class.kpi--fail]="!reportCard.passed">
-        <!-- Overall result respects each subject's pass rule (per-component
-             vs combined). A subject with a failed Practical fails the
-             whole card, even if the overall percentage is above 35. -->
-        <span class="kpi-value">{{ reportCard.passed ? 'PASS' : 'FAIL' }}</span>
-        <span class="kpi-label">Result</span>
-      </div>
-      <div class="kpi kpi--attendance" *ngIf="reportCard.attendancePercentage">
-        <span class="kpi-value">{{ reportCard.attendancePercentage }}<span class="kpi-sub">%</span></span>
-        <span class="kpi-label">Attendance</span>
-      </div>
-    </div>
+  <div class="nv-loading" *ngIf="isLoading || isLoadingFinal"><mat-spinner diameter="36"></mat-spinner></div>
 
-    <!-- Marks Table -->
-    <mat-card class="marks-card">
-      <h3 class="section-title">Subject-wise Marks</h3>
+  <!-- ══════════════════════════ BY EXAM ══════════════════════════ -->
+  <ng-container *ngIf="viewMode === 'exam' && reportCard && !isLoading">
+    <!-- The result at a glance: the score, then grade, rank and attendance, then the stamp. -->
+    <section class="rv-hero" [attr.data-tone]="reportCard.passed ? pctTone(reportCard.percentage) : 'low'" aria-label="Result">
+      <div class="rv-score">
+        <small>Overall</small>
+        <b>{{ reportCard.percentage }}<em>%</em></b>
+        <span class="rv-score__marks">{{ reportCard.totalMarks }} / {{ reportCard.totalMaxMarks }} marks</span>
+        <span class="rv-bar" aria-hidden="true"><i [style.width.%]="clamp(reportCard.percentage)"></i></span>
+      </div>
 
-      <!-- Mobile cards (< 600px). For multi-component subjects we list
-           each component as its own line under the subject header. -->
-      <div class="responsive-cards">
-        <div class="r-card" *ngFor="let mark of (reportCard.subjects || [])" [class.r-card--muted]="mark.notScheduled">
-          <div class="r-card__header">
-            <span class="r-card__title">{{ mark.subjectName }}</span>
-            <mat-chip class="notscheduled-chip" *ngIf="mark.notScheduled" matTooltip="Teacher hasn't scheduled this exam yet">Not Scheduled</mat-chip>
-            <mat-chip class="absent-chip" *ngIf="mark.absent && !mark.notScheduled">Absent</mat-chip>
-            <mat-chip class="grade-chip-sm" *ngIf="!mark.absent && !mark.notScheduled">{{ mark.grade }}</mat-chip>
-          </div>
-          <div class="r-card__inline" *ngIf="!mark.absent && !mark.notScheduled && !(mark.components && mark.components.length > 1)">
-            <span><strong>{{ mark.marksObtained }}</strong> / {{ mark.maxMarks }}</span>
-          </div>
-          <!-- Per-component sub-rows for multi-component subjects -->
-          <div class="r-card__components" *ngIf="mark.components && mark.components.length > 1">
-            <div class="r-card__comp" *ngFor="let comp of mark.components">
-              <span class="r-card__comp-label">{{ comp.label }}</span>
-              <span class="r-card__comp-marks">
-                <strong>{{ comp.marksObtained }}</strong> / {{ comp.maxMarks }}
-                <span class="r-card__comp-att" *ngIf="comp.attendancePercentage != null">
-                  · att {{ comp.attendancePercentage }}%
-                </span>
-                <mat-icon class="r-card__comp-fail" *ngIf="!comp.passed" matTooltip="Below pass marks">warning</mat-icon>
-              </span>
-            </div>
-            <div class="r-card__total">
-              <strong>Total: {{ mark.marksObtained }} / {{ mark.maxMarks }}</strong>
-            </div>
-          </div>
+      <dl class="rv-facts">
+        <div>
+          <dt>Grade</dt>
+          <dd><span class="rv-grade rv-grade--lg" [attr.data-tone]="gradeTone(reportCard.grade)">{{ reportCard.grade || '—' }}</span></dd>
+        </div>
+        <div>
+          <dt>Rank</dt>
+          <dd class="rv-rank" [attr.data-rank]="reportCard.rank > 0 && reportCard.rank <= 3 ? reportCard.rank : null">
+            <mat-icon *ngIf="reportCard.rank > 0 && reportCard.rank <= 3" aria-hidden="true">military_tech</mat-icon>{{ reportCard.rank || '—' }}
+          </dd>
+        </div>
+        <div *ngIf="reportCard.attendancePercentage">
+          <dt>Attendance</dt>
+          <dd>{{ reportCard.attendancePercentage }}<em>%</em></dd>
+        </div>
+        <div>
+          <dt>Subjects</dt>
+          <dd>{{ reportCard.subjects?.length || 0 }}</dd>
+        </div>
+      </dl>
+
+      <!-- The overall result follows each subject's pass rule, so one failed
+           part can fail the card even above 35%. -->
+      <div class="rv-stamp" [attr.data-k]="reportCard.passed ? 'pass' : 'fail'" role="img"
+           [attr.aria-label]="'Result: ' + (reportCard.passed ? 'Pass' : 'Fail')">
+        <span>Result</span>
+        <b>{{ reportCard.passed ? 'PASS' : 'FAIL' }}</b>
+      </div>
+    </section>
+
+    <!-- ═══ Subject-wise marks ═══ -->
+    <section class="rv-card rv-marks" aria-label="Subject-wise Marks">
+      <div class="rv-card__head">
+        <h2><mat-icon aria-hidden="true">menu_book</mat-icon>Subject-wise Marks</h2>
+        <div class="rv-key" aria-hidden="true">
+          <span data-tone="top"><i></i>80%+</span>
+          <span data-tone="good"><i></i>60–79%</span>
+          <span data-tone="mid"><i></i>35–59%</span>
+          <span data-tone="low"><i></i>Below pass</span>
         </div>
       </div>
 
-      <table mat-table [dataSource]="reportCard.subjects || []" class="marks-table responsive-table">
-        <!-- Subject + inline component chips (Theory 18/20, Practical 28/30). -->
-        <ng-container matColumnDef="subjectName">
-          <th mat-header-cell *matHeaderCellDef>Subject</th>
-          <td mat-cell *matCellDef="let mark" class="subject-cell">
-            <div class="subject-name">{{ mark.subjectName }}</div>
-            <div class="component-chips" *ngIf="mark.components && mark.components.length > 1">
-              <span class="comp-chip"
-                    *ngFor="let comp of mark.components"
-                    [class.comp-chip--fail]="!comp.passed"
-                    [title]="comp.attendancePercentage != null ? 'Attendance ' + comp.attendancePercentage + '%' : ''">
-                <span class="comp-chip__label">{{ comp.label }}</span>
-                <span class="comp-chip__val"><strong>{{ comp.marksObtained }}</strong>/{{ comp.maxMarks }}</span>
-                <mat-icon class="comp-chip__warn" *ngIf="!comp.passed" title="Below pass marks">warning</mat-icon>
+      <div class="rv-subjects" role="list">
+        <div class="rv-subj" role="listitem" *ngFor="let mark of (reportCard.subjects || [])"
+             [attr.data-tone]="markTone(mark)" [class.is-muted]="mark.notScheduled">
+          <span class="rv-subj__tag" aria-hidden="true">{{ abbr(mark.subjectName) }}</span>
+
+          <div class="rv-subj__name">
+            <b>{{ mark.subjectName }}</b>
+            <!-- Parts of the subject (Theory 18/20, Practical 28/30). -->
+            <div class="rv-parts" *ngIf="mark.components && mark.components.length > 1">
+              <span class="rv-part" *ngFor="let comp of mark.components" [class.is-fail]="!comp.passed"
+                    [matTooltip]="comp.attendancePercentage != null ? 'Attendance ' + comp.attendancePercentage + '%' : ''">
+                {{ comp.label }}
+                <b>{{ comp.marksObtained }}</b>/{{ comp.maxMarks }}
+                <mat-icon *ngIf="!comp.passed" aria-label="Below pass marks" matTooltip="Below pass marks">warning</mat-icon>
               </span>
             </div>
-          </td>
-        </ng-container>
+          </div>
 
-        <!-- Score — marks + a mini progress bar colored by grade band. -->
-        <ng-container matColumnDef="score">
-          <th mat-header-cell *matHeaderCellDef>Score</th>
-          <td mat-cell *matCellDef="let mark" class="score-cell">
+          <div class="rv-subj__score">
             <ng-container *ngIf="mark.notScheduled">
-              <span class="notscheduled-chip">Not Scheduled</span>
+              <span class="rv-flag" data-k="none" matTooltip="Teacher hasn't scheduled this exam yet">Not Scheduled</span>
             </ng-container>
             <ng-container *ngIf="mark.absent && !mark.notScheduled">
-              <span class="absent-chip">Absent</span>
+              <span class="rv-flag" data-k="absent"><mat-icon aria-hidden="true">person_off</mat-icon>Absent</span>
             </ng-container>
             <ng-container *ngIf="!mark.absent && !mark.notScheduled">
-              <div class="score-top">
-                <span class="score-main"><strong>{{ mark.marksObtained }}</strong><span class="score-sep">/</span>{{ mark.maxMarks }}</span>
-                <span class="score-pct">{{ pct(mark) }}%</span>
-              </div>
-              <div class="score-bar">
-                <div class="score-bar__fill" [style.width.%]="pct(mark)" [style.background]="pctColor(mark)"></div>
-              </div>
+              <span class="rv-subj__marks"><b>{{ mark.marksObtained }}</b>/{{ mark.maxMarks }}<em>{{ pct(mark) }}%</em></span>
+              <span class="rv-bar rv-bar--sm" aria-hidden="true"><i [style.width.%]="pct(mark)"></i></span>
             </ng-container>
-          </td>
-        </ng-container>
+          </div>
 
-        <ng-container matColumnDef="grade">
-          <th mat-header-cell *matHeaderCellDef>Grade</th>
-          <td mat-cell *matCellDef="let mark">
-            <span class="grade-pill" *ngIf="!mark.absent && !mark.notScheduled" [attr.data-grade]="mark.grade">{{ mark.grade }}</span>
-            <span class="muted" *ngIf="mark.absent || mark.notScheduled">—</span>
-          </td>
-        </ng-container>
-
-        <tr mat-header-row *matHeaderRowDef="marksColumns"></tr>
-        <tr mat-row *matRowDef="let row; columns: marksColumns;" [class.row--muted]="row.notScheduled"></tr>
-      </table>
-
-      <!-- Slim summary strip — replaces the heavy gold totals block. -->
-      <div class="marks-summary">
-        <div class="marks-summary__cell">
-          <span class="marks-summary__label">Total</span>
-          <span class="marks-summary__value"><strong>{{ reportCard.totalMarks }}</strong> / {{ reportCard.totalMaxMarks }}</span>
-        </div>
-        <div class="marks-summary__cell">
-          <span class="marks-summary__label">Percentage</span>
-          <span class="marks-summary__value marks-summary__value--accent">{{ reportCard.percentage }}%</span>
-        </div>
-        <div class="marks-summary__cell">
-          <span class="marks-summary__label">Grade</span>
-          <span class="marks-summary__value"><span class="grade-pill" [attr.data-grade]="reportCard.grade">{{ reportCard.grade }}</span></span>
+          <span class="rv-grade" *ngIf="!mark.absent && !mark.notScheduled" [attr.data-tone]="gradeTone(mark.grade)">{{ mark.grade }}</span>
+          <span class="rv-grade rv-grade--none" *ngIf="mark.absent || mark.notScheduled">—</span>
         </div>
       </div>
 
-      <p class="marks-footnote" *ngIf="reportCard.examType">
-        Each subject shows the most recent <strong>{{ reportCard.examType }}</strong> mark for this student.
+      <!-- Totals -->
+      <div class="rv-total">
+        <div><span>Total</span><b>{{ reportCard.totalMarks }}<em> / {{ reportCard.totalMaxMarks }}</em></b></div>
+        <div><span>Percentage</span><b class="rv-total__pct">{{ reportCard.percentage }}%</b></div>
+        <div><span>Grade</span><b><span class="rv-grade" [attr.data-tone]="gradeTone(reportCard.grade)">{{ reportCard.grade }}</span></b></div>
+      </div>
+
+      <p class="rv-note" *ngIf="reportCard.examType">
+        <mat-icon aria-hidden="true">info</mat-icon>
+        <span>Each subject shows the most recent <strong>{{ reportCard.examType }}</strong> mark for this student.</span>
       </p>
-    </mat-card>
+    </section>
 
     <!-- Remarks -->
-    <mat-card class="remarks-card" *ngIf="reportCard.teacherRemarks || reportCard.principalRemarks">
-      <h3 class="section-title">Remarks</h3>
-      <p class="remarks-text" *ngIf="reportCard.teacherRemarks">
-        <strong>Teacher:</strong> {{ reportCard.teacherRemarks }}
-      </p>
-      <p class="remarks-text" *ngIf="reportCard.principalRemarks">
-        <strong>Principal:</strong> {{ reportCard.principalRemarks }}
-      </p>
-    </mat-card>
-  </div>
+    <section class="rv-card rv-remarks" *ngIf="reportCard.teacherRemarks || reportCard.principalRemarks" aria-label="Remarks">
+      <div class="rv-card__head"><h2><mat-icon aria-hidden="true">format_quote</mat-icon>Remarks</h2></div>
+      <blockquote *ngIf="reportCard.teacherRemarks"><span>Teacher</span>{{ reportCard.teacherRemarks }}</blockquote>
+      <blockquote *ngIf="reportCard.principalRemarks"><span>Principal</span>{{ reportCard.principalRemarks }}</blockquote>
+    </section>
+  </ng-container>
 
-  <!-- ===== FINAL MODE ===== -->
-  <div *ngIf="viewMode === 'final' && finalCard && !isLoadingFinal">
-    <div class="student-meta-bar">
-      <span class="meta-pill meta-pill--primary">{{ finalCard.studentName }}</span>
-      <span class="meta-pill">{{ finalCard.className || '—' }}{{ finalCard.sectionName ? ' · ' + finalCard.sectionName : '' }}</span>
-      <span class="meta-pill">{{ finalCard.academicYearLabel || finalCard.academicYearId }}</span>
-      <span class="meta-pill meta-pill--exam">{{ finalCard.scheme?.name }}</span>
-    </div>
+  <!-- ════════════════════════ FINAL REPORT ════════════════════════ -->
+  <ng-container *ngIf="viewMode === 'final' && finalCard && !isLoadingFinal">
+    <section class="rv-hero rv-hero--final" [attr.data-tone]="finalCard.grandTotal?.passed ? pctTone(finalCard.grandTotal?.percentage) : 'low'" aria-label="Final result">
+      <div class="rv-score">
+        <small>Grand Total</small>
+        <b>{{ finalCard.grandTotal?.percentage ?? 0 }}<em>%</em></b>
+        <span class="rv-score__marks" *ngIf="finalCard.grandTotal">
+          {{ finalCard.grandTotal.weightObtained }} / {{ finalCard.grandTotal.weightMax }} weighted
+        </span>
+        <span class="rv-bar" aria-hidden="true">
+          <i [style.width.%]="clamp(finalCard.grandTotal?.percentage)"></i>
+          <u *ngIf="finalCard.scheme?.passingPercent" [style.left.%]="clamp(finalCard.scheme.passingPercent)"></u>
+        </span>
+        <span class="rv-score__pass" *ngIf="finalCard.scheme?.passingPercent">Pass at {{ finalCard.scheme.passingPercent }}%</span>
+      </div>
 
-    <div class="kpi-strip">
-      <div class="kpi kpi--rank">
-        <span class="kpi-value">{{ finalCard.rank?.section && finalCard.rank.section > 0 ? ('#' + finalCard.rank.section) : '—' }}</span>
-        <span class="kpi-label">Section Rank</span>
-      </div>
-      <div class="kpi kpi--rank">
-        <span class="kpi-value">{{ finalCard.rank?.classWide && finalCard.rank.classWide > 0 ? ('#' + finalCard.rank.classWide) : '—' }}</span>
-        <span class="kpi-label">Class Rank</span>
-      </div>
-      <div class="kpi kpi--pct">
-        <span class="kpi-value">{{ finalCard.grandTotal?.percentage ?? 0 }}<span class="kpi-sub">%</span></span>
-        <span class="kpi-label">Grand Total</span>
-      </div>
-      <div class="kpi kpi--grade">
-        <span class="kpi-value"><span class="grade-pill" [attr.data-grade]="finalCard.grandTotal?.grade">{{ finalCard.grandTotal?.grade || '—' }}</span></span>
-        <span class="kpi-label">Grade</span>
-      </div>
-      <div class="kpi" [class.kpi--pass]="finalCard.grandTotal?.passed" [class.kpi--fail]="!finalCard.grandTotal?.passed">
-        <span class="kpi-value">{{ finalCard.grandTotal?.passed ? 'PASS' : 'FAIL' }}</span>
-        <span class="kpi-label">{{ finalCard.overallStatus === 'COMPLETED' ? 'Result' : 'So far' }}</span>
-      </div>
-    </div>
+      <dl class="rv-facts">
+        <div>
+          <dt>Grade</dt>
+          <dd><span class="rv-grade rv-grade--lg" [attr.data-tone]="gradeTone(finalCard.grandTotal?.grade)">{{ finalCard.grandTotal?.grade || '—' }}</span></dd>
+        </div>
+        <div>
+          <dt>Section Rank</dt>
+          <dd class="rv-rank" [attr.data-rank]="finalCard.rank?.section > 0 && finalCard.rank?.section <= 3 ? finalCard.rank.section : null">
+            {{ finalCard.rank?.section && finalCard.rank.section > 0 ? ('#' + finalCard.rank.section) : '—' }}
+          </dd>
+        </div>
+        <div>
+          <dt>Class Rank</dt>
+          <dd class="rv-rank" [attr.data-rank]="finalCard.rank?.classWide > 0 && finalCard.rank?.classWide <= 3 ? finalCard.rank.classWide : null">
+            {{ finalCard.rank?.classWide && finalCard.rank.classWide > 0 ? ('#' + finalCard.rank.classWide) : '—' }}
+          </dd>
+        </div>
+      </dl>
 
-    <!-- Projection hint. -->
-    <div class="projection-line"
-         *ngIf="finalCard.grandTotal?.projectedPercentage != null && finalCard.overallStatus !== 'COMPLETED'">
-      <mat-icon>trending_up</mat-icon>
+      <div class="rv-stamp" [attr.data-k]="finalCard.grandTotal?.passed ? 'pass' : 'fail'" role="img"
+           [attr.aria-label]="(finalCard.overallStatus === 'COMPLETED' ? 'Result: ' : 'So far: ') + (finalCard.grandTotal?.passed ? 'Pass' : 'Fail')">
+        <span>{{ finalCard.overallStatus === 'COMPLETED' ? 'Result' : 'So far' }}</span>
+        <b>{{ finalCard.grandTotal?.passed ? 'PASS' : 'FAIL' }}</b>
+      </div>
+    </section>
+
+    <!-- Where the Final is heading while exams are still to come. -->
+    <div class="rv-projection" *ngIf="finalCard.grandTotal?.projectedPercentage != null && finalCard.overallStatus !== 'COMPLETED'">
+      <mat-icon aria-hidden="true">trending_up</mat-icon>
       <span>At current pace, Final would land near <strong>{{ finalCard.grandTotal.projectedPercentage }}%</strong>.</span>
     </div>
 
-    <!-- Slot cards grid. -->
-    <mat-card class="slots-card">
-      <div class="slots-head">
-        <h3 class="section-title">Scheme Progress</h3>
-        <button mat-flat-button class="final-pdf-btn" (click)="downloadFinalPdf()">
-          <mat-icon>download</mat-icon> Download Final PDF
+    <!-- ═══ Scheme progress: each exam of the scheme as a step ═══ -->
+    <section class="rv-card rv-scheme" aria-label="Scheme Progress">
+      <div class="rv-card__head">
+        <h2><mat-icon aria-hidden="true">timeline</mat-icon>Scheme Progress</h2>
+        <button type="button" class="nv-btn nv-btn--outline nv-btn--sm" [disabled]="downloading" (click)="downloadFinalPdf()">
+          <mat-icon>download</mat-icon><span>{{ downloading ? 'Preparing…' : 'Download Final PDF' }}</span>
         </button>
       </div>
-      <div class="slots-grid">
-        <div class="slot-card" *ngFor="let slot of finalCard.slots"
-             [class.slot-card--excluded]="!slot.includedInGrandTotal">
-          <div class="slot-card__head">
-            <span class="slot-card__label">{{ slot.label }}</span>
-            <span class="slot-pill" [ngClass]="slotStatusClass(slot.status)">{{ slot.status }}</span>
-          </div>
-          <div class="slot-card__nums">
-            <div class="slot-num">
-              <span class="slot-num__k">Raw</span>
-              <span class="slot-num__v"><strong>{{ slot.rawObtained ?? '—' }}</strong><span class="sep">/</span>{{ slot.rawMax }}</span>
+
+      <ol class="rv-steps">
+        <li class="rv-step" *ngFor="let slot of finalCard.slots" [attr.data-s]="slotStep(slot.status)"
+            [class.is-out]="!slot.includedInGrandTotal">
+          <div class="rv-step__card">
+            <div class="rv-step__head">
+              <i class="rv-step__dot" aria-hidden="true"><mat-icon>{{ slotStep(slot.status) === 'done' ? 'check' : slotStep(slot.status) === 'now' ? 'more_horiz' : 'schedule' }}</mat-icon></i>
+              <b>{{ slot.label }}</b>
+              <small *ngIf="slot.term">{{ slot.term }}</small>
+              <span class="rv-step__out" *ngIf="!slot.includedInGrandTotal" matTooltip="Not counted in Grand Total">
+                <mat-icon aria-hidden="true">info_outline</mat-icon>Not counted
+              </span>
+              <span class="rv-status" [attr.data-s]="slotStep(slot.status)">{{ statusText(slot.status) }}</span>
             </div>
-            <div class="slot-num">
-              <span class="slot-num__k">Weighted</span>
-              <span class="slot-num__v"><strong>{{ slot.weightObtained ?? '—' }}</strong><span class="sep">/</span>{{ slot.weightMax }}</span>
+
+            <div class="rv-step__nums">
+              <div><span>Raw</span><b>{{ slot.rawObtained ?? '—' }}<em>/{{ slot.rawMax }}</em></b></div>
+              <div><span>Weighted</span><b>{{ slot.weightObtained ?? '—' }}<em>/{{ slot.weightMax }}</em></b></div>
+              <div><span>Score</span><b>{{ slot.percentage ?? '—' }}<em>%</em></b></div>
             </div>
-            <div class="slot-num">
-              <span class="slot-num__k">%</span>
-              <span class="slot-num__v"><strong>{{ slot.percentage ?? '—' }}</strong>%</span>
-            </div>
+            <span class="rv-bar rv-bar--sm" aria-hidden="true"><i [style.width.%]="slotPct(slot)"></i></span>
+
+            <table class="rv-mini" *ngIf="slot.subjects?.length">
+              <thead>
+                <tr><th>Subject</th><th>Raw</th><th>Weighted</th><th>Result</th></tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let s of slot.subjects" [attr.data-r]="subjectResult(s)">
+                  <td class="rv-mini__subj">{{ s.subjectName }}</td>
+                  <td>
+                    <ng-container *ngIf="s.rawObtained != null; else dash1"><b>{{ s.rawObtained }}</b><em>/{{ s.rawMax }}</em></ng-container>
+                    <ng-template #dash1><span class="rv-dash">—</span></ng-template>
+                  </td>
+                  <td>
+                    <ng-container *ngIf="s.weightObtained != null; else dash2"><b>{{ s.weightObtained }}</b><em>/{{ s.weightMax }}</em></ng-container>
+                    <ng-template #dash2><span class="rv-dash">—</span></ng-template>
+                  </td>
+                  <td><span class="rv-cell" [attr.data-r]="subjectResult(s)" [matTooltip]="resultTip(s)">{{ resultText(subjectResult(s)) }}</span></td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-          <div class="slot-bar">
-            <div class="slot-bar__fill" [style.width.%]="slotPct(slot)"></div>
-          </div>
-          <table class="slot-subject-table" *ngIf="slot.subjects?.length">
-            <thead>
-              <tr>
-                <th>Subject</th>
-                <th>Raw</th>
-                <th>Weighted</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let s of slot.subjects">
-                <td class="subj">{{ s.subjectName }}</td>
-                <td>
-                  <ng-container *ngIf="s.rawObtained != null; else dash1">
-                    <strong>{{ s.rawObtained }}</strong><span class="sep">/</span>{{ s.rawMax }}
-                  </ng-container>
-                  <ng-template #dash1><span class="muted">—</span></ng-template>
-                </td>
-                <td>
-                  <ng-container *ngIf="s.weightObtained != null; else dash2">
-                    <strong>{{ s.weightObtained }}</strong><span class="sep">/</span>{{ s.weightMax }}
-                  </ng-container>
-                  <ng-template #dash2><span class="muted">—</span></ng-template>
-                </td>
-                <td><span class="cell-pill" [ngClass]="subjectCellStatusClass(s.status)">{{ s.status }}</span></td>
-              </tr>
-            </tbody>
-          </table>
-          <div class="slot-note" *ngIf="!slot.includedInGrandTotal">
-            <mat-icon>info_outline</mat-icon> Not counted in Grand Total
-          </div>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ═══ Subject-wise rollup ═══ -->
+    <section class="rv-card rv-rollup" *ngIf="finalCard.subjectRollup?.length" aria-label="Subject-wise Rollup">
+      <div class="rv-card__head">
+        <h2><mat-icon aria-hidden="true">table_chart</mat-icon>Subject-wise Rollup</h2>
+        <div class="nv-segment" role="group" aria-label="Marks">
+          <button type="button" [attr.aria-pressed]="rollupMode === 'weighted'" (click)="rollupMode = 'weighted'">Weighted</button>
+          <button type="button" [attr.aria-pressed]="rollupMode === 'raw'" (click)="rollupMode = 'raw'">Raw</button>
         </div>
       </div>
-    </mat-card>
 
-    <!-- Subject rollup matrix. -->
-    <mat-card class="rollup-card" *ngIf="finalCard.subjectRollup?.length">
-      <div class="rollup-head">
-        <h3 class="section-title">Subject-wise Rollup</h3>
-        <mat-button-toggle-group [(ngModel)]="rollupMode" hideSingleSelectionIndicator class="rollup-toggle">
-          <mat-button-toggle value="weighted">Weighted</mat-button-toggle>
-          <mat-button-toggle value="raw">Raw</mat-button-toggle>
-        </mat-button-toggle-group>
-      </div>
-      <div class="rollup-scroll">
-        <table class="rollup-table">
+      <div class="rv-scroll">
+        <table class="rv-table">
           <thead>
             <tr>
-              <th class="subj-h">Subject</th>
+              <th class="rv-table__subj">Subject</th>
               <th *ngFor="let s of finalCard.slots">{{ s.label }}</th>
               <th>Total</th>
               <th>Grade</th>
@@ -324,64 +285,60 @@
           </thead>
           <tbody>
             <tr *ngFor="let r of finalCard.subjectRollup">
-              <td class="subj">{{ r.subjectName }}</td>
-              <td *ngFor="let s of $any(finalCard.slots)">
-                <ng-container *ngFor="let c of $any(r).perSlot">
-                  <ng-container *ngIf="$any(c).slotKey === $any(s).slotKey">
-                    <ng-container *ngIf="rollupMode === 'weighted'">
-                      <ng-container *ngIf="$any(c).weightObtained != null; else blank">
-                        <strong>{{ $any(c).weightObtained }}</strong><span class="sep">/</span>{{ $any(c).weightMax }}
-                      </ng-container>
-                    </ng-container>
-                    <ng-container *ngIf="rollupMode === 'raw'">
-                      <ng-container *ngIf="$any(c).rawObtained != null; else blank">
-                        <strong>{{ $any(c).rawObtained }}</strong><span class="sep">/</span>{{ $any(c).rawMax }}
-                      </ng-container>
-                    </ng-container>
+              <td class="rv-table__subj">{{ r.subjectName }}</td>
+              <td *ngFor="let s of finalCard.slots" [attr.data-r]="cellResult(r, s.slotKey)"
+                  [matTooltip]="cellResult(r, s.slotKey) === 'fail' ? 'Failed' : cellResult(r, s.slotKey) === 'absent' ? 'Absent' : ''">
+                <ng-container *ngIf="cellFor(r, s.slotKey) as c; else blank">
+                  <ng-container *ngIf="rollupMode === 'weighted'">
+                    <ng-container *ngIf="c.weightObtained != null; else blank"><b>{{ c.weightObtained }}</b><em>/{{ c.weightMax }}</em></ng-container>
+                  </ng-container>
+                  <ng-container *ngIf="rollupMode === 'raw'">
+                    <ng-container *ngIf="c.rawObtained != null; else blank"><b>{{ c.rawObtained }}</b><em>/{{ c.rawMax }}</em></ng-container>
                   </ng-container>
                 </ng-container>
               </td>
-              <td>
-                <ng-container *ngIf="rollupMode === 'weighted'">
-                  <strong>{{ r.totalWeightObtained }}</strong><span class="sep">/</span>{{ r.totalWeightMax }}
-                </ng-container>
-                <ng-container *ngIf="rollupMode === 'raw'">
-                  <strong>{{ r.totalRawObtained }}</strong><span class="sep">/</span>{{ r.totalRawMax }}
-                </ng-container>
+              <td class="rv-table__total">
+                <ng-container *ngIf="rollupMode === 'weighted'"><b>{{ r.totalWeightObtained }}</b><em>/{{ r.totalWeightMax }}</em></ng-container>
+                <ng-container *ngIf="rollupMode === 'raw'"><b>{{ r.totalRawObtained }}</b><em>/{{ r.totalRawMax }}</em></ng-container>
               </td>
-              <td><span class="grade-pill" [attr.data-grade]="r.grade">{{ r.grade || '—' }}</span></td>
+              <td><span class="rv-grade" [attr.data-tone]="gradeTone(r.grade)">{{ r.grade || '—' }}</span></td>
             </tr>
-            <tr class="rollup-total">
-              <td class="subj">Grand Total</td>
+            <tr class="rv-table__grand">
+              <td class="rv-table__subj">Grand Total</td>
               <td *ngFor="let s of finalCard.slots"></td>
-              <td>
-                <ng-container *ngIf="rollupMode === 'weighted'">
-                  <strong>{{ finalCard.grandTotal?.weightObtained }}</strong><span class="sep">/</span>{{ finalCard.grandTotal?.weightMax }}
-                </ng-container>
-                <ng-container *ngIf="rollupMode === 'raw'">
-                  <strong>{{ finalCard.grandTotal?.rawObtained }}</strong><span class="sep">/</span>{{ finalCard.grandTotal?.rawMax }}
-                </ng-container>
+              <td class="rv-table__total">
+                <ng-container *ngIf="rollupMode === 'weighted'"><b>{{ finalCard.grandTotal?.weightObtained }}</b><em>/{{ finalCard.grandTotal?.weightMax }}</em></ng-container>
+                <ng-container *ngIf="rollupMode === 'raw'"><b>{{ finalCard.grandTotal?.rawObtained }}</b><em>/{{ finalCard.grandTotal?.rawMax }}</em></ng-container>
               </td>
-              <td><span class="grade-pill" [attr.data-grade]="finalCard.grandTotal?.grade">{{ finalCard.grandTotal?.grade || '—' }}</span></td>
+              <td><span class="rv-grade" [attr.data-tone]="gradeTone(finalCard.grandTotal?.grade)">{{ finalCard.grandTotal?.grade || '—' }}</span></td>
             </tr>
-            <ng-template #blank><span class="muted">—</span></ng-template>
           </tbody>
         </table>
+        <ng-template #blank><span class="rv-dash">—</span></ng-template>
       </div>
-    </mat-card>
-  </div>
+    </section>
+  </ng-container>
 
-  <!-- Missing context empty state (opened without picking exam type) -->
-  <div class="empty-state" *ngIf="missingContext && !isLoading">
-    <mat-icon class="empty-icon">assignment</mat-icon>
+  <!-- ═══ Empty states ═══ -->
+  <!-- Opened without an exam picked. -->
+  <div class="rv-empty" *ngIf="missingContext && !isLoading">
+    <mat-icon>assignment</mat-icon>
     <h3>Select an exam type first</h3>
     <p>Open a student's report card from the Report Cards list after choosing an exam type.</p>
+    <button type="button" class="nv-btn nv-btn--sm" (click)="goBack()"><mat-icon>arrow_back</mat-icon>Report Cards</button>
   </div>
 
-  <!-- Empty state -->
-  <div class="empty-state" *ngIf="!reportCard && !isLoading && !missingContext">
-    <mat-icon class="empty-icon">description</mat-icon>
+  <div class="rv-empty" *ngIf="viewMode === 'exam' && !reportCard && !isLoading && !missingContext">
+    <mat-icon>description</mat-icon>
     <h3>Report card not found</h3>
     <p>No exam marks available for this student</p>
+    <button type="button" class="nv-btn nv-btn--sm" (click)="goBack()"><mat-icon>arrow_back</mat-icon>Report Cards</button>
+  </div>
+
+  <div class="rv-empty" *ngIf="viewMode === 'final' && !finalCard && !isLoadingFinal && !missingContext">
+    <mat-icon>emoji_events</mat-icon>
+    <h3>Final report not available</h3>
+    <p>This class has no exam scheme for this academic year yet.</p>
+    <button type="button" class="nv-btn nv-btn--sm" (click)="goBack()"><mat-icon>arrow_back</mat-icon>Report Cards</button>
   </div>
 </div>

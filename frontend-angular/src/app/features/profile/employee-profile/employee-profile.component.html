@@ -1,137 +1,244 @@
-<div class="profile-page">
-  <app-page-header title="My Profile" subtitle="Your employee record and personal details"></app-page-header>
+<div class="nv-page ep">
+  <header class="nv-head ep-head">
+    <span class="nv-head__icon" aria-hidden="true"><mat-icon>badge</mat-icon></span>
+    <div class="nv-head__text">
+      <h1>My Profile</h1>
+      <p>Your employee record and personal details</p>
+    </div>
+  </header>
 
-  <div class="profile-loading" *ngIf="isLoading">
-    <mat-spinner diameter="36"></mat-spinner>
+  <div class="nv-loading" *ngIf="isLoading"><mat-spinner diameter="36"></mat-spinner></div>
+
+  <div class="nv-card nv-empty" *ngIf="!isLoading && !teacher">
+    <mat-icon>person_off</mat-icon>
+    <h3>No employee record yet</h3>
+    <p>Your login isn't linked to an employee record. Ask your school admin to link it.</p>
   </div>
 
   <ng-container *ngIf="!isLoading && teacher">
-    <!-- ─── Identity (read-only) ─────────── -->
-    <mat-card class="profile-card">
-      <div class="card-header">
-        <mat-icon class="card-icon">badge</mat-icon>
-        <h3 class="card-title">Employee Record</h3>
-        <span class="card-pill pill-readonly">Read-only</span>
+    <!-- ── Badge card: the record your admin keeps, and your time with the school ── -->
+    <section class="ep-card" aria-labelledby="ep-name">
+      <div class="ep-card__band">
+        <span class="ep-photo">
+          <img *ngIf="photoUrl; else photoLetters" [src]="photoUrl" alt="" (error)="photoBroken = true" />
+          <ng-template #photoLetters>{{ initials }}</ng-template>
+        </span>
       </div>
 
-      <div class="identity">
-        <div class="avatar">
-          <img *ngIf="user?.profilePhotoUrl" [src]="user!.profilePhotoUrl" alt="Profile" />
-          <span *ngIf="!user?.profilePhotoUrl">{{ teacherInitial }}</span>
+      <div class="ep-card__body">
+        <div class="ep-who">
+          <div class="ep-who__top">
+            <h2 id="ep-name">{{ fullName }}</h2>
+            <span class="ep-tag" *ngFor="let r of roles; let first = first" [class.ep-tag--main]="first">{{ r }}</span>
+            <span class="ep-tag" *ngIf="categoryLabel">{{ categoryLabel }}</span>
+            <span class="ep-tag ep-tag--star" *ngIf="isClassTeacher"><mat-icon>star</mat-icon>Class teacher</span>
+          </div>
+          <dl class="ep-facts">
+            <div><dt>Employee ID</dt><dd class="ep-mono">{{ teacher.employeeId || '-' }}</dd></div>
+            <div><dt>Date of birth</dt><dd>{{ formatDob(teacher.dateOfBirth) }}</dd></div>
+            <div><dt>Joining date</dt><dd [class.ep-none]="!tenureView">{{ tenureView ? joinLabel : 'Not added' }}</dd></div>
+            <div *ngIf="teaching.subjects || teaching.classes">
+              <dt>Teaches</dt>
+              <dd>{{ teaching.subjects }} {{ teaching.subjects === 1 ? 'subject' : 'subjects' }} · {{ teaching.classes }} {{ teaching.classes === 1 ? 'class' : 'classes' }}</dd>
+            </div>
+          </dl>
+          <p class="ep-lock">
+            <mat-icon>lock</mat-icon>
+            <span>Need to fix your name, date of birth, employee ID, or role? Contact your school admin.</span>
+          </p>
         </div>
-        <div class="identity-grid">
-          <div class="field"><label>Name</label><span>{{ teacher.firstName }} {{ teacher.lastName }}</span></div>
-          <div class="field"><label>Employee ID</label><span>{{ teacher.employeeId || '-' }}</span></div>
-          <div class="field"><label>Date of Birth</label><span>{{ formatDob(teacher.dateOfBirth) }}</span></div>
-          <div class="field"><label>Role</label><span>{{ prettyRole(teacher.employeeRole) }}</span></div>
-          <div class="field"><label>Joining Date</label><span>{{ formatDob(teacher.joiningDate) }}</span></div>
-        </div>
-      </div>
 
-      <div class="readonly-hint">
-        <mat-icon>info</mat-icon>
-        <span>Need to fix your name, date of birth, employee ID, or role? Contact your school admin.</span>
-      </div>
-    </mat-card>
-
-    <!-- ─── Personal Details (editable) ─────────── -->
-    <mat-card class="profile-card">
-      <div class="card-header">
-        <mat-icon class="card-icon">person</mat-icon>
-        <h3 class="card-title">Personal Details</h3>
-        <div class="card-actions">
-          <button mat-stroked-button *ngIf="!isEditing" (click)="startEdit()">
-            <mat-icon>edit</mat-icon>
-            Edit
-          </button>
-          <button mat-button *ngIf="isEditing" [disabled]="isSaving" (click)="cancelEdit()">Cancel</button>
-          <button mat-flat-button color="primary" *ngIf="isEditing" [disabled]="isSaving" (click)="save()">
-            {{ isSaving ? 'Saving…' : 'Save' }}
-          </button>
-        </div>
-      </div>
-
-      <!-- Read-only view -->
-      <div class="details-grid" *ngIf="!isEditing">
-        <div class="field"><label>Phone</label><span>{{ teacher.phone || '-' }}</span></div>
-        <div class="field"><label>Email</label><span>{{ teacher.email || '-' }}</span></div>
-        <div class="field"><label>Qualification</label><span>{{ teacher.qualification || '-' }}</span></div>
-        <div class="field"><label>Specialization</label><span>{{ teacher.specialization || '-' }}</span></div>
-        <div class="field span-2">
-          <label>Address</label>
-          <span *ngIf="teacher.address; else noAddr">
-            {{ teacher.address.street }}<ng-container *ngIf="teacher.address.street && teacher.address.city">, </ng-container>
-            {{ teacher.address.city }}<ng-container *ngIf="teacher.address.city && teacher.address.state">, </ng-container>
-            {{ teacher.address.state }} {{ teacher.address.zip }}<ng-container *ngIf="teacher.address.zip && teacher.address.country">, </ng-container>
-            {{ teacher.address.country }}
+        <div class="ep-aside" *ngIf="tenureView || milestones.length">
+          <div class="ep-tenure" *ngIf="tenureView as tv">
+            <strong>{{ tv.num }}</strong>
+            <span><b>{{ tv.unit }}</b><small>{{ tv.sub }}</small></span>
+          </div>
+          <span class="ep-mile" *ngFor="let m of milestones; trackBy: trackMilestone" [class.ep-mile--today]="m.today">
+            <mat-icon>{{ m.icon }}</mat-icon>
+            <span><b>{{ m.title }}</b><small>{{ m.sub }}</small></span>
           </span>
-          <ng-template #noAddr><span>-</span></ng-template>
         </div>
       </div>
+    </section>
 
-      <!-- Edit form -->
-      <div class="details-grid form-grid" *ngIf="isEditing">
-        <mat-form-field appearance="outline">
-          <mat-label>Phone</mat-label>
-          <input matInput [(ngModel)]="edit.phone" inputmode="tel" maxlength="15" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Email</mat-label>
-          <input matInput [(ngModel)]="edit.email" type="email" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Qualification</mat-label>
-          <input matInput [(ngModel)]="edit.qualification" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Specialization</mat-label>
-          <input matInput [(ngModel)]="edit.specialization" />
-        </mat-form-field>
-        <mat-form-field appearance="outline" class="span-2">
-          <mat-label>Profile Photo URL</mat-label>
-          <input matInput [(ngModel)]="edit.profilePhotoUrl" />
-        </mat-form-field>
+    <div class="ep-grid">
+      <!-- ── Personal details: view or edit ── -->
+      <section class="nv-card ep-details" aria-labelledby="ep-details-title">
+        <header class="ep-sec-head">
+          <h2 id="ep-details-title"><mat-icon>contact_page</mat-icon>Personal details</h2>
+          <div class="ep-sec-actions">
+            <button type="button" class="nv-btn nv-btn--outline nv-btn--sm" *ngIf="!isEditing" (click)="startEdit()">
+              <mat-icon>edit</mat-icon>Edit
+            </button>
+            <ng-container *ngIf="isEditing">
+              <button type="button" class="nv-btn nv-btn--sm" [disabled]="isSaving" (click)="cancelEdit()">Cancel</button>
+              <button type="button" class="nv-btn nv-btn--primary nv-btn--sm" [disabled]="isSaving" (click)="save()">
+                {{ isSaving ? 'Saving…' : 'Save' }}
+              </button>
+            </ng-container>
+          </div>
+        </header>
 
-        <h4 class="subhead">Address</h4>
-        <mat-form-field appearance="outline" class="span-2">
-          <mat-label>Street</mat-label>
-          <input matInput [(ngModel)]="edit.address.street" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>City</mat-label>
-          <input matInput [(ngModel)]="edit.address.city" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>State</mat-label>
-          <input matInput [(ngModel)]="edit.address.state" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Country</mat-label>
-          <input matInput [(ngModel)]="edit.address.country" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Zip / Postal Code</mat-label>
-          <input matInput [(ngModel)]="edit.address.zip" />
-        </mat-form-field>
-      </div>
-    </mat-card>
+        <!-- Read-only view -->
+        <div class="ep-view" *ngIf="!isEditing">
+          <section class="ep-group">
+            <h3><mat-icon>call</mat-icon>Contact</h3>
+            <dl>
+              <div class="ep-row">
+                <dt>Phone</dt>
+                <dd *ngIf="teacher.phone; else addPhone"><a [href]="'tel:' + teacher.phone">{{ teacher.phone }}</a></dd>
+                <ng-template #addPhone><dd class="is-empty">Not added <button type="button" (click)="fillIn('phone')">Add</button></dd></ng-template>
+              </div>
+              <div class="ep-row">
+                <dt>Email</dt>
+                <dd *ngIf="teacher.email; else addEmail"><a [href]="'mailto:' + teacher.email">{{ teacher.email }}</a></dd>
+                <ng-template #addEmail><dd class="is-empty">Not added <button type="button" (click)="fillIn('email')">Add</button></dd></ng-template>
+              </div>
+            </dl>
+          </section>
 
-    <!-- ─── Security ─────────── -->
-    <mat-card class="profile-card">
-      <div class="card-header">
-        <mat-icon class="card-icon">lock</mat-icon>
-        <h3 class="card-title">Security</h3>
-      </div>
-      <div class="security-row">
-        <div class="security-info">
-          <strong>Password</strong>
-          <span class="security-hint">Change your account password. You'll need to know your current password.</span>
+          <section class="ep-group">
+            <h3><mat-icon>school</mat-icon>Teaching</h3>
+            <dl>
+              <div class="ep-row">
+                <dt>Qualification</dt>
+                <dd *ngIf="teacher.qualification; else addQual">{{ teacher.qualification }}</dd>
+                <ng-template #addQual><dd class="is-empty">Not added <button type="button" (click)="fillIn('qualification')">Add</button></dd></ng-template>
+              </div>
+              <div class="ep-row">
+                <dt>Specialization</dt>
+                <dd *ngIf="teacher.specialization; else addSpec">{{ teacher.specialization }}</dd>
+                <ng-template #addSpec><dd class="is-empty">Not added <button type="button" (click)="fillIn('specialization')">Add</button></dd></ng-template>
+              </div>
+            </dl>
+          </section>
+
+          <section class="ep-group ep-group--wide">
+            <h3><mat-icon>home</mat-icon>Home address</h3>
+            <p class="ep-address" *ngIf="addressLines.length; else addAddress">
+              <ng-container *ngFor="let l of addressLines; let last = last">{{ l }}<br *ngIf="!last" /></ng-container>
+            </p>
+            <ng-template #addAddress><p class="ep-address is-empty">Not added <button type="button" (click)="fillIn('street')">Add</button></p></ng-template>
+          </section>
         </div>
-        <button mat-stroked-button color="primary" (click)="openChangePassword()">
-          <mat-icon>lock_reset</mat-icon>
-          Change Password
-        </button>
-      </div>
-    </mat-card>
+
+        <!-- Edit form -->
+        <form class="ep-form" *ngIf="isEditing" (ngSubmit)="save()">
+          <div class="ep-photo-field">
+            <span class="ep-photo ep-photo--sm" aria-hidden="true">
+              <img *ngIf="edit.profilePhotoUrl && !previewBroken; else previewLetters" [src]="edit.profilePhotoUrl" alt=""
+                   (error)="previewBroken = true" (load)="previewBroken = false" />
+              <ng-template #previewLetters>{{ initials }}</ng-template>
+            </span>
+            <div class="nv-field">
+              <label for="ep-photo">Profile Photo URL</label>
+              <input id="ep-photo" name="photo" class="nv-input" [(ngModel)]="edit.profilePhotoUrl"
+                     (ngModelChange)="previewBroken = false" placeholder="https://…" />
+              <p class="nv-error" *ngIf="edit.profilePhotoUrl && previewBroken">This link does not open a picture.</p>
+              <p class="nv-hint" *ngIf="!edit.profilePhotoUrl">Paste a link to your photo. It shows on your profile.</p>
+            </div>
+          </div>
+
+          <section class="ep-fgroup">
+            <h3><mat-icon>call</mat-icon>Contact</h3>
+            <div class="ep-fields">
+              <div class="nv-field">
+                <label for="ep-phone">Phone</label>
+                <input id="ep-phone" name="phone" class="nv-input" [(ngModel)]="edit.phone" inputmode="tel" maxlength="15" />
+              </div>
+              <div class="nv-field">
+                <label for="ep-email">Email</label>
+                <input id="ep-email" name="email" class="nv-input" [(ngModel)]="edit.email" type="email" />
+              </div>
+            </div>
+          </section>
+
+          <section class="ep-fgroup">
+            <h3><mat-icon>school</mat-icon>Teaching</h3>
+            <div class="ep-fields">
+              <div class="nv-field">
+                <label for="ep-qualification">Qualification</label>
+                <input id="ep-qualification" name="qualification" class="nv-input" [(ngModel)]="edit.qualification" placeholder="e.g. M.Sc, B.Ed" />
+              </div>
+              <div class="nv-field">
+                <label for="ep-specialization">Specialization</label>
+                <input id="ep-specialization" name="specialization" class="nv-input" [(ngModel)]="edit.specialization" placeholder="e.g. Mathematics" />
+              </div>
+            </div>
+          </section>
+
+          <section class="ep-fgroup">
+            <h3><mat-icon>home</mat-icon>Address</h3>
+            <div class="ep-fields">
+              <div class="nv-field ep-wide">
+                <label for="ep-street">Street</label>
+                <input id="ep-street" name="street" class="nv-input" [(ngModel)]="edit.address.street" />
+              </div>
+              <div class="nv-field">
+                <label for="ep-city">City</label>
+                <input id="ep-city" name="city" class="nv-input" [(ngModel)]="edit.address.city" />
+              </div>
+              <div class="nv-field">
+                <label for="ep-state">State</label>
+                <input id="ep-state" name="state" class="nv-input" [(ngModel)]="edit.address.state" />
+              </div>
+              <div class="nv-field">
+                <label for="ep-country">Country</label>
+                <input id="ep-country" name="country" class="nv-input" [(ngModel)]="edit.address.country" />
+              </div>
+              <div class="nv-field">
+                <label for="ep-zip">Zip / Postal Code</label>
+                <input id="ep-zip" name="zip" class="nv-input" [(ngModel)]="edit.address.zip" />
+              </div>
+            </div>
+          </section>
+
+          <div class="ep-form__foot">
+            <button type="button" class="nv-btn" [disabled]="isSaving" (click)="cancelEdit()">Cancel</button>
+            <button type="submit" class="nv-btn nv-btn--primary" [disabled]="isSaving">
+              <mat-spinner *ngIf="isSaving" diameter="16"></mat-spinner>
+              {{ isSaving ? 'Saving…' : 'Save' }}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <aside class="ep-side">
+        <!-- What is filled in and what is missing -->
+        <section class="nv-card ep-check" [class.is-done]="doneCount === checks.length" aria-labelledby="ep-check-title">
+          <header>
+            <h2 id="ep-check-title">Profile check</h2>
+            <span class="ep-check__count"><b>{{ doneCount }}</b> of {{ checks.length }} filled</span>
+          </header>
+          <div class="nv-meter ep-check__meter" [class.nv-meter--green]="doneCount === checks.length"
+               role="img" [attr.aria-label]="doneCount + ' of ' + checks.length + ' details filled'">
+            <span [style.width.%]="donePct"></span>
+          </div>
+          <p class="ep-check__ok" *ngIf="doneCount === checks.length"><mat-icon>verified</mat-icon>Everything is filled in. Thank you!</p>
+          <ul class="ep-check__list">
+            <li *ngFor="let c of checks; trackBy: trackCheck" [class.is-on]="c.done">
+              <mat-icon class="ep-check__ico">{{ c.icon }}</mat-icon>
+              <span class="ep-check__label">{{ c.label }}</span>
+              <mat-icon class="ep-check__tick" *ngIf="c.done" aria-label="Added">check_circle</mat-icon>
+              <button type="button" class="ep-check__add" *ngIf="!c.done" (click)="fillIn(c.key)"
+                      [attr.aria-label]="'Add ' + c.label.toLowerCase()">Add</button>
+            </li>
+          </ul>
+        </section>
+
+        <!-- Password -->
+        <section class="nv-card ep-lockcard" aria-labelledby="ep-pw-title">
+          <span class="ep-lockcard__icon" aria-hidden="true"><mat-icon>lock</mat-icon></span>
+          <div class="ep-lockcard__text">
+            <h2 id="ep-pw-title">Password</h2>
+            <p>Change your account password. You'll need to know your current password.</p>
+          </div>
+          <button type="button" class="nv-btn nv-btn--outline nv-btn--sm" (click)="openChangePassword()">
+            <mat-icon>lock_reset</mat-icon>
+            Change Password
+          </button>
+        </section>
+      </aside>
+    </div>
   </ng-container>
 </div>

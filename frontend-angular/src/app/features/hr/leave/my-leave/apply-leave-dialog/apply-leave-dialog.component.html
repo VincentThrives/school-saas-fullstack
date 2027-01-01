@@ -1,90 +1,124 @@
-<h2 mat-dialog-title>
-  <mat-icon>event_available</mat-icon>
-  Apply for leave
-</h2>
-
-<mat-dialog-content class="apply-content">
-  <div class="row">
-    <mat-form-field appearance="outline" class="full">
-      <mat-label>Leave type</mat-label>
-      <mat-select [(ngModel)]="form.leaveTypeCode">
-        <mat-option *ngFor="let t of types" [value]="t.code">
-          {{ t.code }} — {{ t.name }}
-          <span class="option-remaining" *ngIf="balanceFor(t.code) as b">
-            · {{ b.remaining }} left
-          </span>
-        </mat-option>
-      </mat-select>
-    </mat-form-field>
-  </div>
-
-  <div class="row two">
-    <mat-form-field appearance="outline">
-      <mat-label>Start date</mat-label>
-      <input matInput [matDatepicker]="startPicker" [(ngModel)]="form.startDate">
-      <mat-datepicker-toggle matSuffix [for]="startPicker"></mat-datepicker-toggle>
-      <mat-datepicker #startPicker></mat-datepicker>
-    </mat-form-field>
-
-    <mat-form-field appearance="outline">
-      <mat-label>End date</mat-label>
-      <input matInput [matDatepicker]="endPicker" [(ngModel)]="form.endDate">
-      <mat-datepicker-toggle matSuffix [for]="endPicker"></mat-datepicker-toggle>
-      <mat-datepicker #endPicker></mat-datepicker>
-    </mat-form-field>
-  </div>
-
-  <!-- Half-day picker.  Single-day requests: radio group so the
-       user picks explicitly between a full day and either half —
-       "Half day (2nd half off)" wasn't accessible for morning-off
-       leaves. Multi-day requests keep the two-checkbox model. -->
-  <div class="row half-toggles" *ngIf="isSingleDay">
-    <mat-radio-group [(ngModel)]="form.dayMode" class="day-mode-group">
-      <mat-radio-button value="FULL">Full day</mat-radio-button>
-      <mat-radio-button value="FIRST">First half off (morning)</mat-radio-button>
-      <mat-radio-button value="SECOND">Second half off (afternoon)</mat-radio-button>
-    </mat-radio-group>
-  </div>
-  <div class="row half-toggles" *ngIf="!isSingleDay">
-    <mat-checkbox [(ngModel)]="form.startHalf">
-      First day is a half day
-    </mat-checkbox>
-    <mat-checkbox [(ngModel)]="form.endHalf">
-      Last day is a half day
-    </mat-checkbox>
-  </div>
-
-  <div class="row">
-    <mat-form-field appearance="outline" class="full">
-      <mat-label>Reason</mat-label>
-      <textarea matInput [(ngModel)]="form.reason" rows="3"
-        placeholder="Short reason so HR can approve quickly"></textarea>
-    </mat-form-field>
-  </div>
-
-  <!-- Live preview strip -->
-  <div class="preview" *ngIf="requestedDays > 0">
-    <div class="preview-line">
-      <mat-icon class="preview-icon">summarize</mat-icon>
-      <span>
-        Requesting <strong>{{ requestedDays }} day{{ requestedDays === 1 ? '' : 's' }}</strong>
-        of <strong>{{ form.leaveTypeCode }}</strong> leave
-      </span>
+<div class="nv-dialog al">
+  <header class="nv-dialog__head al-head">
+    <span class="al-head__icon" aria-hidden="true"><mat-icon>event_available</mat-icon></span>
+    <div>
+      <h2>Apply for leave</h2>
+      <p>HR gets your request right away. You'll see the answer on My Leave.</p>
     </div>
-    <div class="preview-line preview-balance" *ngIf="remainingAfter != null">
-      <span [class.warn]="insufficient">
-        Balance after approval: <strong>{{ remainingAfter }}</strong> day{{ remainingAfter === 1 ? '' : 's' }}
-        <span *ngIf="insufficient" class="warn-text">(insufficient — request will be rejected)</span>
-      </span>
-    </div>
-  </div>
-</mat-dialog-content>
+    <button type="button" class="nv-icon-btn" (click)="cancel()" aria-label="Close">
+      <mat-icon>close</mat-icon>
+    </button>
+  </header>
 
-<mat-dialog-actions align="end">
-  <button mat-button type="button" (click)="cancel()">Cancel</button>
-  <button mat-flat-button color="primary" (click)="submit()"
-    [disabled]="isSubmitting || insufficient">
-    <mat-spinner *ngIf="isSubmitting" diameter="18"></mat-spinner>
-    <ng-container *ngIf="!isSubmitting">Submit</ng-container>
-  </button>
-</mat-dialog-actions>
+  <div class="nv-dialog__body al-body">
+    <!-- Leave type: one card per type, with what's left -->
+    <div class="nv-field">
+      <span class="nv-label" id="al-type-label">Leave type</span>
+      <div class="al-loading" *ngIf="!types.length && isLoading"><mat-spinner diameter="22"></mat-spinner></div>
+      <div class="al-types" role="radiogroup" aria-labelledby="al-type-label" *ngIf="types.length">
+        <label class="al-type" *ngFor="let t of types; let i = index; trackBy: trackType"
+               [class.al-type--on]="form.leaveTypeCode === t.code" [style.--al-c]="typeColor(t, i)">
+          <input type="radio" name="al-type" [value]="t.code" [(ngModel)]="form.leaveTypeCode" />
+          <span class="al-type__code"><i aria-hidden="true"></i>{{ t.code }}</span>
+          <span class="al-type__name">{{ t.name }}</span>
+          <span class="al-type__left" *ngIf="balanceFor(t.code) as b"
+                [class.al-type__left--zero]="b.remaining <= 0">{{ num(b.remaining) }} left</span>
+          <mat-icon class="al-type__tick" aria-hidden="true">check_circle</mat-icon>
+        </label>
+      </div>
+      <p class="nv-hint" *ngIf="!types.length && !isLoading">No leave types are open right now — ask HR.</p>
+    </div>
+
+    <!-- Dates: each box opens the same date picker as before -->
+    <div class="al-dates">
+      <div class="nv-field">
+        <label for="al-from">First day</label>
+        <div class="al-date">
+          <button id="al-from" type="button" class="al-date__btn" [class.al-date__btn--empty]="!form.startDate" (click)="fromDp.open()">
+            <mat-icon>event</mat-icon>
+            <span>{{ dateText(form.startDate) }}</span>
+            <mat-icon class="al-date__chev">expand_more</mat-icon>
+          </button>
+          <input class="al-date__input" tabindex="-1" aria-hidden="true"
+                 [matDatepicker]="fromDp" [(ngModel)]="form.startDate" (dateChange)="onStartPicked()" />
+          <mat-datepicker #fromDp></mat-datepicker>
+        </div>
+      </div>
+      <span class="al-dates__arrow" aria-hidden="true"><mat-icon>arrow_forward</mat-icon></span>
+      <div class="nv-field">
+        <label for="al-to">Last day</label>
+        <div class="al-date">
+          <button id="al-to" type="button" class="al-date__btn" [class.al-date__btn--empty]="!form.endDate" (click)="toDp.open()">
+            <mat-icon>event</mat-icon>
+            <span>{{ dateText(form.endDate) }}</span>
+            <mat-icon class="al-date__chev">expand_more</mat-icon>
+          </button>
+          <input class="al-date__input" tabindex="-1" aria-hidden="true"
+                 [matDatepicker]="toDp" [min]="form.startDate" [(ngModel)]="form.endDate" />
+          <mat-datepicker #toDp></mat-datepicker>
+        </div>
+      </div>
+    </div>
+    <p class="nv-error" *ngIf="endBeforeStart">The last day can't be before the first day.</p>
+
+    <!-- Single day: full day or which half is off. Several days: half first / last day. -->
+    <div class="nv-field" *ngIf="isSingleDay">
+      <span class="nv-label" id="al-day-label">How much of the day?</span>
+      <div class="nv-segment al-daymode" role="group" aria-labelledby="al-day-label">
+        <button type="button" [attr.aria-pressed]="form.dayMode === 'FULL'" (click)="form.dayMode = 'FULL'">
+          <mat-icon>event_available</mat-icon>Full day
+        </button>
+        <button type="button" [attr.aria-pressed]="form.dayMode === 'FIRST'" (click)="form.dayMode = 'FIRST'"
+                aria-label="First half off (morning)">
+          <mat-icon>wb_twilight</mat-icon>Morning off
+        </button>
+        <button type="button" [attr.aria-pressed]="form.dayMode === 'SECOND'" (click)="form.dayMode = 'SECOND'"
+                aria-label="Second half off (afternoon)">
+          <mat-icon>wb_sunny</mat-icon>Afternoon off
+        </button>
+      </div>
+    </div>
+    <div class="nv-field" *ngIf="hasDates && !isSingleDay && !endBeforeStart">
+      <span class="nv-label" id="al-half-label">Half days <small>({{ spanDays }} days picked)</small></span>
+      <div class="al-halves" role="group" aria-labelledby="al-half-label">
+        <button type="button" class="nv-chip" [attr.aria-pressed]="form.startHalf" (click)="form.startHalf = !form.startHalf">
+          <mat-icon>{{ form.startHalf ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>First day is a half day
+        </button>
+        <button type="button" class="nv-chip" [attr.aria-pressed]="form.endHalf" (click)="form.endHalf = !form.endHalf">
+          <mat-icon>{{ form.endHalf ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>Last day is a half day
+        </button>
+      </div>
+    </div>
+
+    <div class="nv-field">
+      <label for="al-reason">Reason</label>
+      <textarea id="al-reason" class="nv-input al-reason" rows="2" [(ngModel)]="form.reason"
+                placeholder="Short reason so HR can approve quickly"></textarea>
+    </div>
+
+  </div>
+
+  <footer class="nv-dialog__foot al-foot">
+    <!-- Live summary beside Submit, so it's always in view -->
+    <div class="al-fsum" aria-live="polite" [class.al-fsum--bad]="insufficient">
+      <ng-container *ngIf="requestedDays > 0; else pickDates">
+        <span class="al-fsum__days">
+          <strong>{{ num(requestedDays) }}</strong>
+          <span>{{ requestedDays === 1 ? 'day' : 'days' }}<br><b>{{ form.leaveTypeCode }}</b></span>
+        </span>
+        <span class="al-fsum__after" *ngIf="remainingAfter != null">
+          <small>Balance after approval</small>
+          <b><mat-icon *ngIf="insufficient">error_outline</mat-icon>{{ num(remainingAfter) }} {{ remainingAfter === 1 ? 'day' : 'days' }}</b>
+          <small class="al-fsum__warn" *ngIf="insufficient">Not enough balance — request will be rejected</small>
+        </span>
+      </ng-container>
+      <ng-template #pickDates><span class="al-fsum__hint">Pick the dates to see how many days this takes.</span></ng-template>
+    </div>
+    <button type="button" class="nv-btn" (click)="cancel()">Cancel</button>
+    <button type="button" class="nv-btn nv-btn--primary al-submit" (click)="submit()" [disabled]="isSubmitting || insufficient">
+      <mat-spinner *ngIf="isSubmitting" diameter="18"></mat-spinner>
+      <mat-icon *ngIf="!isSubmitting">send</mat-icon>
+      Submit
+    </button>
+  </footer>
+</div>

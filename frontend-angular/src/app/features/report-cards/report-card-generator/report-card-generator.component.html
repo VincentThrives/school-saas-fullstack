@@ -1,297 +1,327 @@
-<div class="report-card-container">
-  <app-page-header
-    title="Report Cards"
-    subtitle="Generate and manage student report cards"
-    [breadcrumbs]="[
-      { label: 'Dashboard', link: '/dashboard' },
-      { label: 'Report Cards' }
-    ]"
-  ></app-page-header>
+<div class="nv-page rg">
+  <nav class="rg-crumb" aria-label="Breadcrumb">
+    <a routerLink="/dashboard">Dashboard</a>
+    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    <span>Report Cards</span>
+  </nav>
 
-  <!-- Filters -->
-  <mat-card class="filter-card">
-    <div class="filter-row">
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>Academic Year</mat-label>
-        <mat-select [(ngModel)]="selectedAcademicYearId" (selectionChange)="onAcademicYearChange()">
-          <mat-option *ngFor="let ay of academicYears" [value]="ay.academicYearId">
-            {{ ay.label }} {{ ay.current ? '(Current)' : '' }}
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>Class</mat-label>
-        <mat-select [(ngModel)]="selectedClassId" (selectionChange)="onClassChange()" [disabled]="!selectedAcademicYearId">
-          <mat-option value="">Select Class</mat-option>
-          <mat-option *ngFor="let cls of classes" [value]="cls.classId">{{ cls.name }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>Section</mat-label>
-        <mat-select [(ngModel)]="selectedSectionId" (selectionChange)="onSectionChange()" [disabled]="!selectedClassId">
-          <!-- "All Sections" option commented out for now — the first
-               section auto-loads on class change so the admin sees data
-               immediately instead of having to pick a section first.
-               Restore the option if cross-section report cards come back. -->
-          <!-- <mat-option value="">All Sections</mat-option> -->
-          <mat-option *ngFor="let sec of sections" [value]="sec.sectionId">{{ sec.name }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="filter-field">
-        <mat-label>Exam *</mat-label>
-        <mat-select [(ngModel)]="selectedExamName" (selectionChange)="onExamNameChange()" [disabled]="!selectedClassId" required>
-          <mat-option *ngFor="let name of examNames" [value]="name">
-            {{ name }}
-            <span class="opt-draft" *ngIf="isExamNameDraftOnly(name)">· Draft</span>
-          </mat-option>
-        </mat-select>
-        <mat-hint *ngIf="!selectedClassId">Select a class first</mat-hint>
-        <mat-hint *ngIf="selectedClassId && examNames.length === 0">
-          No exams conducted yet for this {{ selectedSectionId ? 'class & section' : 'class' }}
-        </mat-hint>
-      </mat-form-field>
-
-      <!-- Student picker always in the grid so the row shape stays
-           stable; disables itself until a section's students load.
-           Includes an inline search that filters by name or admission
-           number — essential once a section has 40+ students. -->
-      <mat-form-field appearance="outline" class="filter-field student-filter">
-        <mat-label>Student</mat-label>
-        <mat-select #studentSel
-                    [(ngModel)]="selectedStudentId"
-                    (selectionChange)="onStudentChange()"
-                    (openedChange)="$event && studentSearchInput.focus()"
-                    (closed)="studentSearch = ''"
-                    [disabled]="students.length === 0"
-                    panelClass="student-select-panel">
-          <!-- Sticky search box at the top of the open panel. stopPropagation
-               keeps Material's keyboard navigation (arrow keys / Enter)
-               from stealing keystrokes while the admin types. -->
-          <div class="select-search" (click)="$event.stopPropagation()">
-            <mat-icon class="select-search__icon">search</mat-icon>
-            <input #studentSearchInput
-                   type="text"
-                   class="select-search__input"
-                   placeholder="Search by name or admission no."
-                   [(ngModel)]="studentSearch"
-                   (click)="$event.stopPropagation()"
-                   (keydown)="$event.stopPropagation()" />
-            <button type="button"
-                    class="select-search__clear"
-                    *ngIf="studentSearch"
-                    (click)="studentSearch = ''; $event.stopPropagation()">
-              <mat-icon>close</mat-icon>
-            </button>
-          </div>
-          <mat-option value="">All Students</mat-option>
-          <mat-option *ngFor="let s of filteredStudents" [value]="s.studentId">
-            {{ s.firstName }} {{ s.lastName }} ({{ s.admissionNumber }})
-          </mat-option>
-          <mat-option disabled *ngIf="filteredStudents.length === 0 && studentSearch">
-            No students match "{{ studentSearch }}"
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
-    </div>
-  </mat-card>
-
-  <!-- Actions Bar -->
-  <mat-card class="table-card" [class.table-card--loading]="isLoading">
-    <!-- Loading overlay — centered on the card itself so switching class/
-         section/exam shows an obvious spinner over the current data instead
-         of a tiny indicator tucked under the paginator. Previously admins
-         didn't realise the fetch had re-fired and clicked around on stale
-         rows for 2-3 seconds. -->
-    <div class="loading-overlay" *ngIf="isLoading">
-      <mat-spinner diameter="40"></mat-spinner>
-      <span class="loading-overlay__label">Loading report cards…</span>
-    </div>
-
-    <div class="table-header" *ngIf="!selectedIsDraftOnly">
-      <div class="header-left">
-        <span class="selected-count" *ngIf="selection.selected.length > 0">
-          {{ selection.selected.length }} selected
+  <!-- ═══ Which report cards: year, class, section, student, then the exam ═══ -->
+  <section class="rg-pick" aria-label="Choose report cards">
+    <div class="rg-pick__top">
+      <h1 class="rg-title">
+        <span class="rg-title__icon" aria-hidden="true"><mat-icon>workspace_premium</mat-icon></span>
+        <span class="rg-title__text">
+          Report Cards
+          <small *ngIf="selectedClassName">{{ selectedClassName }}{{ selectedSectionName ? ' · ' + selectedSectionName : '' }}</small>
         </span>
-        <span class="total-count" *ngIf="filteredReportCards.length > 0 && selection.selected.length === 0">
-          {{ filteredReportCards.length }} students
-        </span>
+      </h1>
+
+      <div class="rg-fields">
+        <label class="rg-field rg-field--year">
+          <span>Academic year</span>
+          <mat-select class="nv-select" panelClass="nv-select-panel" aria-label="Academic year"
+                      [(ngModel)]="selectedAcademicYearId" (selectionChange)="onAcademicYearChange()">
+            <mat-option *ngFor="let ay of academicYears" [value]="ay.academicYearId">
+              {{ ay.label }} {{ ay.current ? '(Current)' : '' }}
+            </mat-option>
+          </mat-select>
+        </label>
+
+        <label class="rg-field">
+          <span>Class</span>
+          <mat-select class="nv-select" panelClass="nv-select-panel" aria-label="Class" placeholder="Select class"
+                      [(ngModel)]="selectedClassId" (selectionChange)="onClassChange()" [disabled]="!selectedAcademicYearId">
+            <mat-option value="">Select Class</mat-option>
+            <mat-option *ngFor="let cls of classes" [value]="cls.classId">{{ cls.name }}</mat-option>
+          </mat-select>
+        </label>
+
+        <label class="rg-field rg-field--sm">
+          <span>Section</span>
+          <mat-select class="nv-select" panelClass="nv-select-panel" aria-label="Section" placeholder="Section"
+                      [(ngModel)]="selectedSectionId" (selectionChange)="onSectionChange()" [disabled]="!selectedClassId">
+            <!-- "All Sections" stays off: the first section loads on its own. -->
+            <!-- <mat-option value="">All Sections</mat-option> -->
+            <mat-option *ngFor="let sec of sections" [value]="sec.sectionId">{{ sec.name }}</mat-option>
+          </mat-select>
+        </label>
+
+        <!-- Student picker with a search box (name or admission number). -->
+        <label class="rg-field rg-field--student">
+          <span>Student</span>
+          <mat-select class="nv-select" aria-label="Student" placeholder="All Students"
+                      [(ngModel)]="selectedStudentId"
+                      (selectionChange)="onStudentChange()"
+                      (openedChange)="$event && studentSearchInput.focus()"
+                      (closed)="studentSearch = ''"
+                      [disabled]="students.length === 0"
+                      panelClass="student-select-panel nv-select-panel">
+            <!-- stopPropagation keeps the panel's arrow keys from taking the typing. -->
+            <div class="select-search" (click)="$event.stopPropagation()">
+              <mat-icon class="select-search__icon">search</mat-icon>
+              <input #studentSearchInput
+                     type="text"
+                     class="select-search__input"
+                     placeholder="Search by name or admission no."
+                     [(ngModel)]="studentSearch"
+                     (click)="$event.stopPropagation()"
+                     (keydown)="$event.stopPropagation()" />
+              <button type="button" class="select-search__clear" aria-label="Clear search"
+                      *ngIf="studentSearch"
+                      (click)="studentSearch = ''; $event.stopPropagation()">
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+            <mat-option value="">All Students</mat-option>
+            <mat-option *ngFor="let s of filteredStudents" [value]="s.studentId">
+              {{ s.firstName }} {{ s.lastName }} ({{ s.admissionNumber }})
+            </mat-option>
+            <mat-option disabled *ngIf="filteredStudents.length === 0 && studentSearch">
+              No students match "{{ studentSearch }}"
+            </mat-option>
+          </mat-select>
+        </label>
       </div>
-      <div class="header-actions">
-        <button mat-raised-button color="accent"
-          [disabled]="filteredReportCards.length === 0 || isDownloadingAll"
-          (click)="downloadAllPdfs()">
-          <mat-icon>download</mat-icon>
-          {{ isDownloadingAll ? 'Downloading...' : 'Download All PDFs' }}
+    </div>
+
+    <!-- Exams as one row of tabs: every exam this class and section held. -->
+    <div class="rg-exams">
+      <span class="rg-exams__label"><mat-icon aria-hidden="true">assignment</mat-icon>Exam</span>
+      <div class="rg-exams__list" role="radiogroup" aria-label="Exam" *ngIf="selectedClassId && examNames.length">
+        <button type="button" class="rg-exam" role="radio" *ngFor="let name of examNames"
+                [attr.aria-checked]="name === selectedExamName" [class.is-on]="name === selectedExamName"
+                [class.is-draft]="isExamNameDraftOnly(name)"
+                [matTooltip]="isExamNameDraftOnly(name) ? 'Not published yet' : ''"
+                (click)="pickExam(name)">
+          {{ name }}<i *ngIf="isExamNameDraftOnly(name)">Draft</i>
         </button>
       </div>
+      <span class="rg-exams__hint" *ngIf="!selectedClassId">Select a class first</span>
+      <span class="rg-exams__hint" *ngIf="selectedClassId && examNames.length === 0">
+        No exams conducted yet for this {{ selectedSectionId ? 'class & section' : 'class' }}
+      </span>
+    </div>
+  </section>
+
+  <!-- ═══ How the class did in this exam ═══ -->
+  <section class="rg-board" *ngIf="boardCards.length && !selectedIsDraftOnly" aria-label="Class summary">
+    <!-- Grade donut, pass rate in the middle -->
+    <div class="rg-donut" role="img"
+         [attr.aria-label]="passRate + '% passed, ' + boardPassed + ' of ' + boardCards.length + '. ' + gradeSummary">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <g transform="rotate(-90 60 60)">
+          <circle *ngFor="let s of donutSlices; trackBy: trackSlice" class="rg-donut__slice"
+                  cx="60" cy="60" r="48"
+                  [attr.data-g]="s.grade" [attr.data-tone]="s.tone"
+                  [attr.stroke-dasharray]="s.dash" [attr.stroke-dashoffset]="s.offset"
+                  [class.is-on]="donutFocus === s.grade" [class.is-faded]="donutFocus && donutFocus !== s.grade"
+                  (mouseenter)="donutFocus = s.grade" (mouseleave)="donutFocus = ''"></circle>
+
+          <!-- Inner ring: red where students did not pass, under their grade -->
+          <circle class="rg-donut__track" cx="60" cy="60" r="35"></circle>
+          <ng-container *ngFor="let s of donutSlices; trackBy: trackSlice">
+            <circle *ngIf="s.failed" class="rg-donut__fail" cx="60" cy="60" r="35"
+                    [attr.stroke-dasharray]="s.failDash" [attr.stroke-dashoffset]="s.failOffset"
+                    [class.is-faded]="donutFocus && donutFocus !== s.grade"></circle>
+          </ng-container>
+        </g>
+      </svg>
+
+      <div class="rg-donut__mid" *ngIf="donutFocusSlice as f; else passMid" [attr.data-g]="f.grade" [attr.data-tone]="f.tone">
+        <b>{{ f.n }}</b>
+        <span>{{ f.grade === 'No marks' ? 'No marks' : 'Grade ' + f.grade }} · {{ f.share }}%</span>
+        <small class="is-fail" *ngIf="f.failed">{{ f.failed }} not passed</small>
+      </div>
+      <ng-template #passMid>
+        <div class="rg-donut__mid" [attr.data-tone]="pctTone(passRate)">
+          <b>{{ passRate }}<em>%</em></b>
+          <span>passed</span>
+          <small>{{ boardPassed }} of {{ boardCards.length }}</small>
+        </div>
+      </ng-template>
     </div>
 
-    <!-- Mobile cards (< 600px) -->
-    <div class="responsive-cards" *ngIf="!selectedIsDraftOnly">
-      <!-- Select-all bar mirrors the desktop table header checkbox so admins
-           can bulk-select on phones too. -->
-      <div class="r-select-all" *ngIf="filteredReportCards.length > 0">
-        <mat-checkbox
-          (change)="toggleAllRows()"
-          [checked]="isAllSelected()"
-          [indeterminate]="selection.hasValue() && !isAllSelected()"
-        >
-          Select all ({{ filteredReportCards.length }})
-        </mat-checkbox>
-        <span class="r-select-count" *ngIf="selection.hasValue()">
-          {{ selection.selected.length }} selected
+    <!-- Key: one row per grade -->
+    <div class="rg-legend">
+      <div class="rg-legend__head">
+        <span class="rg-board__exam">{{ selectedExamName }}</span>
+        <span class="rg-board__cap">Grades</span>
+      </div>
+      <ul aria-label="Grades">
+        <li *ngFor="let g of donutSlices; trackBy: trackSlice" [attr.data-g]="g.grade" [attr.data-tone]="g.tone"
+            [class.is-on]="donutFocus === g.grade" [class.is-faded]="donutFocus && donutFocus !== g.grade"
+            (mouseenter)="donutFocus = g.grade" (mouseleave)="donutFocus = ''">
+          <i aria-hidden="true"></i>
+          <b>{{ g.grade }}</b>
+          <span>{{ g.n }}</span>
+          <em *ngIf="g.failed" [matTooltip]="g.failTip" matTooltipClass="rg-tip">{{ g.failed }} not passed</em>
+          <small>{{ g.share }}%</small>
+        </li>
+      </ul>
+      <p class="rg-legend__note" *ngIf="boardFailed"><i aria-hidden="true"></i>Red inner ring: did not pass</p>
+    </div>
+
+    <!-- Numbers and the top of the class -->
+    <div class="rg-board__side">
+      <dl class="rg-board__nums">
+        <div>
+          <dt>Class average</dt>
+          <dd>{{ pct(classAverage) }}<em>%</em></dd>
+        </div>
+        <div *ngIf="highest">
+          <dt>Top score</dt>
+          <dd>{{ pct(highest.percentage) }}<em>%</em></dd>
+        </div>
+        <div class="is-fail">
+          <dt>Need help</dt>
+          <dd>{{ boardFailed }}<em> {{ boardFailed === 1 ? 'student' : 'students' }}</em></dd>
+          <dd class="rg-board__why" *ngIf="boardFailed">
+            Failed or absent in a subject
+            <button type="button" class="nv-btn nv-btn--link" (click)="showNotPassed(listEl)">See who</button>
+          </dd>
+        </div>
+      </dl>
+
+      <div class="rg-board__tops" *ngIf="toppers.length">
+        <span class="rg-board__cap">Top of the class</span>
+        <ol class="rg-board__top" aria-label="Top of the class">
+          <li *ngFor="let t of toppers" [attr.data-rank]="t.rank">
+            <i aria-hidden="true">{{ t.rank }}</i>
+            <span [title]="t.studentName">{{ t.studentName }}</span>
+            <small>{{ pct(t.percentage) }}%</small>
+          </li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ Every student's report card ═══ -->
+  <section class="rg-list" #listEl [class.is-loading]="isLoading" aria-label="Report cards">
+    <!-- Spinner over the list while a new class, section or exam loads. -->
+    <div class="rg-loading" *ngIf="isLoading">
+      <mat-spinner diameter="36"></mat-spinner>
+      <span>Loading report cards…</span>
+    </div>
+
+    <div class="rg-list__head" *ngIf="!selectedIsDraftOnly && filteredReportCards.length > 0">
+      <label class="rg-all">
+        <input type="checkbox" class="nv-check" aria-label="Select all"
+               [checked]="isAllSelected()"
+               [indeterminate]="selection.hasValue() && !isAllSelected()"
+               (change)="toggleAllRows()">
+        <span *ngIf="selection.selected.length > 0"><b>{{ selection.selected.length }}</b> selected</span>
+        <span *ngIf="selection.selected.length === 0"><b>{{ filteredReportCards.length }}</b> students</span>
+      </label>
+
+      <div class="rg-show" role="group" aria-label="Show">
+        <button type="button" [attr.aria-pressed]="show === 'all'" (click)="setShow('all')">All<b>{{ filteredReportCards.length }}</b></button>
+        <button type="button" data-k="pass" [attr.aria-pressed]="show === 'pass'" (click)="setShow('pass')"><i aria-hidden="true"></i>Passed<b>{{ passedCount }}</b></button>
+        <button type="button" data-k="fail" [attr.aria-pressed]="show === 'fail'" (click)="setShow('fail')"><i aria-hidden="true"></i>Failed<b>{{ failedCount }}</b></button>
+      </div>
+
+      <div class="nv-segment rg-sort" role="group" aria-label="Order">
+        <button type="button" [attr.aria-pressed]="sortBy === 'roll'" (click)="setSort('roll')">Roll no.</button>
+        <button type="button" [attr.aria-pressed]="sortBy === 'rank'" (click)="setSort('rank')">Rank</button>
+      </div>
+
+      <button type="button" class="nv-btn nv-btn--primary nv-btn--sm rg-dl"
+              [disabled]="isDownloadingAll || downloadTargets.length === 0" (click)="downloadAllPdfs()">
+        <mat-spinner *ngIf="isDownloadingAll" diameter="16"></mat-spinner>
+        <mat-icon *ngIf="!isDownloadingAll">download</mat-icon>
+        <span>{{ downloadLabel }}</span>
+      </button>
+    </div>
+
+    <div class="rg-rows" role="list" *ngIf="!selectedIsDraftOnly && filteredReportCards.length > 0">
+      <article class="rg-row" role="listitem" *ngFor="let rc of pagedRows; trackBy: trackCard"
+               [class.is-picked]="selection.isSelected(rc)" [class.is-fail]="!rc.passed">
+        <input type="checkbox" class="nv-check rg-row__check" [attr.aria-label]="'Select ' + rc.studentName"
+               [checked]="selection.isSelected(rc)" (change)="selection.toggle(rc)">
+
+        <span class="rg-rank" [attr.data-rank]="rc.rank > 0 && rc.rank <= 3 ? rc.rank : null"
+              [attr.aria-label]="rc.rank ? 'Rank ' + rc.rank : 'No rank'">
+          <mat-icon *ngIf="rc.rank > 0 && rc.rank <= 3" aria-hidden="true">military_tech</mat-icon>
+          {{ rc.rank || '–' }}
         </span>
-      </div>
 
-      <div class="r-card" *ngFor="let rc of pagedRows">
-        <div class="r-card__header">
-          <span class="r-card__title">
-            <mat-checkbox
-              (click)="$event.stopPropagation()"
-              (change)="selection.toggle(rc)"
-              [checked]="selection.isSelected(rc)"
-              style="margin-right:6px;"
-            ></mat-checkbox>
-            {{ rc.studentName }}
+        <button type="button" class="rg-who" (click)="viewReportCard(rc)" [attr.aria-label]="'Open report card of ' + rc.studentName">
+          <i class="rg-avatar" aria-hidden="true" [attr.data-tone]="gradeTone(rc.grade)">{{ initialOf(rc.studentName) }}</i>
+          <span>
+            <b>{{ rc.studentName }}</b>
+            <small>Roll {{ getRollNumber(rc) }}</small>
           </span>
-          <mat-chip class="grade-chip">{{ rc.grade }}</mat-chip>
-        </div>
-        <div class="r-card__inline">
-          <span><strong>Roll</strong> {{ getRollNumber(rc) }}</span>
-          <span><strong>{{ rc.percentage | number:'1.1-1' }}%</strong></span>
-          <span *ngIf="rc.rank"><strong>Rank</strong> {{ rc.rank }}</span>
-        </div>
-        <div class="r-card__actions">
-          <button mat-stroked-button color="primary" (click)="viewReportCard(rc); $event.stopPropagation()">
-            <mat-icon>visibility</mat-icon> View
-          </button>
-          <button mat-stroked-button (click)="downloadPdf(rc); $event.stopPropagation()">
-            <mat-icon>download</mat-icon> PDF
-          </button>
-        </div>
-      </div>
-    </div>
+        </button>
 
-    <!-- Table — data + pagination driven by MatTableDataSource so only
-         the current page actually renders. Hidden when the selected
-         exam is Draft-only so the "Not Published" empty state has the
-         card to itself. -->
-    <table mat-table [dataSource]="dataSource" class="report-table responsive-table" *ngIf="!selectedIsDraftOnly">
-      <!-- Checkbox -->
-      <ng-container matColumnDef="select">
-        <th mat-header-cell *matHeaderCellDef>
-          <mat-checkbox
-            (change)="toggleAllRows()"
-            [checked]="isAllSelected()"
-            [indeterminate]="selection.hasValue() && !isAllSelected()"
-          ></mat-checkbox>
-        </th>
-        <td mat-cell *matCellDef="let rc">
-          <mat-checkbox
-            (click)="$event.stopPropagation()"
-            (change)="selection.toggle(rc)"
-            [checked]="selection.isSelected(rc)"
-          ></mat-checkbox>
-        </td>
-      </ng-container>
-
-      <!-- Student Name -->
-      <ng-container matColumnDef="studentName">
-        <th mat-header-cell *matHeaderCellDef>Student Name</th>
-        <td mat-cell *matCellDef="let rc" class="name-cell">{{ rc.studentName }}</td>
-      </ng-container>
-
-      <!-- Roll Number -->
-      <ng-container matColumnDef="rollNumber">
-        <th mat-header-cell *matHeaderCellDef>Roll No</th>
-        <td mat-cell *matCellDef="let rc" class="roll-cell">{{ getRollNumber(rc) }}</td>
-      </ng-container>
-
-      <!-- Percentage -->
-      <ng-container matColumnDef="percentage">
-        <th mat-header-cell *matHeaderCellDef>Percentage</th>
-        <td mat-cell *matCellDef="let rc" class="pct-cell">
-          <strong>{{ rc.percentage | number:'1.1-1' }}</strong><span class="pct-sign">%</span>
-        </td>
-      </ng-container>
-
-      <!-- Grade — tinted pill colored by band (A+/A green, B blue, C amber, D orange, F red). -->
-      <ng-container matColumnDef="grade">
-        <th mat-header-cell *matHeaderCellDef>Grade</th>
-        <td mat-cell *matCellDef="let rc">
-          <span class="grade-pill" [attr.data-grade]="rc.grade">{{ rc.grade }}</span>
-        </td>
-      </ng-container>
-
-      <!-- Rank — medal badge for the top 3 so the leaderboard reads at a glance. -->
-      <ng-container matColumnDef="rank">
-        <th mat-header-cell *matHeaderCellDef>Rank</th>
-        <td mat-cell *matCellDef="let rc">
-          <span class="rank-badge" [class.rank-badge--gold]="rc.rank === 1" [class.rank-badge--silver]="rc.rank === 2" [class.rank-badge--bronze]="rc.rank === 3" *ngIf="rc.rank">
-            {{ rc.rank }}
+        <!-- One block per subject, coloured by how the student did in it. -->
+        <div class="rg-subjects" *ngIf="rc.subjects?.length" aria-label="Subjects">
+          <span class="rg-subj" *ngFor="let s of rc.subjects" [attr.data-tone]="subjectTone(s)" [matTooltip]="subjectTip(s)">
+            {{ abbr(s.subjectName) }}
           </span>
-          <span class="muted" *ngIf="!rc.rank">—</span>
-        </td>
-      </ng-container>
+        </div>
 
-      <!-- Actions -->
-      <ng-container matColumnDef="actions">
-        <th mat-header-cell *matHeaderCellDef class="actions-col">Actions</th>
-        <td mat-cell *matCellDef="let rc" class="actions-col">
-          <button mat-icon-button (click)="viewReportCard(rc); $event.stopPropagation()" matTooltip="View">
+        <div class="rg-score" [attr.data-tone]="rc.passed ? pctTone(rc.percentage) : 'low'">
+          <span><b>{{ pct(rc.percentage) }}</b><em>%</em></span>
+          <span class="rg-meter" aria-hidden="true"><i [style.width.%]="rc.percentage > 100 ? 100 : rc.percentage"></i></span>
+        </div>
+
+        <span class="rg-grade" [attr.data-tone]="gradeTone(rc.grade)" [attr.aria-label]="'Grade ' + rc.grade">{{ rc.grade || '–' }}</span>
+
+        <span class="rg-result" [attr.data-k]="rc.passed ? 'pass' : 'fail'">
+          <mat-icon aria-hidden="true">{{ rc.passed ? 'check_circle' : 'cancel' }}</mat-icon>{{ rc.passed ? 'Pass' : 'Fail' }}
+        </span>
+
+        <div class="rg-acts">
+          <button type="button" class="nv-icon-btn" matTooltip="View report card" aria-label="View report card" (click)="viewReportCard(rc)">
             <mat-icon>visibility</mat-icon>
           </button>
-          <button mat-icon-button (click)="downloadPdf(rc); $event.stopPropagation()" matTooltip="Download PDF">
-            <mat-icon>download</mat-icon>
+          <button type="button" class="nv-icon-btn" matTooltip="Download PDF" aria-label="Download PDF" (click)="downloadPdf(rc)">
+            <mat-icon>picture_as_pdf</mat-icon>
           </button>
-        </td>
-      </ng-container>
+        </div>
+      </article>
 
-      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-      <tr mat-row *matRowDef="let row; columns: displayedColumns;" class="table-row"></tr>
-    </table>
-
-    <!-- Pagination — shown once we have data. Drives both the desktop
-         table (via dataSource.paginator) and the mobile cards (via
-         pagedRows). Select-all and Download All still operate on the
-         FULL filtered set across every page. -->
-    <mat-paginator *ngIf="filteredReportCards.length > 0 && !selectedIsDraftOnly"
-                   [length]="filteredReportCards.length"
-                   [pageSize]="pageSize"
-                   [pageSizeOptions]="pageSizeOptions"
-                   (page)="onPageChange($event)"
-                   showFirstLastButtons>
-    </mat-paginator>
-
-    <!-- "Not Published" state — admin picked an exam whose data is still
-         Draft. Clear path forward: go publish it from the Exams page. -->
-    <div class="empty-state empty-state--pending" *ngIf="!isLoading && filteredReportCards.length === 0 && selectedIsDraftOnly">
-      <mat-icon class="empty-icon">publish</mat-icon>
-      <p><strong>{{ selectedExamName }}</strong> isn't published yet.</p>
-      <p class="empty-sub">Open the Exams page and click <strong>Publish</strong> on the exam to see report cards here.</p>
+      <div class="rg-none" *ngIf="!viewRows.length">
+        No {{ show === 'pass' ? 'passed' : 'failed' }} students.
+        <button type="button" class="nv-btn nv-btn--link" (click)="setShow('all')">Show all</button>
+      </div>
     </div>
 
-    <div class="empty-state" *ngIf="!isLoading && filteredReportCards.length === 0 && selectedClassId && selectedExamName && !selectedIsDraftOnly">
-      <mat-icon class="empty-icon">description</mat-icon>
-      <p>No report cards found for the selected filters</p>
+    <div class="rg-foot" *ngIf="!selectedIsDraftOnly && viewRows.length > pageSizeOptions[0]">
+      <mat-paginator [length]="viewRows.length" [pageIndex]="pageIndex" [pageSize]="pageSize"
+                     [pageSizeOptions]="pageSizeOptions" (page)="onPageChange($event)"
+                     showFirstLastButtons aria-label="Pages"></mat-paginator>
     </div>
 
-    <div class="empty-state" *ngIf="!selectedExamName && selectedAcademicYearId">
-      <mat-icon class="empty-icon">assignment</mat-icon>
-      <p>Select an <strong>exam</strong> (e.g. FA1, SA1) to view report cards</p>
+    <!-- ═══ Empty states ═══ -->
+    <!-- Exam not published yet (only when the school uses the Publish step). -->
+    <div class="rg-empty" data-k="draft" *ngIf="!isLoading && selectedIsDraftOnly">
+      <mat-icon>publish</mat-icon>
+      <h3>{{ selectedExamName }} isn't published yet</h3>
+      <p>Open the Exams page and click <strong>Publish</strong> on the exam to see report cards here.</p>
     </div>
 
-    <div class="empty-state" *ngIf="!selectedClassId && selectedExamName">
-      <mat-icon class="empty-icon">filter_list</mat-icon>
-      <p>Select a class to view report cards</p>
+    <div class="rg-empty" *ngIf="!isLoading && !selectedIsDraftOnly && filteredReportCards.length === 0 && selectedExamName && selectedClassId">
+      <mat-icon>description</mat-icon>
+      <h3>No report cards found</h3>
+      <p>No report cards found for the selected filters.</p>
     </div>
 
-    <div class="empty-state" *ngIf="!selectedAcademicYearId">
-      <mat-icon class="empty-icon">date_range</mat-icon>
-      <p>Select an academic year to get started</p>
+    <div class="rg-empty" *ngIf="!isLoading && selectedAcademicYearId && selectedClassId && !selectedExamName">
+      <mat-icon>assignment</mat-icon>
+      <h3>Select an exam</h3>
+      <p>Select an exam (e.g. FA1, SA1) to view report cards.</p>
     </div>
-  </mat-card>
+
+    <div class="rg-empty" *ngIf="!isLoading && selectedAcademicYearId && !selectedClassId">
+      <mat-icon>filter_list</mat-icon>
+      <h3>Select a class</h3>
+      <p>Select a class to view report cards.</p>
+    </div>
+
+    <div class="rg-empty" *ngIf="!isLoading && !selectedAcademicYearId">
+      <mat-icon>date_range</mat-icon>
+      <h3>Select an academic year</h3>
+      <p>Select an academic year to get started.</p>
+    </div>
+  </section>
 </div>

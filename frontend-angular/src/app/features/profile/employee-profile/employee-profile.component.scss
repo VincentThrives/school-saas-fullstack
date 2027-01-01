@@ -1,0 +1,501 @@
+// ── Employee My Profile ─────────────────────────────────────────────────
+// A slim badge card (photo band, the record the admin keeps, time with the
+// school, birthday and anniversary countdowns), then personal details beside
+// a profile check and the password card. Sizes follow the page's own
+// width (container queries), so the sidebar is taken into account.
+
+h1, h2, h3, p, dl, dd { margin: 0; }
+
+.ep { container: ep / inline-size; }
+
+.ep-head { margin-bottom: 12px; }
+
+// ── Badge card ──────────────────────────────────────────────────────────
+// A gold side band holds the photo like an ID badge; the record, time with
+// the school and the birthday / anniversary chips sit in one slim block.
+.ep-card {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--nv-line);
+  border-radius: 16px;
+  background: var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+}
+
+.ep-card__band {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100px;
+  padding: 14px 0;
+  background:
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.28) 1px, transparent 1.5px) 0 0 / 12px 12px,
+    radial-gradient(140% 90% at 0% 0%, rgba(255, 255, 255, 0.24) 0%, transparent 60%),
+    var(--nv-primary-fill);
+}
+
+.ep-photo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 68px;
+  height: 68px;
+  overflow: hidden;
+  border: 3px solid var(--nv-surface);
+  border-radius: 50%;
+  background: var(--nv-primary-fill);
+  box-shadow: 0 6px 16px rgba(var(--brand-dark-rgb), 0.3);
+  color: var(--nv-on-primary);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+
+  img { width: 100%; height: 100%; object-fit: cover; }
+
+  &--sm {
+    width: 56px;
+    height: 56px;
+    border-width: 2px;
+    font-size: 1.125rem;
+    box-shadow: none;
+  }
+}
+
+.ep-card__body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 20px;
+  padding: 14px 18px;
+}
+
+.ep-who {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ep-who__top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  h2 {
+    margin-right: 6px;
+    font-size: 1.3125rem;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--nv-ink);
+    overflow-wrap: anywhere;
+  }
+}
+
+.ep-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--nv-surface-2);
+  color: var(--nv-ink-2);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+
+  mat-icon { width: 14px; height: 14px; font-size: 14px; }
+
+  &--main { background: var(--nv-primary-soft); color: var(--nv-primary-ink); }
+  &--star { background: var(--nv-amber-soft); color: var(--nv-amber-ink); }
+}
+
+.ep-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+
+  dt {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--nv-ink-3);
+  }
+  dd { margin-top: 1px; font-size: 0.875rem; font-weight: 600; color: var(--nv-ink); }
+  .ep-none { color: var(--nv-ink-3); font-weight: 500; font-style: italic; }
+}
+
+.ep-mono { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+
+.ep-lock {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--nv-ink-3);
+
+  mat-icon { flex: none; width: 14px; height: 14px; margin-top: 1px; font-size: 14px; }
+}
+
+// Right side: time with the school, then the countdown chips.
+.ep-aside {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 248px;
+}
+
+.ep-tenure {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--nv-primary-soft);
+
+  strong {
+    font-size: 1.875rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--nv-primary-ink);
+  }
+  > span { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+  b { font-size: 0.875rem; font-weight: 800; color: var(--nv-ink); }
+  small { font-size: 0.6875rem; color: var(--nv-ink-2); }
+}
+
+.ep-mile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  border: 1px solid var(--nv-line);
+  border-radius: 999px;
+  background: var(--nv-surface);
+
+  > mat-icon {
+    flex: none;
+    box-sizing: content-box;
+    width: 15px;
+    height: 15px;
+    padding: 4px;
+    border-radius: 50%;
+    background: var(--nv-primary-soft);
+    color: var(--nv-primary);
+    font-size: 15px;
+  }
+  > span { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; min-width: 0; line-height: 1.3; }
+  b { font-size: 0.75rem; font-weight: 700; color: var(--nv-ink); }
+  small { font-size: 0.6875rem; color: var(--nv-ink-3); }
+
+  // It's today: make it a little celebration.
+  &--today {
+    border-color: rgba(var(--brand-rgb), 0.55);
+    background: var(--nv-primary-soft);
+    box-shadow: 0 0 0 3px rgba(var(--brand-rgb), 0.12);
+
+    > mat-icon {
+      background: var(--nv-primary-fill);
+      color: var(--nv-on-primary);
+      animation: ep-pop 1.6s ease-in-out 2;
+    }
+  }
+}
+
+@keyframes ep-pop {
+  0%, 100% { transform: scale(1) rotate(0); }
+  30% { transform: scale(1.18) rotate(-10deg); }
+  60% { transform: scale(1.05) rotate(8deg); }
+}
+
+// ── Details + side ──────────────────────────────────────────────────────
+.ep-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-areas: 'main side';
+  gap: 14px;
+  align-items: start;
+  margin-top: 12px;
+}
+
+.ep-details { grid-area: main; padding: 14px 16px 16px; }
+
+.ep-sec-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+
+  h2 {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1rem;
+    font-weight: 700;
+
+    mat-icon { width: 20px; height: 20px; font-size: 20px; color: var(--nv-primary); }
+  }
+}
+
+.ep-sec-actions {
+  display: flex;
+  gap: 8px;
+
+  mat-icon { width: 17px; height: 17px; font-size: 17px; }
+}
+
+.ep-view {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ep-group {
+  min-width: 0;
+  padding: 10px 14px 8px;
+  border: 1px solid var(--nv-line);
+  border-radius: 12px;
+  background: var(--nv-surface-2);
+
+  &--wide { grid-column: 1 / -1; }
+}
+
+.ep-group h3, .ep-fgroup h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--nv-ink-3);
+
+  mat-icon { width: 15px; height: 15px; font-size: 15px; color: var(--nv-primary); }
+}
+
+.ep-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+
+  + .ep-row { border-top: 1px dashed var(--nv-line); }
+
+  dt { font-size: 0.8125rem; color: var(--nv-ink-3); }
+  dd { min-width: 0; font-size: 0.875rem; font-weight: 600; color: var(--nv-ink); overflow-wrap: anywhere; }
+  a { color: var(--nv-primary-ink); text-decoration: none; &:hover { text-decoration: underline; } }
+}
+
+.ep-address {
+  padding: 4px 0 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--nv-ink);
+  overflow-wrap: anywhere;
+}
+
+.is-empty {
+  color: var(--nv-ink-3) !important;
+  font-weight: 500 !important;
+  font-style: italic;
+
+  button {
+    margin-left: 6px;
+    padding: 1px 9px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--nv-primary-soft);
+    color: var(--nv-primary-ink);
+    font: 700 0.75rem/1.6 var(--font-sans);
+    font-style: normal;
+    cursor: pointer;
+
+    &:hover { background: rgba(var(--brand-rgb), 0.24); }
+    &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
+  }
+}
+
+// ── Edit form ──
+.ep-form { display: flex; flex-direction: column; gap: 14px; }
+
+.ep-photo-field {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border: 1px dashed var(--nv-field-line);
+  border-radius: 12px;
+
+  .nv-field { flex: 1; }
+}
+
+.ep-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  margin-top: 6px;
+}
+
+.ep-wide { grid-column: 1 / -1; }
+
+.ep-form__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--nv-line);
+
+  mat-spinner { --mdc-circular-progress-active-indicator-color: currentColor; }
+}
+
+// ── Side ──
+.ep-side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.ep-check {
+  padding: 14px 16px;
+
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+
+    h2 { font-size: 0.9375rem; font-weight: 700; }
+  }
+}
+
+.ep-check__count {
+  font-size: 0.75rem;
+  color: var(--nv-ink-3);
+
+  b { font-size: 0.9375rem; color: var(--nv-ink); }
+}
+
+.ep-check__meter { margin: 10px 0 4px; }
+
+.ep-check__ok {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 2px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--nv-green-ink);
+
+  mat-icon { width: 18px; height: 18px; font-size: 18px; }
+}
+
+.ep-check__list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 31px;
+    + li { border-top: 1px dashed var(--nv-line); }
+  }
+}
+
+.ep-check__ico { flex: none; width: 17px; height: 17px; font-size: 17px; color: var(--nv-ink-3); }
+.ep-check__label { flex: 1; min-width: 0; font-size: 0.8125rem; color: var(--nv-ink-2); }
+li.is-on .ep-check__label { color: var(--nv-ink); font-weight: 600; }
+.ep-check__tick { flex: none; width: 18px; height: 18px; font-size: 18px; color: var(--nv-green); }
+
+.ep-check__add {
+  flex: none;
+  padding: 2px 10px;
+  border: 1px solid rgba(var(--brand-rgb), 0.45);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--nv-primary-ink);
+  font: 700 0.75rem/1.5 var(--font-sans);
+  cursor: pointer;
+
+  &:hover { background: var(--nv-primary-soft); }
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
+}
+
+.ep-lockcard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 12px;
+  align-items: start;
+  padding: 14px 16px;
+
+  .nv-btn { grid-column: 1 / -1; width: 100%; }
+  .nv-btn mat-icon { width: 18px; height: 18px; font-size: 18px; }
+}
+
+.ep-lockcard__icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--nv-primary-soft);
+  color: var(--nv-primary);
+
+  mat-icon { width: 20px; height: 20px; font-size: 20px; }
+}
+
+.ep-lockcard__text {
+  h2 { font-size: 0.9375rem; font-weight: 700; }
+  p { margin-top: 2px; font-size: 0.75rem; line-height: 1.45; color: var(--nv-ink-2); }
+}
+
+// ── Narrower widths (the page's own width) ──────────────────────────────
+@container ep (max-width: 880px) {
+  .ep-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'main' 'side'; }
+  .ep-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+
+@container ep (max-width: 760px) {
+  // Time with the school and the chips go in a row under the record.
+  .ep-card__body { grid-template-columns: minmax(0, 1fr); }
+  .ep-aside { flex-direction: row; flex-wrap: wrap; width: auto; }
+  .ep-aside > * { flex: 0 1 auto; }
+}
+
+@container ep (max-width: 660px) {
+  .ep-view { grid-template-columns: minmax(0, 1fr); }
+  .ep-fields { grid-template-columns: minmax(0, 1fr); }
+  .ep-side { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container ep (max-width: 440px) {
+  .ep-card__band { width: 64px; align-items: flex-start; padding: 14px 0; }
+  .ep-photo:not(.ep-photo--sm) { width: 48px; height: 48px; border-width: 2px; font-size: 1.0625rem; }
+  .ep-card__body { padding: 12px 12px 12px 14px; gap: 10px; }
+  .ep-who { gap: 8px; }
+  .ep-who__top h2 { flex: 1 1 100%; font-size: 1.125rem; }
+  .ep-facts { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 6px 18px; }
+  .ep-aside > * { flex: 1 1 100%; }
+  .ep-row { grid-template-columns: 96px minmax(0, 1fr); }
+  .ep-sec-actions .nv-btn { min-height: 34px; }
+  .ep-form__foot .nv-btn { flex: 1 1 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ep-mile--today > mat-icon { animation: none; }
+}

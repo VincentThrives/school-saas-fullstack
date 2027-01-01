@@ -1,45 +1,74 @@
-import { AfterViewInit, Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
-import { MatCardModule } from '@angular/material/card';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { MatSelectModule } from '@angular/material/select';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatTableModule, MatTableDataSource } from '@angular/material/table';
-import { MatPaginatorModule, MatPaginator, PageEvent } from '@angular/material/paginator';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatButtonModule } from '@angular/material/button';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatChipsModule } from '@angular/material/chips';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { SelectionModel } from '@angular/cdk/collections';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { downloadOrOpenBlob } from '../../../shared/utils/download';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SchoolClass, AcademicYear, ReportCard } from '../../../core/models';
 import { forkJoin } from 'rxjs';
+import { loadLogo, PdfLogo, schoolForPdf } from '../../fees/shared/fee-pdf';
+import { examPdfName, staffExamPdf, StaffPdfContext } from '../shared/staff-report-card-pdf';
 
+/** Colour band for a mark, a percentage or a grade. */
+type Tone = 'top' | 'good' | 'mid' | 'low' | 'absent' | 'none';
+
+/** Grades in the order the class summary lists them. Unknown grades go last. */
+const GRADE_ORDER = ['A+', 'A', 'B+', 'B', 'C+', 'C', 'D', 'E', 'F'];
+/** Label for students with no grade (no marks yet). */
+const NO_GRADE = 'No marks';
+/** Donut rings in SVG units (viewBox 120): the grade ring, the gap between
+ *  its slices, and the thin inner ring that marks who did not pass. */
+const DONUT = { r: 48, gap: 2, inner: 35, innerGap: 1 };
+const DONUT_LEN = 2 * Math.PI * DONUT.r;
+const INNER_LEN = 2 * Math.PI * DONUT.inner;
+
+/** One grade's slice of the donut. */
+interface DonutSlice {
+  grade: string;
+  n: number;
+  /** Share of the class, whole %. */
+  share: number;
+  tone: Tone;
+  dash: string;
+  offset: number;
+  /** Students with this grade who did not pass: a card passes only when
+   *  every subject is passed, so a good grade can still be a fail. */
+  failed: number;
+  failDash: string;
+  failOffset: number;
+  /** Who, and which subjects they failed or missed. */
+  failTip: string;
+}
+
+/**
+ * Report cards for one class section and one exam. Shared by teachers and
+ * the admin: pick the class, section and exam, see how the class did, then
+ * view or download each student's report card.
+ */
 @Component({
   selector: 'app-report-card-generator',
   standalone: true,
   imports: [
-    CommonModule, FormsModule, MatCardModule, MatSelectModule, MatFormFieldModule,
-    MatTableModule, MatPaginatorModule, MatCheckboxModule, MatButtonModule, MatIconModule,
-    MatProgressSpinnerModule, MatChipsModule, MatSnackBarModule, PageHeaderComponent,
+    CommonModule, FormsModule, RouterModule, MatSelectModule, MatPaginatorModule, MatIconModule,
+    MatProgressSpinnerModule, MatTooltipModule, MatSnackBarModule,
   ],
   templateUrl: './report-card-generator.component.html',
   styleUrl: './report-card-generator.component.scss',
 })
-export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
+export class ReportCardGeneratorComponent implements OnInit {
   // Data sources
   academicYears: AcademicYear[] = [];
   allExams: any[] = [];
-  /** Exam NAME prefixes (FA1, FA2, SA1 …) extracted from exam.name. The
-   *  dropdown used to show the raw type ("FA", "SA") which merged every
-   *  FA event together — picking "FA" rendered a card that mixed FA1,
-   *  FA2 and FA3 marks into one impossible-to-read total. */
+  /** Exam NAME prefixes (FA1, FA2, SA1 …) taken from exam.name. Picking the
+   *  broad type ("FA") would mix FA1, FA2 and FA3 marks into one total. */
   examNames: string[] = [];
   classes: SchoolClass[] = [];
   sections: { sectionId: string; name: string }[] = [];
@@ -48,20 +77,14 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
   // Selected filters
   selectedAcademicYearId = '';
   /** Picked exam name prefix (e.g. "FA1"). Sent as the `examType` query
-   *  param — the backend's filter was flipped to match by name prefix,
-   *  so the on-wire parameter name stays stable while the semantics now
-   *  address a specific event rather than the broad type. */
+   *  param; the backend matches it by name prefix. */
   selectedExamName = '';
   selectedClassId = '';
   selectedSectionId = '';
   selectedStudentId = '';
-  /** Live search inside the Student picker. Filters by first/last name
-   *  OR admission number so an admin can type "ADM-14" or "bhav" and
-   *  jump to the row. Clears whenever the student list reloads. */
+  /** Live search inside the Student picker (name or admission number). */
   studentSearch = '';
 
-  /** Filtered view of {@link students} for the picker. Case-insensitive
-   *  substring match across firstName / lastName / admissionNumber. */
   get filteredStudents(): any[] {
     const q = (this.studentSearch || '').trim().toLowerCase();
     if (!q) return this.students;
@@ -74,55 +97,23 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
 
   // Report card data
   reportCards: any[] = [];
+  /** The picked section's cards: what the class summary describes. */
+  sectionCards: any[] = [];
+  /** Cards after the Student picker: what the list shows. */
   filteredReportCards: any[] = [];
   studentMap: Record<string, any> = {};
-  displayedColumns = ['select', 'studentName', 'rollNumber', 'percentage', 'grade', 'rank', 'actions'];
   selection = new SelectionModel<any>(true, []);
   isLoading = false;
-  isGenerating = false;
   isDownloadingAll = false;
 
-  /**
-   * Pagination for the rendered table + mobile cards. The table binds
-   * to {@link dataSource} which owns the paginator; the cards iterate
-   * {@link pagedRows} which is the same slice the table currently
-   * shows. Select-all still operates on the FULL filtered set so a
-   * teacher hitting "Download All PDFs" gets every student in the
-   * class, not just the visible page.
-   */
-  dataSource = new MatTableDataSource<any>([]);
+  /** List view: which results to show, and the order. */
+  show: 'all' | 'pass' | 'fail' = 'all';
+  sortBy: 'roll' | 'rank' = 'roll';
+
+  // Pages of the list. Select all and downloads work on every page.
   pageSize = 10;
   pageIndex = 0;
   readonly pageSizeOptions = [10, 25, 50, 100];
-
-  /**
-   * Paginator reference — wired via a SETTER instead of a property
-   * because the {@code <mat-paginator>} sits inside an *ngIf that's
-   * false until data arrives. With a plain @ViewChild the reference
-   * resolves once at ngAfterViewInit (paginator absent → undefined)
-   * and never updates when the element later materialises, so the
-   * table renders every row, ignoring the page controls.
-   *
-   * <p>The setter fires every time the paginator appears or
-   * disappears. When it's there we hook it to the dataSource and
-   * apply any deferred firstPage() the data setter requested.</p>
-   */
-  private _paginator?: MatPaginator;
-  private pendingFirstPage = false;
-
-  @ViewChild(MatPaginator)
-  set paginator(p: MatPaginator | undefined) {
-    this._paginator = p;
-    if (p) {
-      this.dataSource.paginator = p;
-      if (this.pendingFirstPage) {
-        p.firstPage();
-        this.pageIndex = 0;
-        this.pendingFirstPage = false;
-      }
-    }
-  }
-  get paginator(): MatPaginator | undefined { return this._paginator; }
 
   constructor(
     private api: ApiService,
@@ -133,14 +124,9 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
   ) {}
 
   /**
-   * Push the active filters into the URL so back-navigating from a
-   * single student's report card returns to the exact same filtered
-   * view. Earlier the filters were component state — destroying the
-   * component on nav wiped them, and the admin came back to a blank
-   * picker that re-fetched everything from scratch.
-   *
-   * <p>{@code replaceUrl: true} avoids polluting the browser history
-   * with one entry per dropdown twiddle.</p>
+   * Keep the filters in the URL so coming back from a student's report card
+   * lands on the same class, section and exam. replaceUrl keeps the browser
+   * history clean.
    */
   private syncFiltersToUrl(): void {
     this.router.navigate([], {
@@ -157,67 +143,266 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
     });
   }
 
-  ngAfterViewInit(): void {
-    // Most of the wiring happens in the paginator setter so it works
-    // even when <mat-paginator> appears later. Nothing to do here.
-  }
-
-  /**
-   * Single chokepoint for setting the filtered list — keeps
-   * {@link filteredReportCards} (full set, used by select-all and
-   * Download All), {@link dataSource} (drives the paginated table),
-   * and the page index in sync. Without this, a section change could
-   * leave the paginator pointing at page 4 of a 1-page result.
-   *
-   * <p>If the paginator isn't in the DOM yet ({@code *ngIf} on the
-   * empty state hides it), the firstPage() request is deferred via
-   * {@link pendingFirstPage} so it fires the moment the paginator
-   * materialises through the setter.</p>
-   */
+  /** Single place that sets the list, so the page and selection stay in step. */
   private setFilteredCards(cards: any[]): void {
     this.filteredReportCards = cards;
-    this.dataSource.data = cards;
-    if (this._paginator) {
-      this._paginator.firstPage();
-      this.pageIndex = 0;
-    } else {
-      this.pendingFirstPage = true;
-      this.pageIndex = 0;
-    }
+    this.pageIndex = 0;
   }
 
-  /** Current paginator page slice — what the mobile cards iterate so
-   *  they stay in lockstep with the desktop table's visible rows. */
+  // ── List view ──────────────────────────────────────────────
+
+  get passedCount(): number { return this.filteredReportCards.filter(rc => rc.passed).length; }
+  get failedCount(): number { return this.filteredReportCards.length - this.passedCount; }
+
+  /** Rows after the Passed/Failed filter, in the chosen order. */
+  get viewRows(): any[] {
+    let rows = this.filteredReportCards;
+    if (this.show === 'pass') rows = rows.filter(rc => rc.passed);
+    if (this.show === 'fail') rows = rows.filter(rc => !rc.passed);
+    const rollNo = (rc: any) => {
+      const n = parseInt(this.getRollNumber(rc), 10);
+      return isNaN(n) ? Number.MAX_SAFE_INTEGER : n;
+    };
+    return [...rows].sort((a, b) => this.sortBy === 'rank'
+      ? (a.rank || 9999) - (b.rank || 9999) || (b.percentage || 0) - (a.percentage || 0)
+      : rollNo(a) - rollNo(b) || (a.studentName || '').localeCompare(b.studentName || ''));
+  }
+
   get pagedRows(): any[] {
     const start = this.pageIndex * this.pageSize;
-    return this.filteredReportCards.slice(start, start + this.pageSize);
+    return this.viewRows.slice(start, start + this.pageSize);
   }
 
-  /** Paginator (page) output — sync our local indices for {@link pagedRows}. */
+  setShow(v: 'all' | 'pass' | 'fail'): void {
+    this.show = v;
+    this.pageIndex = 0;
+    this.selection.clear();
+  }
+
+  setSort(v: 'roll' | 'rank'): void {
+    this.sortBy = v;
+    this.pageIndex = 0;
+  }
+
   onPageChange(ev: PageEvent): void {
     this.pageIndex = ev.pageIndex;
     this.pageSize = ev.pageSize;
   }
 
+  // ── Class summary ──────────────────────────────────────────
+
+  get boardCards(): any[] { return this.sectionCards.length ? this.sectionCards : this.filteredReportCards; }
+  get boardPassed(): number { return this.boardCards.filter(rc => rc.passed).length; }
+  get boardFailed(): number { return this.boardCards.length - this.boardPassed; }
+  get passRate(): number {
+    return this.boardCards.length ? Math.round((this.boardPassed / this.boardCards.length) * 100) : 0;
+  }
+  get classAverage(): number {
+    if (!this.boardCards.length) return 0;
+    const sum = this.boardCards.reduce((a, rc) => a + (Number(rc.percentage) || 0), 0);
+    return Math.round((sum / this.boardCards.length) * 10) / 10;
+  }
+  get highest(): any | null {
+    return this.boardCards.reduce((best: any, rc: any) =>
+      !best || (Number(rc.percentage) || 0) > (Number(best.percentage) || 0) ? rc : best, null);
+  }
+
+  /** How many students got each grade, best grade first. */
+  get gradeSpread(): { grade: string; n: number; tone: Tone }[] {
+    const counts = new Map<string, number>();
+    this.boardCards.forEach(rc => {
+      const g = this.hasGrade(rc.grade) ? rc.grade : NO_GRADE;
+      counts.set(g, (counts.get(g) || 0) + 1);
+    });
+    const rank = (g: string) => { const i = GRADE_ORDER.indexOf(g); return g === NO_GRADE ? 100 : i < 0 ? 99 : i; };
+    return [...counts.entries()]
+      .sort((a, b) => rank(a[0]) - rank(b[0]))
+      .map(([grade, n]) => ({ grade, n, tone: grade === NO_GRADE ? 'absent' as Tone : this.gradeTone(grade) }));
+  }
+
+  /** The grade spread in words, for screen readers. */
+  get gradeSummary(): string {
+    return 'Grades: ' + this.gradeSpread.map(g => `${g.grade} ${g.n}`).join(', ');
+  }
+
+  /** The top three by rank, for the medal strip. */
+  get toppers(): any[] {
+    return [...this.boardCards]
+      .filter(rc => rc.rank > 0)
+      .sort((a, b) => a.rank - b.rank || (b.percentage || 0) - (a.percentage || 0))
+      .slice(0, 3);
+  }
+
+  // ── Grade donut ────────────────────────────────────────────
+
+  /** Grade under the pointer (slice or key row): the middle shows its count. */
+  donutFocus = '';
+
+  private donutCache: { src: any[]; slices: DonutSlice[] } | null = null;
+
+  /** One slice per grade, in grade order, starting at the top. Under each
+   *  slice, a red arc as long as its students who did not pass. */
+  get donutSlices(): DonutSlice[] {
+    const src = this.boardCards;
+    if (this.donutCache?.src === src) return this.donutCache.slices;
+
+    const total = src.length || 1;
+    const spread = this.gradeSpread;
+    const gap = spread.length > 1 ? DONUT.gap : 0;
+    const notPassed = new Map<string, any[]>();
+    src.filter(rc => !rc.passed).forEach(rc => {
+      const g = this.hasGrade(rc.grade) ? rc.grade : NO_GRADE;
+      if (!notPassed.has(g)) notPassed.set(g, []);
+      notPassed.get(g)!.push(rc);
+    });
+
+    let start = 0;   // fraction of the ring used so far
+    const slices = spread.map(g => {
+      const part = g.n / total;
+      const failedCards = notPassed.get(g.grade) || [];
+      const failPart = failedCards.length / total;
+      const slice: DonutSlice = {
+        grade: g.grade,
+        n: g.n,
+        share: Math.round(part * 100),
+        tone: g.tone,
+        dash: `${Math.max(part * DONUT_LEN - gap, 0.5)} ${DONUT_LEN}`,
+        offset: -(start * DONUT_LEN + gap / 2),
+        failed: failedCards.length,
+        // The red arc sits at the end of its grade's slice.
+        failDash: `${Math.max(failPart * INNER_LEN - DONUT.innerGap, 0.5)} ${INNER_LEN}`,
+        failOffset: -((start + part - failPart) * INNER_LEN + DONUT.innerGap / 2),
+        failTip: this.notPassedTip(g.grade, failedCards),
+      };
+      start += part;
+      return slice;
+    });
+
+    this.donutCache = { src, slices };
+    return slices;
+  }
+
+  /** Names of the students who did not pass, and why, for a tooltip. */
+  private notPassedTip(grade: string, cards: any[]): string {
+    if (!cards.length) return '';
+    const label = grade === NO_GRADE ? 'No marks' : `Grade ${grade}`;
+    const lines = cards.slice(0, 8).map(rc => `${rc.studentName}: ${this.whyNotPassed(rc)}`);
+    if (cards.length > 8) lines.push(`and ${cards.length - 8} more`);
+    return `${label}, not passed\n${lines.join('\n')}`;
+  }
+
+  /** Why a card is not passed: the subjects failed or missed. */
+  whyNotPassed(rc: any): string {
+    const subjects = (rc.subjects || []).filter((s: any) => !s.notScheduled);
+    const absent = subjects.filter((s: any) => s.absent).map((s: any) => s.subjectName);
+    const failed = subjects.filter((s: any) => !s.absent && s.passed === false).map((s: any) => s.subjectName);
+    const parts: string[] = [];
+    if (failed.length) parts.push('failed ' + failed.join(', '));
+    if (absent.length) parts.push('absent in ' + absent.join(', '));
+    return parts.join('; ') || 'not passed';
+  }
+
+  /** Need help, See who: show only the students who did not pass. */
+  showNotPassed(list: HTMLElement): void {
+    this.setShow('fail');
+    list.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  get donutFocusSlice(): DonutSlice | null {
+    return this.donutFocus ? this.donutSlices.find(s => s.grade === this.donutFocus) || null : null;
+  }
+
+  trackSlice(_: number, s: DonutSlice): string { return s.grade; }
+
+  get selectedClassName(): string {
+    return this.classes.find(c => c.classId === this.selectedClassId)?.name || '';
+  }
+  get selectedSectionName(): string {
+    return this.sections.find(s => s.sectionId === this.selectedSectionId)?.name || '';
+  }
+  get selectedYearLabel(): string {
+    return this.academicYears.find(y => y.academicYearId === this.selectedAcademicYearId)?.label || '';
+  }
+
+  // ── Small helpers for the template ─────────────────────────
+
+  /** False for an empty grade or a dash (no marks to grade). */
+  hasGrade(grade: string): boolean {
+    return !!grade && !/^[-–—\s]+$/.test(grade);
+  }
+
+  gradeTone(grade: string): Tone {
+    if (!this.hasGrade(grade)) return 'none';
+    const g = grade.toUpperCase();
+    if (g === 'A+' || g === 'A') return 'top';
+    if (g === 'B+' || g === 'B') return 'good';
+    if (g === 'F' || g === 'E') return 'low';
+    return g ? 'mid' : 'none';
+  }
+
+  pctTone(p: number): Tone {
+    if (p >= 80) return 'top';
+    if (p >= 60) return 'good';
+    if (p >= 35) return 'mid';
+    return 'low';
+  }
+
+  /** Subject colour: failed subjects are red whatever the percentage. */
+  subjectTone(s: any): Tone {
+    if (s?.notScheduled) return 'none';
+    if (s?.absent) return 'absent';
+    if (s?.passed === false) return 'low';
+    return this.pctTone(this.subjectPct(s));
+  }
+
+  subjectPct(s: any): number {
+    if (!s?.maxMarks) return 0;
+    return Math.max(0, Math.min(100, Math.round((s.marksObtained / s.maxMarks) * 100)));
+  }
+
+  subjectTip(s: any): string {
+    if (s?.notScheduled) return `${s.subjectName}: not held yet`;
+    if (s?.absent) return `${s.subjectName}: absent`;
+    return `${s.subjectName}: ${this.num(s.marksObtained)} / ${this.num(s.maxMarks)} (${this.subjectPct(s)}%)`;
+  }
+
+  /** Short subject label: initials for two words (SS), else three letters (MAT). */
+  abbr(name: string): string {
+    const words = (name || '').trim().split(/\s+/).filter(Boolean);
+    if (words.length > 1) return words.map(w => w.charAt(0)).join('').slice(0, 3).toUpperCase();
+    return (words[0] || '?').slice(0, 3).toUpperCase();
+  }
+
+  initialOf(name: string): string {
+    return (name || 'S').trim().charAt(0).toUpperCase();
+  }
+
+  num(v: number): string {
+    const n = Number(v) || 0;
+    return Number.isInteger(n) ? String(n) : n.toFixed(1);
+  }
+
+  pct(v: number): string {
+    const n = Number(v) || 0;
+    return (Math.round(n * 10) / 10).toString();
+  }
+
+  trackCard(_: number, rc: any): string { return rc.studentId; }
+
+  // ── Loading ────────────────────────────────────────────────
+
   ngOnInit(): void {
-    // One-shot read of the Publish workflow setting. Determines whether
-    // we filter the Exam dropdown by published-only and show the "Not
-    // Published" empty state, or just show every exam like the pre-
-    // publish-workflow behavior.
+    // The Publish workflow setting decides whether unpublished exams get a
+    // Draft tag and the "Not published" state.
     this.api.getSettings().subscribe({
       next: (res) => {
+        this.schoolProfile = (res?.data as any)?.profile || null;
         this.publishWorkflowEnabled = !!(res?.data as any)?.examPublishWorkflowEnabled;
-        // If the settings load lands AFTER a scope-change already fired
-        // (unlikely but possible on fast nav), recompute so the Draft
-        // tags appear.
         if (this.selectedClassId) this.recomputeExamNames();
       },
     });
 
-    // Restore prior filter selection from URL query params if the
-    // admin is returning from an individual student's report card.
-    // Snapshot is fine — we only care about the values present the
-    // moment we land on this page.
+    // Coming back from a student's report card: restore the filters.
     const qp = this.route.snapshot.queryParamMap;
     const urlAy = qp.get('ay') || '';
     const urlClass = qp.get('classId') || '';
@@ -225,71 +410,51 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
     const urlExamType = qp.get('examType') || '';
     const urlStudent = qp.get('studentId') || '';
 
-    // Academic years first. Exam types are derived per class+section once the admin
-    // drills down — we only show types that actually have exams conducted for the scope.
     this.api.getAcademicYears().subscribe((ayRes) => {
       this.academicYears = ayRes.data || [];
-      // Prefer the AY in the URL — that's what the admin had picked
-      // before opening a student's report card. Falls back to "current"
-      // when no URL filter is present (fresh navigation).
       const fromUrl = urlAy && this.academicYears.find((ay) => ay.academicYearId === urlAy);
       const initial = fromUrl || this.academicYears.find((ay) => ay.current);
       if (!initial) return;
 
       this.selectedAcademicYearId = initial.academicYearId;
-      // Classes + exams in PARALLEL via forkJoin, but downstream restore
-      // runs only after BOTH land. The old code fired them as separate
-      // subscribes and the exam-name restore raced the class picker —
-      // when exams returned first the class picker was still empty, so
-      // recomputeExamNames() produced an empty list and the URL-
-      // remembered FA2 silently failed to re-select on back-navigation.
+      // Classes and exams load together; the restore runs once both are in,
+      // so the remembered exam is never checked against an empty class list.
       forkJoin({
         classes: this.api.getClasses(this.selectedAcademicYearId),
         exams: this.api.getExams(),
       }).subscribe(({ classes: cRes, exams: eRes }) => {
         this.classes = cRes.data || [];
         this.allExams = (eRes?.data || []).filter((e: any) => e.academicYearId === this.selectedAcademicYearId);
-
-        // Class → section → students. Prefer the URL (back-nav from a
-        // student report card); otherwise auto-select the FIRST class
-        // and FIRST section so a fresh visit lands with usable
-        // dropdowns and the admin only has to pick the Exam.
-        const fromUrlClass = urlClass && this.classes.find(c => c.classId === urlClass);
-        const chosenClass = fromUrlClass || this.classes[0];
-        if (chosenClass) {
-          this.selectedClassId = chosenClass.classId;
-          this.sections = chosenClass.sections || [];
-
-          const fromUrlSection = urlSection && this.sections.find(s => s.sectionId === urlSection);
-          const chosenSection = fromUrlSection || this.sections[0];
-          if (chosenSection) {
-            this.selectedSectionId = chosenSection.sectionId;
-            this.loadStudentsForSection();
-          }
-        }
-
-        // Exam names depend on selectedClassId being set first.
-        this.recomputeExamNames();
-        if (urlExamType && this.examNames.includes(urlExamType)) {
-          this.selectedExamName = urlExamType;
-          if (this.selectedClassId) {
-            this.loadReportCards();
-          }
-        }
-        if (urlStudent) {
-          this.selectedStudentId = urlStudent;
-        }
+        this.landOn(urlClass, urlSection, urlExamType, urlStudent);
       });
     });
   }
 
   /**
-   * Strip the subject suffix ("· Kannada", "— Math", "- Physics") from an
-   * exam.name so sibling-subject rows collapse into the same event name
-   * (e.g. "FA1 · Kannada" and "FA1 · Math" both become "FA1"). Mirrors
-   * the backend's examNamePrefix() helper so both ends agree on what
-   * "FA1" means. Falls back to examType for legacy rows without a name.
+   * Pick the class, section and exam to show: the ones from the URL when
+   * coming back, otherwise the first class, its first section and the most
+   * recent exam, so the page opens with report cards already on screen.
    */
+  private landOn(classId = '', sectionId = '', examName = '', studentId = ''): void {
+    const chosenClass = (classId && this.classes.find(c => c.classId === classId)) || this.classes[0];
+    if (!chosenClass) { this.recomputeExamNames(); return; }
+    this.selectedClassId = chosenClass.classId;
+    this.sections = chosenClass.sections || [];
+
+    const chosenSection = (sectionId && this.sections.find(s => s.sectionId === sectionId)) || this.sections[0];
+    if (chosenSection) {
+      this.selectedSectionId = chosenSection.sectionId;
+      this.loadStudentsForSection();
+    }
+
+    this.recomputeExamNames();
+    this.selectedExamName = examName && this.examNames.includes(examName) ? examName : this.latestExamName();
+    if (studentId) this.selectedStudentId = studentId;
+    if (this.selectedClassId && this.selectedExamName) this.loadReportCards();
+    this.syncFiltersToUrl();
+  }
+
+  /** Strip the subject from an exam name ("FA1 · Maths" becomes "FA1"). */
   private examNamePrefix(e: any): string {
     const name = (e?.name || '').toString();
     if (name) {
@@ -304,22 +469,8 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
     return (e?.examType || '').toString();
   }
 
-  /**
-   * Re-derive the list of exam NAMES shown in the dropdown. Only exams that
-   * exist for the currently selected class (and section, if chosen) count.
-   * If the admin hasn't picked a class yet, or the scope has no conducted
-   * exams, the list is empty.
-   */
-  /** Exam names in the dropdown whose data is still Draft (no exam under
-   *  that name is published). Rendered with a "Draft" tag so admins see
-   *  the exam exists but needs publishing, instead of it silently
-   *  missing from the list. Only populated when the school opted in to
-   *  the Publish workflow (otherwise every exam is treated as published
-   *  and this set stays empty). */
+  /** Exam names that are still Draft (only when the Publish workflow is on). */
   draftOnlyExamNames = new Set<string>();
-  /** True when the school opted in to the Publish gate in Settings →
-   *  Exams. Off by default — the Report Cards page then treats every
-   *  exam as publishable (no Draft tags, no "Not Published" state). */
   publishWorkflowEnabled = false;
 
   isExamNameDraftOnly(name: string): boolean {
@@ -330,38 +481,48 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
     return !!this.selectedExamName && this.draftOnlyExamNames.has(this.selectedExamName);
   }
 
+  private scopedExams(): any[] {
+    let scoped = this.allExams.filter((e: any) => e.classId === this.selectedClassId);
+    if (this.selectedSectionId) scoped = scoped.filter((e: any) => e.sectionId === this.selectedSectionId);
+    return scoped;
+  }
+
+  /** Exam names held for the picked class and section, in number order (FA1, FA2, FA10). */
   private recomputeExamNames(): void {
     if (!this.selectedClassId) {
       this.examNames = [];
       this.draftOnlyExamNames = new Set();
       return;
     }
-    // Match ALL exams in scope (published OR draft) so unpublished names
-    // still appear in the dropdown — hiding them silently confused
-    // admins ("where did my FA2 go?"). Draft ones get a visible tag.
-    let scoped = this.allExams.filter((e: any) => e.classId === this.selectedClassId);
-    if (this.selectedSectionId) {
-      scoped = scoped.filter((e: any) => e.sectionId === this.selectedSectionId);
-    }
     const publishedNames = new Set<string>();
     const allNames = new Set<string>();
-    scoped.forEach((e: any) => {
+    this.scopedExams().forEach((e: any) => {
       const prefix = this.examNamePrefix(e);
       if (!prefix) return;
       allNames.add(prefix);
       if (e.published) publishedNames.add(prefix);
     });
-    // Only flag Draft-only names when the school opted in to the gate.
-    // If the setting is off, every exam is treated as publishable, so
-    // the Draft tag + Not-Published state would be noise.
     this.draftOnlyExamNames = this.publishWorkflowEnabled
       ? new Set(Array.from(allNames).filter(n => !publishedNames.has(n)))
       : new Set();
-    const names = allNames;
-    // Natural-ish sort so FA1 / FA2 / FA10 land in numeric order rather
-    // than lexicographic (FA1, FA10, FA2 …).
-    this.examNames = Array.from(names).sort((a, b) =>
+    this.examNames = Array.from(allNames).sort((a, b) =>
       a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+  }
+
+  /** The exam held most recently (up to today) that is not a Draft. */
+  private latestExamName(): string {
+    const today = new Date().toISOString().slice(0, 10);
+    let best = '';
+    let bestDate = '';
+    this.scopedExams().forEach((e: any) => {
+      const name = this.examNamePrefix(e);
+      if (!name || this.draftOnlyExamNames.has(name)) return;
+      const d = (e.examDate || e.date || '').toString().slice(0, 10);
+      if (d && d <= today && d >= bestDate) { bestDate = d; best = name; }
+    });
+    if (best) return best;
+    const ready = this.examNames.filter(n => !this.draftOnlyExamNames.has(n));
+    return ready[0] || '';
   }
 
   onAcademicYearChange(): void {
@@ -373,41 +534,39 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
     this.sections = [];
     this.students = [];
     this.reportCards = [];
+    this.sectionCards = [];
     this.setFilteredCards([]);
     this.allExams = [];
     this.examNames = [];
     this.selection.clear();
 
     if (!this.selectedAcademicYearId) {
+      this.syncFiltersToUrl();
       return;
     }
+    forkJoin({
+      classes: this.api.getClasses(this.selectedAcademicYearId),
+      exams: this.api.getExams(),
+    }).subscribe(({ classes: cRes, exams: eRes }) => {
+      this.classes = cRes.data || [];
+      this.allExams = (eRes?.data || []).filter((e: any) => e.academicYearId === this.selectedAcademicYearId);
+      this.landOn();
+    });
+  }
 
-    // Load classes and exams scoped to this academic year. Exam names
-    // are derived from the loaded exams once class + section are selected.
-    this.api.getClasses(this.selectedAcademicYearId).subscribe((res) => {
-      this.classes = res.data || [];
-    });
-    this.api.getExams().subscribe((res) => {
-      this.allExams = (res?.data || []).filter((e: any) => e.academicYearId === this.selectedAcademicYearId);
-      this.recomputeExamNames();
-    });
-    this.syncFiltersToUrl();
+  pickExam(name: string): void {
+    if (name === this.selectedExamName) return;
+    this.selectedExamName = name;
+    this.onExamNameChange();
   }
 
   onExamNameChange(): void {
-    // Section is part of the cascade ABOVE exam name now (year → class →
-    // section → exam), so we must NOT clear it here. The earlier reset
-    // made the section dropdown look empty after picking an exam and
-    // silently broadened the loaded set to the whole class.
     this.selectedStudentId = '';
     this.reportCards = [];
+    this.sectionCards = [];
     this.setFilteredCards([]);
     this.selection.clear();
-
-    // Only load when both class + exam are set. Exam is mandatory now.
-    if (this.selectedClassId && this.selectedExamName) {
-      this.loadReportCards();
-    }
+    if (this.selectedClassId && this.selectedExamName) this.loadReportCards();
     this.syncFiltersToUrl();
   }
 
@@ -417,78 +576,58 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
     this.selectedExamName = '';
     this.students = [];
     this.reportCards = [];
+    this.sectionCards = [];
     this.setFilteredCards([]);
     this.selection.clear();
 
     if (!this.selectedClassId) {
       this.sections = [];
       this.examNames = [];
+      this.syncFiltersToUrl();
       return;
     }
 
     const cls = this.classes.find(c => c.classId === this.selectedClassId);
     this.sections = cls?.sections || [];
-
-    // Auto-pick the FIRST section. The "All Sections" option is
-    // commented out in the template, so leaving the picker empty would
-    // leave a blank dropdown and no data on screen until the admin
-    // opened it manually. The cascade (onSectionChange + recomputeExamNames)
-    // runs through the same handler the dropdown would have triggered.
+    // Land on the first section straight away.
     if (this.sections.length > 0) {
       this.selectedSectionId = this.sections[0].sectionId;
       this.onSectionChange();
     } else {
-      // Class has no sections configured — nothing to land on, narrow
-      // exam names against the class-only scope.
       this.recomputeExamNames();
+      this.selectedExamName = this.latestExamName();
+      if (this.selectedExamName) this.loadReportCards();
+      this.syncFiltersToUrl();
     }
-    this.syncFiltersToUrl();
   }
 
   onSectionChange(): void {
     this.selectedStudentId = '';
-    // Re-derive exam names: section scope may have a different set of conducted exams
     const previousName = this.selectedExamName;
     this.recomputeExamNames();
-    // If the previously-picked exam is no longer valid for this section, clear it
-    if (previousName && !this.examNames.includes(previousName)) {
-      this.selectedExamName = '';
-      this.reportCards = [];
-      this.setFilteredCards([]);
+    // Keep the exam if this section held it too; otherwise the latest one.
+    if (!previousName || !this.examNames.includes(previousName)) {
+      this.selectedExamName = this.latestExamName();
     }
+    this.reportCards = [];
+    this.sectionCards = [];
+    this.setFilteredCards([]);
     this.selection.clear();
 
-    // Refresh the student picker for the new section.
-    if (this.selectedSectionId) {
-      this.loadStudentsForSection();
-    } else {
-      this.students = [];
-    }
+    if (this.selectedSectionId) this.loadStudentsForSection();
+    else this.students = [];
 
-    // Section is now a SERVER filter — the bulk endpoint returns only
-    // the picked section's report cards. Filtering the previous
-    // response in memory would always return zero when switching A→B
-    // because reportCards only ever contains the section we last
-    // fetched. Re-fire the request when every required filter is set.
-    if (this.selectedClassId && this.selectedExamName) {
-      this.loadReportCards();
-    } else {
-      this.setFilteredCards([]);
-    }
+    // The section is a server filter: ask again for the new section.
+    if (this.selectedClassId && this.selectedExamName) this.loadReportCards();
     this.syncFiltersToUrl();
   }
 
   onStudentChange(): void {
     this.selection.clear();
     if (this.selectedStudentId) {
-      this.setFilteredCards(this.reportCards.filter(rc => rc.studentId === this.selectedStudentId));
-    } else if (this.selectedSectionId) {
-      this.setFilteredCards(this.reportCards.filter(rc => {
-        const student = this.studentMap[rc.studentId];
-        return student && student.sectionId === this.selectedSectionId;
-      }));
+      this.setFilteredCards(this.sectionCards.filter(rc => rc.studentId === this.selectedStudentId));
     } else {
-      this.setFilteredCards([...this.reportCards]);
+      this.setFilteredCards([...this.sectionCards]);
     }
     this.syncFiltersToUrl();
   }
@@ -499,76 +638,63 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
       sectionId: this.selectedSectionId,
     }).subscribe((res) => {
       this.students = res.data?.content || [];
-      // Fresh roster — clear any stale search term so the picker opens
-      // on the full list.
       this.studentSearch = '';
     });
   }
 
   loadReportCards(): void {
     if (!this.selectedClassId || !this.selectedAcademicYearId || !this.selectedExamName) return;
-    // Skip the backend call entirely for Draft-only exams — the bulk
-    // endpoint would still return a row per student (with empty subject
-    // data because the exam is unpublished), and the table would read
-    // as "every student scored 0 / —". Clearing the list here lets the
-    // "Not Published" empty state render in place of a confusing table.
+    // A Draft-only exam would come back as every student scoring 0; show the
+    // "Not published" state instead.
     if (this.selectedIsDraftOnly) {
       this.reportCards = [];
+      this.sectionCards = [];
       this.setFilteredCards([]);
       this.isLoading = false;
       return;
     }
     this.isLoading = true;
     this.selection.clear();
+    const exam = this.selectedExamName;
+    const section = this.selectedSectionId;
 
-    // Load all students for mapping
+    // Students of the class, for roll numbers.
     this.api.getStudents(0, 200, { classId: this.selectedClassId }).subscribe({
       next: (res) => {
-        const studentList = res.data?.content || [];
-        studentList.forEach((s: any) => { this.studentMap[s.studentId] = s; });
+        (res.data?.content || []).forEach((s: any) => { this.studentMap[s.studentId] = s; });
       },
     });
 
-    // Generate report cards. sectionId is pushed to the backend so the
-    // bulk endpoint only processes students in the picked section —
-    // turns 200 cards (4 sections × 50) into ~50.
     this.api.generateReportCards({
       classId: this.selectedClassId,
-      sectionId: this.selectedSectionId || undefined,
+      sectionId: section || undefined,
       academicYearId: this.selectedAcademicYearId,
       studentIds: [],
-      examType: this.selectedExamName,
+      examType: exam,
     }).subscribe({
       next: (res) => {
+        // A slower answer for an exam or section no longer picked is dropped.
+        if (exam !== this.selectedExamName || section !== this.selectedSectionId) return;
         this.reportCards = res.data || [];
-        // Backend's bulk endpoint returns the whole class's report
-        // cards — apply the currently-picked section filter on the
-        // client side so the table doesn't silently widen to every
-        // section the moment the bulk response lands.
-        let initial = [...this.reportCards];
-        if (this.selectedSectionId) {
-          // studentMap may still be loading in parallel; rows whose
-          // student we haven't resolved yet are kept (they'll filter
-          // out on the next pass once the map fills in). The bigger
-          // risk is the OTHER way — silently widening the table.
-          initial = initial.filter(rc => {
+        let cards = [...this.reportCards];
+        if (section) {
+          // Students not resolved yet are kept; the server already filtered
+          // by section, this only guards against a wider answer.
+          cards = cards.filter(rc => {
             const student = this.studentMap[rc.studentId];
-            return !student || student.sectionId === this.selectedSectionId;
+            return !student || student.sectionId === section;
           });
         }
-        this.setFilteredCards(initial);
-        // Pull the students-for-section list so the Student dropdown
-        // is populated even when the admin lands here from the
-        // class-then-exam-type path.
-        if (this.selectedSectionId && this.students.length === 0) {
-          this.loadStudentsForSection();
-        }
+        this.sectionCards = cards;
+        this.setFilteredCards(this.selectedStudentId ? cards.filter(rc => rc.studentId === this.selectedStudentId) : cards);
+        if (section && this.students.length === 0) this.loadStudentsForSection();
         this.isLoading = false;
         if (this.reportCards.length === 0) {
           this.snackBar.open('No students found with exam marks', 'Close', { duration: 3000 });
         }
       },
       error: (err) => {
+        if (exam !== this.selectedExamName || section !== this.selectedSectionId) return;
         this.isLoading = false;
         this.snackBar.open(err?.error?.message || 'Failed to generate report cards', 'Close', { duration: 3000 });
       },
@@ -583,15 +709,24 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
   // ── Selection ──────────────────────────────────────────────
 
   isAllSelected(): boolean {
-    return this.selection.selected.length === this.filteredReportCards.length && this.filteredReportCards.length > 0;
+    const rows = this.viewRows;
+    return rows.length > 0 && rows.every(rc => this.selection.isSelected(rc));
   }
 
   toggleAllRows(): void {
-    if (this.isAllSelected()) {
-      this.selection.clear();
-    } else {
-      this.selection.select(...this.filteredReportCards);
-    }
+    if (this.isAllSelected()) this.selection.clear();
+    else this.selection.select(...this.viewRows);
+  }
+
+  /** What the download button will download: the ticked rows, or every row shown. */
+  get downloadTargets(): any[] {
+    return this.selection.selected.length ? this.selection.selected : this.viewRows;
+  }
+
+  get downloadLabel(): string {
+    if (this.isDownloadingAll) return 'Downloading…';
+    const n = this.downloadTargets.length;
+    return this.selection.selected.length ? `Download ${n} selected` : `Download all${n ? ' (' + n + ')' : ''}`;
   }
 
   // ── Actions ────────────────────────────────────────────────
@@ -605,55 +740,67 @@ export class ReportCardGeneratorComponent implements OnInit, AfterViewInit {
     });
   }
 
-  downloadPdf(rc: ReportCard): void {
-    const tenantId = this.authService.currentSchoolInfo?.tenantId || '';
-    this.api.downloadReportCardPdf(rc.studentId, this.selectedAcademicYearId, tenantId, this.selectedExamName).subscribe({
-      next: (blob) => {
-        // Capacitor-safe: anchor-click silently no-ops in the Android
-        // WebView; the helper routes via base64 + window.open in that
-        // case, falling through to the standard anchor-click in
-        // desktop browsers.
-        downloadOrOpenBlob(blob, `report-card-${rc.studentName || rc.studentId}.pdf`);
-      },
-      error: () => {
-        this.snackBar.open('Failed to download PDF', 'Close', { duration: 3000 });
-      },
-    });
+  // ── PDFs ───────────────────────────────────────────────────
+  // Drawn here from the cards on screen, in the same A4 design as the
+  // student login (letterhead, grade stamp, subject table, signatures).
+
+  /** Settings → School Profile, for the letterhead. */
+  private schoolProfile: any = null;
+  private pdfLogo: Promise<PdfLogo | null> | null = null;
+
+  private pdfContext(rc: any): StaffPdfContext {
+    return {
+      school: schoolForPdf(this.schoolProfile, this.authService.currentSchoolInfo),
+      student: this.studentMap[rc.studentId] || null,
+      sectionName: this.selectedSectionName,
+    };
   }
 
-  downloadAllPdfs(): void {
+  /** School logo for the PDF, loaded once. Left out if it can't be read in time. */
+  private logo(): Promise<PdfLogo | null> {
+    if (!this.pdfLogo) this.pdfLogo = loadLogo(schoolForPdf(this.schoolProfile, this.authService.currentSchoolInfo).logoUrl);
+    return this.pdfLogo;
+  }
+
+  /** One student's PDF as a file, ready to save. */
+  private async makePdf(rc: any): Promise<{ blob: Blob; name: string }> {
+    const pdf = staffExamPdf({ ...rc, examType: rc.examType || this.selectedExamName }, this.pdfContext(rc), await this.logo());
+    return { blob: pdf.output('blob'), name: examPdfName(rc, this.selectedExamName) };
+  }
+
+  async downloadPdf(rc: ReportCard): Promise<void> {
+    try {
+      const { blob, name } = await this.makePdf(rc);
+      // Works in the Android app as well as in browsers.
+      downloadOrOpenBlob(blob, name);
+    } catch (e) {
+      console.error('Report card PDF failed', e);
+      this.snackBar.open('Could not create the PDF. Please try again.', 'Close', { duration: 3000 });
+    }
+  }
+
+  async downloadAllPdfs(): Promise<void> {
     if (!this.selectedClassId || !this.selectedAcademicYearId) return;
-    if (this.filteredReportCards.length === 0) return;
+    const cards = [...this.downloadTargets];
+    if (cards.length === 0) return;
 
     this.isDownloadingAll = true;
-    const tenantId = this.authService.currentSchoolInfo?.tenantId || '';
-    const cards = [...this.filteredReportCards];
     let completed = 0;
     let failed = 0;
-
-    const downloadNext = (index: number) => {
-      if (index >= cards.length) {
-        this.isDownloadingAll = false;
-        const msg = failed > 0
-          ? `Downloaded ${completed} PDFs, ${failed} failed`
-          : `Downloaded ${completed} PDFs`;
-        this.snackBar.open(msg, 'Close', { duration: 3000 });
-        return;
+    for (const rc of cards) {
+      try {
+        const { blob, name } = await this.makePdf(rc);
+        downloadOrOpenBlob(blob, name);
+        completed++;
+      } catch (e) {
+        console.error('Report card PDF failed', e);
+        failed++;
       }
-      const rc = cards[index];
-      this.api.downloadReportCardPdf(rc.studentId, this.selectedAcademicYearId, tenantId, this.selectedExamName).subscribe({
-        next: (blob) => {
-          downloadOrOpenBlob(blob, `report-card-${rc.studentName || rc.studentId}.pdf`);
-          completed++;
-          setTimeout(() => downloadNext(index + 1), 300);
-        },
-        error: () => {
-          failed++;
-          setTimeout(() => downloadNext(index + 1), 300);
-        },
-      });
-    };
-
-    downloadNext(0);
+      // A short pause between files so the browser saves each one.
+      await new Promise(r => setTimeout(r, 300));
+    }
+    this.isDownloadingAll = false;
+    const msg = failed > 0 ? `Downloaded ${completed} PDFs, ${failed} failed` : `Downloaded ${completed} PDFs`;
+    this.snackBar.open(msg, 'Close', { duration: 3000 });
   }
 }

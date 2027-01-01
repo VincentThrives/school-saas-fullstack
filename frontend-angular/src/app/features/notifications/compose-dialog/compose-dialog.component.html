@@ -1,0 +1,266 @@
+<div class="nv-dialog cm">
+  <div class="cm__main">
+    <div class="nv-dialog__head cm__head">
+      <span class="cm__icon" aria-hidden="true"><mat-icon>{{ step === 'write' ? 'edit' : 'fact_check' }}</mat-icon></span>
+      <div>
+        <h2 id="cm-title">{{ step === 'write' ? 'New message' : 'Check before you send' }}</h2>
+        <p>{{ step === 'write'
+          ? 'It reaches phones and the app right away. Closing this keeps what you typed.'
+          : 'Once it is sent, it cannot be taken back. Check who gets it.' }}</p>
+      </div>
+      <button type="button" class="nv-icon-btn" aria-label="Close" [disabled]="isSending" (click)="close()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
+    <!-- ── Write ── -->
+    <div class="nv-dialog__body cm__body" *ngIf="step === 'write'">
+      <p class="cm-note" *ngIf="note" role="status"><mat-icon>info</mat-icon><span>{{ note }}</span></p>
+
+      <!-- 1. Who gets it -->
+      <section class="cm-step" aria-labelledby="cm-who">
+        <div class="cm-step__top">
+          <h3 class="cm-step__label" id="cm-who"><i>1</i>Who gets it</h3>
+          <!-- Fills the title, message and type from a saved template. -->
+          <mat-select *ngIf="data.templates.length" class="nv-select cm-tpl" panelClass="nv-select-panel"
+                      placeholder="Start from a template" aria-label="Start from a template"
+                      (selectionChange)="useTemplate($event.value); $event.source.value = null">
+            <mat-select-trigger>Start from a template</mat-select-trigger>
+            <mat-option *ngFor="let t of data.templates" [value]="t.templateId">{{ t.name }}</mat-option>
+          </mat-select>
+        </div>
+        <div class="cm-aud" role="radiogroup" aria-labelledby="cm-who">
+          <button type="button" class="cm-aud__opt" role="radio" *ngFor="let a of audiences"
+                  [attr.aria-checked]="d.recipientType === a.value" (click)="pickAudience(a.value)">
+            <mat-icon>{{ a.icon }}</mat-icon>
+            <b>{{ a.label }}</b>
+            <small>{{ a.note }}</small>
+          </button>
+        </div>
+
+        <div class="cm-detail" *ngIf="d.recipientType === 'ROLE'">
+          <div class="cm-chips" role="radiogroup" aria-label="Group">
+            <button type="button" class="nv-chip" role="radio" *ngFor="let r of roles"
+                    [attr.aria-pressed]="d.recipientRole === r.value" [attr.aria-checked]="d.recipientRole === r.value"
+                    (click)="pickRole(r.value)">{{ r.label }}</button>
+          </div>
+        </div>
+
+        <div class="cm-detail cm-detail--pair" *ngIf="d.recipientType === 'CLASS'">
+          <mat-select class="nv-select" panelClass="nv-select-panel" placeholder="Class" aria-label="Class"
+                      [(ngModel)]="d.recipientClassId" (selectionChange)="onClassChange()">
+            <mat-option *ngFor="let c of classes" [value]="c.classId">{{ c.name }}</mat-option>
+          </mat-select>
+          <mat-select class="nv-select" panelClass="nv-select-panel" aria-label="Section"
+                      [(ngModel)]="d.recipientSectionId" [disabled]="!sections.length">
+            <mat-select-trigger>{{ d.recipientSectionId ? 'Section ' + sectionName(sections, d.recipientSectionId) : 'All sections' }}</mat-select-trigger>
+            <mat-option value="">All sections</mat-option>
+            <mat-option *ngFor="let s of sections" [value]="s.sectionId">Section {{ s.name }}</mat-option>
+          </mat-select>
+        </div>
+
+        <div class="cm-detail cm-people" *ngIf="d.recipientType === 'INDIVIDUAL'">
+          <div class="nv-segment cm-people__mode" role="group" aria-label="Pick from">
+            <button type="button" [attr.aria-pressed]="pickMode === 'EMPLOYEE'" (click)="setPickMode('EMPLOYEE')">
+              <mat-icon>badge</mat-icon>Employees
+            </button>
+            <button type="button" [attr.aria-pressed]="pickMode === 'STUDENT'" (click)="setPickMode('STUDENT')">
+              <mat-icon>school</mat-icon>Students
+            </button>
+          </div>
+          <p class="nv-hint" *ngIf="!pickMode">Pick employees or students first. You can add people from both.</p>
+
+          <mat-select *ngIf="pickMode === 'EMPLOYEE'" class="nv-select" panelClass="nv-select-panel"
+                      [placeholder]="isLoadingPicker ? 'Loading…' : 'Add an employee'" aria-label="Add an employee"
+                      [disabled]="isLoadingPicker"
+                      (selectionChange)="addPerson($event.value, 'EMPLOYEE'); $event.source.value = null">
+            <mat-option *ngFor="let e of employees" [value]="e.userId" [disabled]="isPicked(e.userId)">
+              {{ employeeLabel(e) }}<span class="cm-opt-added" *ngIf="isPicked(e.userId)"> · added</span>
+            </mat-option>
+            <mat-option *ngIf="!isLoadingPicker && !employees.length" disabled>No employees with a login account</mat-option>
+          </mat-select>
+
+          <div class="cm-detail--trio" *ngIf="pickMode === 'STUDENT'">
+            <mat-select class="nv-select" panelClass="nv-select-panel" placeholder="Class" aria-label="Class"
+                        [(ngModel)]="pickClassId" (selectionChange)="onPickClass()">
+              <mat-option *ngFor="let c of classes" [value]="c.classId">{{ c.name }}</mat-option>
+            </mat-select>
+            <mat-select class="nv-select" panelClass="nv-select-panel" aria-label="Section"
+                        [(ngModel)]="pickSectionId" (selectionChange)="onPickSection()" [disabled]="!pickSections.length">
+              <mat-select-trigger>{{ pickSectionId ? 'Section ' + sectionName(pickSections, pickSectionId) : 'All sections' }}</mat-select-trigger>
+              <mat-option value="">All sections</mat-option>
+              <mat-option *ngFor="let s of pickSections" [value]="s.sectionId">Section {{ s.name }}</mat-option>
+            </mat-select>
+            <mat-select class="nv-select" panelClass="nv-select-panel" aria-label="Add a student"
+                        [placeholder]="!pickClassId ? 'Pick a class first' : isLoadingPicker ? 'Loading…' : 'Add a student'"
+                        [disabled]="isLoadingPicker || !pickClassId"
+                        (selectionChange)="addPerson($event.value, 'STUDENT'); $event.source.value = null">
+              <mat-option *ngFor="let s of students" [value]="s.userId" [disabled]="isPicked(s.userId)">
+                {{ studentLabel(s) }}<span class="cm-opt-added" *ngIf="isPicked(s.userId)"> · added</span>
+              </mat-option>
+              <mat-option *ngIf="!isLoadingPicker && pickClassId && !students.length" disabled>No students with a login account here</mat-option>
+            </mat-select>
+          </div>
+
+          <div class="cm-picked" *ngIf="d.picked.length">
+            <span class="cm-picked__count">{{ d.picked.length }} picked</span>
+            <span class="cm-person" *ngFor="let p of d.picked; trackBy: trackPerson">
+              <mat-icon aria-hidden="true">{{ p.kind === 'EMPLOYEE' ? 'badge' : 'school' }}</mat-icon>{{ p.label }}
+              <button type="button" [attr.aria-label]="'Remove ' + p.label" (click)="removePerson(p.userId)"><mat-icon>close</mat-icon></button>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. The message -->
+      <section class="cm-step" aria-labelledby="cm-msg">
+        <h3 class="cm-step__label" id="cm-msg"><i>2</i>Message</h3>
+        <div class="cm-kinds" role="radiogroup" aria-label="Type">
+          <button type="button" class="cm-kind" role="radio" *ngFor="let k of kinds" [attr.data-type]="k.type"
+                  [attr.aria-checked]="d.type === k.type" (click)="pickKind(k.type)">
+            <mat-icon>{{ k.icon }}</mat-icon>{{ k.label }}
+          </button>
+        </div>
+        <div class="cm-field">
+          <input class="nv-input" [(ngModel)]="d.title" maxlength="100" autocomplete="off"
+                 aria-label="Title" placeholder="Title, like School closed tomorrow" />
+          <small>{{ d.title.length }}/100</small>
+        </div>
+        <div class="cm-field">
+          <textarea class="nv-input cm-text" [(ngModel)]="d.body" maxlength="1000" rows="4"
+                    aria-label="Message" placeholder="Type your message…"></textarea>
+          <small>{{ d.body.length }}/1000</small>
+        </div>
+      </section>
+
+      <!-- 3. How it goes -->
+      <section class="cm-step cm-how" aria-labelledby="cm-how">
+        <h3 class="cm-step__label" id="cm-how"><i>3</i>How to send</h3>
+        <div class="cm-how__row">
+          <div class="cm-chans" role="group" aria-label="Send by">
+            <button type="button" class="cm-chan" [attr.aria-pressed]="d.channelInApp" (click)="toggleChannel('app')">
+              <mat-icon>{{ d.channelInApp ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+              <span><b>In-app</b><small>Phone and app</small></span>
+            </button>
+            <!-- Email is switched off for now: messages go in-app only.
+                 To bring it back, restore this button and the email lines marked
+                 in compose-dialog.component.ts and notifications-page.component.ts.
+            <button type="button" class="cm-chan" [attr.aria-pressed]="d.channelEmail" (click)="toggleChannel('email')">
+              <mat-icon>{{ d.channelEmail ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+              <span><b>Email</b><small>To their email</small></span>
+            </button>
+            -->
+          </div>
+          <div class="cm-prio">
+            <span id="cm-prio">Priority</span>
+            <div class="nv-segment" role="group" aria-labelledby="cm-prio">
+              <button type="button" *ngFor="let p of priorities" [attr.data-prio]="p.value"
+                      [attr.aria-pressed]="d.priority === p.value" (click)="d.priority = p.value">{{ p.label }}</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Save as template, once there is something to save -->
+      <div class="cm-save" *ngIf="d.title.trim() && d.body.trim()">
+        <button type="button" class="nv-btn nv-btn--link" *ngIf="!saveOpen" (click)="saveOpen = true">
+          <mat-icon>bookmark_add</mat-icon>Save this as a template
+        </button>
+        <ng-container *ngIf="saveOpen">
+          <input class="nv-input" [(ngModel)]="d.templateName" maxlength="80" aria-label="Template name"
+                 [placeholder]="'Template name, like ' + (d.title.trim() || 'Fee due reminder')" />
+          <button type="button" class="nv-btn nv-btn--sm" [disabled]="isSavingTemplate" (click)="saveAsTemplate()">
+            <mat-spinner *ngIf="isSavingTemplate" diameter="14"></mat-spinner>
+            <mat-icon *ngIf="!isSavingTemplate">bookmark_add</mat-icon>Save as template
+          </button>
+          <button type="button" class="nv-icon-btn" aria-label="Cancel saving as template" (click)="saveOpen = false"><mat-icon>close</mat-icon></button>
+        </ng-container>
+      </div>
+
+      <!-- On narrow screens the phone is hidden; the same message card shows here. -->
+      <div class="cm-inline">
+        <p class="cm-cap"><mat-icon>visibility</mat-icon>How it arrives</p>
+        <ng-container *ngTemplateOutlet="push"></ng-container>
+      </div>
+    </div>
+
+    <!-- ── Check ── -->
+    <div class="nv-dialog__body cm__body" *ngIf="step === 'check'">
+      <dl class="cm-check">
+        <div class="cm-check__to">
+          <dt>Goes to</dt>
+          <dd><mat-icon>{{ audienceIcon }}</mat-icon>{{ audienceLabel }}</dd>
+        </div>
+        <div class="cm-check__people" *ngIf="d.recipientType === 'INDIVIDUAL' && d.picked.length > 1">
+          <dt>People</dt>
+          <dd>{{ pickedNames }}</dd>
+        </div>
+        <div><dt>Title</dt><dd class="cm-check__title">{{ d.title }}</dd></div>
+        <div><dt>Message</dt><dd class="cm-check__body">{{ d.body }}</dd></div>
+        <div><dt>Type</dt><dd><span class="cm-type" [attr.data-type]="d.type"><mat-icon>{{ kind.icon }}</mat-icon>{{ kind.label }}</span></dd></div>
+        <div><dt>Priority</dt><dd>{{ priorityLabel }}</dd></div>
+        <div><dt>Send by</dt><dd>{{ channelLabel }}</dd></div>
+      </dl>
+      <p class="cm-warn" [class.is-wide]="d.recipientType === 'ALL'">
+        <mat-icon>{{ d.recipientType === 'ALL' ? 'campaign' : 'info' }}</mat-icon>
+        <span>{{ d.recipientType === 'ALL'
+          ? 'This goes to everyone in the school, on their phones too.'
+          : 'People cannot be un-notified once it is sent.' }}</span>
+      </p>
+    </div>
+
+    <div class="nv-dialog__foot cm__foot">
+      <p class="nv-error cm__msg" *ngIf="error" role="alert">{{ error }}</p>
+      <ng-container *ngIf="step === 'write'">
+        <button type="button" class="nv-btn nv-btn--link cm__clear" (click)="clear()"><mat-icon>restart_alt</mat-icon>Clear</button>
+        <p class="cm__msg cm__missing" *ngIf="!error && missing">{{ missing }}</p>
+        <button type="button" class="nv-btn" (click)="close()">Cancel</button>
+        <button type="button" class="nv-btn nv-btn--primary" [disabled]="!canSend" (click)="review()">
+          Check and send<mat-icon>arrow_forward</mat-icon>
+        </button>
+      </ng-container>
+      <ng-container *ngIf="step === 'check'">
+        <button type="button" class="nv-btn nv-btn--link cm__clear" [disabled]="isSending" (click)="back()"><mat-icon>arrow_back</mat-icon>Back to edit</button>
+        <button type="button" class="nv-btn" [disabled]="isSending" (click)="close()">Cancel</button>
+        <button type="button" class="nv-btn nv-btn--primary cm__send" [disabled]="isSending" (click)="send()">
+          <mat-spinner *ngIf="isSending" diameter="16"></mat-spinner>
+          <mat-icon *ngIf="!isSending">send</mat-icon>
+          {{ isSending ? 'Sending…' : 'Confirm and send' }}
+        </button>
+      </ng-container>
+    </div>
+  </div>
+
+  <!-- A phone's lock screen with the message as it arrives. -->
+  <aside class="cm-stage" aria-label="How it arrives on a phone">
+    <div class="cm-phone">
+      <div class="cm-phone__status">
+        <span>{{ now | date: 'h:mm' }}</span>
+        <span class="cm-phone__icons" aria-hidden="true"><mat-icon>signal_cellular_alt</mat-icon><mat-icon>wifi</mat-icon><mat-icon>battery_full</mat-icon></span>
+      </div>
+      <div class="cm-phone__lock" aria-hidden="true"><mat-icon>lock</mat-icon></div>
+      <p class="cm-phone__clock">{{ now | date: 'h:mm' }}</p>
+      <p class="cm-phone__date">{{ now | date: 'EEEE, d MMMM' }}</p>
+      <ng-container *ngTemplateOutlet="push"></ng-container>
+      <div class="cm-push cm-push--ghost" aria-hidden="true"><i></i><i></i></div>
+    </div>
+    <ul class="cm-stage__facts">
+      <li><mat-icon>{{ audienceIcon }}</mat-icon><span>{{ audienceLabel }}</span></li>
+      <li><mat-icon>{{ d.channelEmail ? 'mail' : 'notifications' }}</mat-icon><span>{{ channelLabel }}</span></li>
+    </ul>
+  </aside>
+</div>
+
+<ng-template #push>
+  <div class="cm-push" [attr.data-type]="d.type">
+    <div class="cm-push__head">
+      <span class="cm-push__app" aria-hidden="true"><mat-icon>{{ kind.icon }}</mat-icon></span>
+      <span class="cm-push__name">NammaVidyalaya</span>
+      <span class="cm-push__when">now</span>
+      <span class="cm-push__prio" *ngIf="d.priority !== 'NORMAL'" [attr.data-prio]="d.priority">{{ priorityLabel }}</span>
+    </div>
+    <b class="cm-push__title" [class.is-empty]="!d.title.trim()">{{ d.title.trim() || 'Your title' }}</b>
+    <p class="cm-push__text" [class.is-empty]="!d.body.trim()">{{ d.body.trim() || 'Your message shows here.' }}</p>
+    <small class="cm-push__by" *ngIf="myName">- {{ myName }}</small>
+  </div>
+</ng-template>

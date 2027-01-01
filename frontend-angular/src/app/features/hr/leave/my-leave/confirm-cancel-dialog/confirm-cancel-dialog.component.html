@@ -1,41 +1,49 @@
-<h2 mat-dialog-title>
-  <mat-icon class="warn-icon">help_outline</mat-icon>
-  Cancel this leave?
-</h2>
+<div class="nv-dialog cc">
+  <header class="nv-dialog__head cc-head">
+    <span class="cc-head__icon" aria-hidden="true"><mat-icon>event_busy</mat-icon></span>
+    <div>
+      <h2>Cancel this leave?</h2>
+      <p>Check it's the right one before you cancel.</p>
+    </div>
+    <button type="button" class="nv-icon-btn" (click)="keep()" aria-label="Close">
+      <mat-icon>close</mat-icon>
+    </button>
+  </header>
 
-<mat-dialog-content class="cancel-content">
-  <div class="summary">
-    <div class="summary-row">
-      <span class="lbl">Type</span>
-      <span class="val">
-        <span class="type-chip">{{ data.leave.leaveTypeCode }}</span>
-        {{ data.leave.leaveTypeName }}
+  <div class="nv-dialog__body cc-body">
+    <dl class="cc-sum">
+      <div>
+        <dt>Type</dt>
+        <dd><span class="cc-code">{{ data.leave.leaveTypeCode }}</span>{{ data.leave.leaveTypeName }}</dd>
+      </div>
+      <div>
+        <dt>Dates</dt>
+        <dd>{{ formatRange(data.leave) }}</dd>
+      </div>
+      <div>
+        <dt>Days</dt>
+        <dd>{{ daysLabel }}</dd>
+      </div>
+    </dl>
+
+    <p class="cc-hint" [class.cc-hint--refund]="willRefundBalance">
+      <mat-icon>{{ willRefundBalance ? 'replay' : 'undo' }}</mat-icon>
+      <span *ngIf="willRefundBalance">
+        Cancelling refunds the {{ daysLabel }} to your {{ data.leave.leaveTypeCode }} balance and clears the
+        ON_LEAVE marks from the affected days.
       </span>
-    </div>
-    <div class="summary-row">
-      <span class="lbl">Dates</span>
-      <span class="val">{{ formatRange(data.leave) }}</span>
-    </div>
-    <div class="summary-row">
-      <span class="lbl">Days</span>
-      <span class="val">{{ data.leave.days }}</span>
-    </div>
+      <span *ngIf="!willRefundBalance">
+        This leave hasn't been approved yet, so no balance has been consumed.
+        Cancelling just withdraws the request from HR's queue.
+      </span>
+    </p>
   </div>
 
-  <p class="hint" *ngIf="willRefundBalance">
-    Cancelling refunds the {{ data.leave.days }} day{{ data.leave.days === 1 ? '' : 's' }}
-    to your {{ data.leave.leaveTypeCode }} balance and clears the ON_LEAVE
-    marks from the affected days.
-  </p>
-  <p class="hint" *ngIf="!willRefundBalance">
-    This leave hasn't been approved yet, so no balance has been consumed.
-    Cancelling just withdraws the request from HR's queue.
-  </p>
-</mat-dialog-content>
-
-<mat-dialog-actions align="end">
-  <button mat-button (click)="keep()">Keep it</button>
-  <button mat-flat-button color="warn" (click)="confirm()">
-    Yes, cancel leave
-  </button>
-</mat-dialog-actions>
+  <footer class="nv-dialog__foot">
+    <button type="button" class="nv-btn" (click)="keep()">Keep it</button>
+    <button type="button" class="nv-btn nv-btn--danger" (click)="confirm()">
+      <mat-icon>event_busy</mat-icon>
+      Yes, cancel leave
+    </button>
+  </footer>
+</div>

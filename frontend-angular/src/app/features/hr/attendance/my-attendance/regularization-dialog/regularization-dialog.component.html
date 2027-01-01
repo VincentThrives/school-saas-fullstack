@@ -1,110 +1,102 @@
-<div class="rd-container">
-  <div class="rd-header">
-    <div class="rd-title">
-      <mat-icon class="rd-title-icon">assignment_late</mat-icon>
-      <div>
-        <h2>Request regularization</h2>
-        <p class="rd-subtitle">
-          Missed a punch? Submit what you actually did — HR reviews it.
-        </p>
-      </div>
+<div class="nv-dialog rd">
+  <header class="nv-dialog__head rd-head">
+    <span class="rd-head__icon" aria-hidden="true"><mat-icon>edit_calendar</mat-icon></span>
+    <div>
+      <h2>Request regularization</h2>
+      <p>Missed a punch? Submit what you actually did — HR reviews it.</p>
     </div>
-    <button mat-icon-button (click)="close()" matTooltip="Close">
+    <button type="button" class="nv-icon-btn" (click)="close()" aria-label="Close">
       <mat-icon>close</mat-icon>
     </button>
-  </div>
+  </header>
 
-  <div class="rd-body">
-    <mat-form-field appearance="outline" class="rd-field">
-      <mat-label>Date</mat-label>
-      <input matInput [matDatepicker]="dp" [(ngModel)]="date" [max]="today">
-      <mat-datepicker-toggle matSuffix [for]="dp"></mat-datepicker-toggle>
-      <mat-datepicker #dp></mat-datepicker>
-      <mat-hint>The day you're regularizing — future dates aren't allowed.</mat-hint>
-    </mat-form-field>
-
-    <!-- Claimed IN time picker (Hour / Minute / AM-PM) -->
-    <div class="rd-timepick">
-      <label class="rd-timepick-label">Claimed IN time</label>
-      <div class="rd-timepick-row">
-        <mat-form-field appearance="outline" class="rd-tp-hour">
-          <mat-label>Hour</mat-label>
-          <mat-select [(ngModel)]="inHour">
-            <mat-option *ngFor="let h of hourOptions" [value]="h">{{ h }}</mat-option>
-          </mat-select>
-        </mat-form-field>
-        <span class="rd-timepick-colon">:</span>
-        <mat-form-field appearance="outline" class="rd-tp-min">
-          <mat-label>Min</mat-label>
-          <mat-select [(ngModel)]="inMinute">
-            <mat-option *ngFor="let m of minuteOptions" [value]="m">
-              {{ m.toString().padStart(2, '0') }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-        <mat-button-toggle-group class="rd-tp-ampm" [(ngModel)]="inMeridiem">
-          <mat-button-toggle value="AM">AM</mat-button-toggle>
-          <mat-button-toggle value="PM">PM</mat-button-toggle>
-        </mat-button-toggle-group>
+  <div class="nv-dialog__body rd-body">
+    <!-- Date: the box opens the same date picker as before -->
+    <div class="nv-field">
+      <label for="rd-date-btn">Date</label>
+      <div class="rd-date">
+        <button id="rd-date-btn" type="button" class="rd-date__btn" (click)="dp.open()">
+          <mat-icon>event</mat-icon>
+          <span>{{ dateText }}</span>
+          <mat-icon class="rd-date__chev">expand_more</mat-icon>
+        </button>
+        <input class="rd-date__input" tabindex="-1" aria-hidden="true"
+               [matDatepicker]="dp" [max]="today" [(ngModel)]="date" />
+        <mat-datepicker #dp></mat-datepicker>
       </div>
-      <div class="rd-timepick-hint">Leave blank if you're only fixing OUT.</div>
+      <p class="nv-hint">The day you're regularizing — future dates aren't allowed.</p>
     </div>
 
-    <!-- Claimed OUT time picker -->
-    <div class="rd-timepick">
-      <label class="rd-timepick-label">Claimed OUT time</label>
-      <div class="rd-timepick-row">
-        <mat-form-field appearance="outline" class="rd-tp-hour">
-          <mat-label>Hour</mat-label>
-          <mat-select [(ngModel)]="outHour">
+    <!-- Claimed IN and OUT, side by side -->
+    <div class="rd-times">
+      <div class="rd-time" role="group" aria-labelledby="rd-in-label">
+        <div class="rd-time__top">
+          <span class="rd-time__label" id="rd-in-label"><mat-icon>login</mat-icon>Claimed IN time</span>
+          <button type="button" class="nv-btn nv-btn--link" *ngIf="inHour != null || inMinute != null" (click)="clearIn()">Clear</button>
+        </div>
+        <div class="rd-time__row">
+          <mat-select class="nv-select rd-time__part" panelClass="nv-select-panel" placeholder="Hour"
+                      aria-label="IN hour" [(ngModel)]="inHour">
             <mat-option *ngFor="let h of hourOptions" [value]="h">{{ h }}</mat-option>
           </mat-select>
-        </mat-form-field>
-        <span class="rd-timepick-colon">:</span>
-        <mat-form-field appearance="outline" class="rd-tp-min">
-          <mat-label>Min</mat-label>
-          <mat-select [(ngModel)]="outMinute">
-            <mat-option *ngFor="let m of minuteOptions" [value]="m">
-              {{ m.toString().padStart(2, '0') }}
-            </mat-option>
+          <span class="rd-time__colon" aria-hidden="true">:</span>
+          <mat-select class="nv-select rd-time__part" panelClass="nv-select-panel" placeholder="Min"
+                      aria-label="IN minutes" [(ngModel)]="inMinute">
+            <mat-option *ngFor="let m of minuteOptions" [value]="m">{{ m.toString().padStart(2, '0') }}</mat-option>
           </mat-select>
-        </mat-form-field>
-        <mat-button-toggle-group class="rd-tp-ampm" [(ngModel)]="outMeridiem">
-          <mat-button-toggle value="AM">AM</mat-button-toggle>
-          <mat-button-toggle value="PM">PM</mat-button-toggle>
-        </mat-button-toggle-group>
+          <div class="nv-segment rd-ampm" role="group" aria-label="IN AM or PM">
+            <button type="button" [attr.aria-pressed]="inMeridiem === 'AM'" (click)="inMeridiem = 'AM'">AM</button>
+            <button type="button" [attr.aria-pressed]="inMeridiem === 'PM'" (click)="inMeridiem = 'PM'">PM</button>
+          </div>
+        </div>
+        <p class="nv-hint">Leave blank if you're only fixing OUT.</p>
       </div>
-      <div class="rd-timepick-hint">Leave blank if you're only fixing IN.</div>
+
+      <div class="rd-time" role="group" aria-labelledby="rd-out-label">
+        <div class="rd-time__top">
+          <span class="rd-time__label" id="rd-out-label"><mat-icon>logout</mat-icon>Claimed OUT time</span>
+          <button type="button" class="nv-btn nv-btn--link" *ngIf="outHour != null || outMinute != null" (click)="clearOut()">Clear</button>
+        </div>
+        <div class="rd-time__row">
+          <mat-select class="nv-select rd-time__part" panelClass="nv-select-panel" placeholder="Hour"
+                      aria-label="OUT hour" [(ngModel)]="outHour">
+            <mat-option *ngFor="let h of hourOptions" [value]="h">{{ h }}</mat-option>
+          </mat-select>
+          <span class="rd-time__colon" aria-hidden="true">:</span>
+          <mat-select class="nv-select rd-time__part" panelClass="nv-select-panel" placeholder="Min"
+                      aria-label="OUT minutes" [(ngModel)]="outMinute">
+            <mat-option *ngFor="let m of minuteOptions" [value]="m">{{ m.toString().padStart(2, '0') }}</mat-option>
+          </mat-select>
+          <div class="nv-segment rd-ampm" role="group" aria-label="OUT AM or PM">
+            <button type="button" [attr.aria-pressed]="outMeridiem === 'AM'" (click)="outMeridiem = 'AM'">AM</button>
+            <button type="button" [attr.aria-pressed]="outMeridiem === 'PM'" (click)="outMeridiem = 'PM'">PM</button>
+          </div>
+        </div>
+        <p class="nv-hint">Leave blank if you're only fixing IN.</p>
+      </div>
     </div>
 
-    <!-- Live duration preview — red when OUT is before IN so the
-         user catches the AM/PM typo before they submit. Green tint
-         when the pair is sensible. Hidden when either side is
-         blank (single-punch fix case). -->
-    <div class="rd-duration"
-         *ngIf="durationLabel"
-         [class.rd-duration--invalid]="isDurationInvalid"
-         [class.rd-duration--ok]="!isDurationInvalid">
+    <!-- Live duration: red when OUT is before IN, so an AM/PM slip is caught before sending -->
+    <div class="rd-duration" *ngIf="durationLabel"
+         [class.rd-duration--invalid]="isDurationInvalid" [class.rd-duration--ok]="!isDurationInvalid">
       <mat-icon>{{ isDurationInvalid ? 'error_outline' : 'timer' }}</mat-icon>
       <span>{{ durationLabel }}</span>
     </div>
 
-    <mat-form-field appearance="outline" class="rd-field">
-      <mat-label>Reason</mat-label>
-      <textarea matInput rows="3" [(ngModel)]="reason"
+    <div class="nv-field">
+      <label for="rd-reason">Reason</label>
+      <textarea id="rd-reason" class="nv-input rd-reason" rows="3" [(ngModel)]="reason"
                 placeholder="e.g. Terminal was down. I arrived at 09:05 and left at 17:30."></textarea>
-      <mat-hint>HR sees this — be specific.</mat-hint>
-    </mat-form-field>
+      <p class="nv-hint">HR sees this — be specific.</p>
+    </div>
   </div>
 
-  <div class="rd-footer">
-    <button mat-stroked-button (click)="close()">Cancel</button>
-    <button mat-flat-button color="primary" class="rd-save-btn"
-            (click)="save()"
-            [disabled]="isSaving || isDurationInvalid">
+  <footer class="nv-dialog__foot">
+    <button type="button" class="nv-btn" (click)="close()">Cancel</button>
+    <button type="button" class="nv-btn nv-btn--primary rd-save" (click)="save()" [disabled]="isSaving || isDurationInvalid">
       <mat-spinner *ngIf="isSaving" diameter="18"></mat-spinner>
       <mat-icon *ngIf="!isSaving">send</mat-icon>
       Submit request
     </button>
-  </div>
+  </footer>
 </div>

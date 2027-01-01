@@ -1531,6 +1531,24 @@ body.dark-theme {
     }
   }
 }
+// Report cards: list tooltip (who did not pass), one student per line.
+.mat-mdc-tooltip.rg-tip .mdc-tooltip__surface {
+  max-width: 300px !important;
+  white-space: pre-line;
+  text-align: left;
+}
+
+/* The same search box in a redesigned page's picker: flush with the top
+   and in the page's own colours. */
+.cdk-overlay-container .nv-select-panel.student-select-panel.mat-mdc-select-panel {
+  padding-top: 0 !important;
+
+  .select-search {
+    margin: 0 -6px 4px;
+    background: var(--nv-surface);
+    border-bottom-color: var(--nv-line);
+  }
+}
 :host-context(body.dark-theme) .mat-mdc-select-panel.student-select-panel,
 body.dark-theme .mat-mdc-select-panel.student-select-panel {
   .select-search {

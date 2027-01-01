@@ -1,104 +1,116 @@
-<div class="mkp-container">
+<div class="nv-page mk">
+<div class="mk-shell" [class.mk-shell--off]="settings && !settings.locationBasedEnabled">
 
-  <!-- ── Slim top bar (back + title) ────────────────── -->
-  <div class="mkp-topbar">
-    <button mat-icon-button class="mkp-back" (click)="goBack()" matTooltip="Back">
+  <!-- ── Top bar: back, what this punch is, refresh location ── -->
+  <header class="mk-top">
+    <button type="button" class="nv-icon-btn mk-back" (click)="goBack()" matTooltip="Back" aria-label="Back">
       <mat-icon>arrow_back</mat-icon>
     </button>
-    <div class="mkp-topbar-title">
-      <div class="mkp-topbar-label">Attendance</div>
-      <div class="mkp-topbar-name">{{ pageTitle }}</div>
+    <div class="mk-top__title">
+      <span>Attendance</span>
+      <h1>{{ pageTitle }}</h1>
     </div>
-    <button mat-icon-button class="mkp-refresh"
-            (click)="refreshLocation(false)"
-            [disabled]="isLocating"
-            matTooltip="Refresh my location">
+    <button type="button" class="nv-icon-btn mk-refresh" (click)="refreshLocation(false)" [disabled]="isLocating"
+            matTooltip="Refresh my location" aria-label="Refresh my location">
       <mat-spinner *ngIf="isLocating" diameter="20"></mat-spinner>
-      <mat-icon *ngIf="!isLocating">refresh</mat-icon>
+      <mat-icon *ngIf="!isLocating">my_location</mat-icon>
     </button>
-  </div>
+  </header>
 
-  <!-- ── Accuracy banner ────────────────────────────── -->
-  <div class="mkp-accuracy mkp-accuracy--{{ accuracyBand }}"
-       *ngIf="settings?.locationBasedEnabled">
-    <mat-icon>
-      {{ accuracyBand === 'good' ? 'gps_fixed'
-        : accuracyBand === 'fair' ? 'gps_not_fixed'
-        : accuracyBand === 'poor' ? 'gps_off'
-        : 'my_location' }}
-    </mat-icon>
-    <span>
-      <ng-container *ngIf="accuracyBand === 'none'">Getting your location…</ng-container>
-      <ng-container *ngIf="accuracyBand !== 'none'">
-        Current location accuracy: <strong>{{ accuracyLabel }}</strong>
-        <span *ngIf="liveAccuracyMeters != null"> · ±{{ liveAccuracyMeters | number:'1.0-0' }} m</span>
-      </ng-container>
-    </span>
-  </div>
+  <!-- ── Map, with the accuracy note and the legend laid over it ── -->
+  <section class="mk-map-card" *ngIf="settings?.locationBasedEnabled">
+    <div #mapContainer class="mk-map"></div>
 
-  <!-- ── Not-configured empty state ─────────────────── -->
-  <div class="mkp-empty" *ngIf="!isLoading && settings && !settings.locationBasedEnabled">
-    <mat-icon>info</mat-icon>
-    <div>
-      <strong>Location marking isn't enabled</strong>
-      <p>Your school hasn't turned on location-based attendance yet. Ask HR to enable it on the Attendance Settings page.</p>
+    <div class="mk-accuracy mk-accuracy--{{ accuracyBand }}" role="status">
+      <mat-icon>
+        {{ accuracyBand === 'good' ? 'gps_fixed'
+          : accuracyBand === 'fair' ? 'gps_not_fixed'
+          : accuracyBand === 'poor' ? 'gps_off'
+          : 'my_location' }}
+      </mat-icon>
+      <span>
+        <ng-container *ngIf="accuracyBand === 'none'">Getting your location…</ng-container>
+        <ng-container *ngIf="accuracyBand !== 'none'">
+          Current location accuracy: <strong>{{ accuracyLabel }}</strong>
+          <span *ngIf="liveAccuracyMeters != null"> · ±{{ liveAccuracyMeters | number:'1.0-0' }} m</span>
+        </ng-container>
+      </span>
     </div>
-  </div>
 
-  <!-- ── Map ─────────────────────────────────────────── -->
-  <div class="mkp-map-wrap" *ngIf="settings?.locationBasedEnabled">
-    <div #mapContainer class="mkp-map"></div>
-    <div class="mkp-map-legend">
-      <span class="mkp-legend-item"><span class="mkp-legend-dot mkp-legend-dot--live"></span>You</span>
-      <span class="mkp-legend-item"><span class="mkp-legend-dot mkp-legend-dot--campus"></span>Campus</span>
+    <div class="mk-legend">
+      <span><i class="mk-legend__dot mk-legend__dot--live"></i>You</span>
+      <span><i class="mk-legend__dot mk-legend__dot--campus"></i>Campus</span>
     </div>
-  </div>
+  </section>
 
-  <!-- ── Bottom sheet: distance + remarks + submit ──── -->
-  <div class="mkp-sheet" *ngIf="settings?.locationBasedEnabled">
-
-    <!-- Distance card + campus radius -->
-    <div class="mkp-info-row">
-      <div class="mkp-info-block mkp-info-block--distance"
-           [class.mkp-info-block--inside]="insideRadius"
-           [class.mkp-info-block--outside]="!insideRadius && distanceMeters != null">
-        <div class="mkp-info-label">Distance from campus</div>
-        <div class="mkp-info-value">
-          <mat-icon>
-            {{ insideRadius ? 'check_circle'
-              : distanceMeters == null ? 'radio_button_unchecked'
-              : 'error_outline' }}
-          </mat-icon>
-          {{ formatDistance(distanceMeters) }}
-        </div>
-        <div class="mkp-info-hint">
-          Allowed radius: {{ settings?.allowedRadiusMeters }} m
-        </div>
+  <!-- ── Punch panel ── -->
+  <section class="mk-side">
+    <!-- Location marking turned off by the school -->
+    <div class="nv-card mk-empty" *ngIf="!isLoading && settings && !settings.locationBasedEnabled">
+      <mat-icon>info</mat-icon>
+      <div>
+        <strong>Location marking isn't enabled</strong>
+        <p>Your school hasn't turned on location-based attendance yet. Ask HR to enable it on the Attendance Settings page.</p>
       </div>
     </div>
 
-    <!-- Remarks -->
-    <mat-form-field appearance="outline" class="mkp-remarks" *ngIf="canPunch">
-      <mat-label>Comments / remarks (optional)</mat-label>
-      <textarea matInput rows="2" [(ngModel)]="remarks"
-                placeholder="e.g. Late due to traffic on ring road."></textarea>
-    </mat-form-field>
+    <ng-container *ngIf="settings?.locationBasedEnabled">
+      <div class="mk-clock">
+        <strong>{{ timeText }}</strong>
+        <span>{{ dateText }}</span>
+      </div>
 
-    <!-- Submit -->
-    <button mat-flat-button color="primary" class="mkp-submit"
-            *ngIf="canPunch"
-            [disabled]="isSubmitting"
-            (click)="submit()">
-      <mat-spinner *ngIf="isSubmitting" diameter="22"></mat-spinner>
-      <mat-icon *ngIf="!isSubmitting">
-        {{ !today ? 'login' : 'logout' }}
-      </mat-icon>
-      {{ isSubmitting ? 'Submitting…' : punchButtonLabel }}
-    </button>
+      <!-- Distance from campus, with a meter of the allowed radius -->
+      <div class="mk-dist"
+           [class.mk-dist--inside]="insideRadius"
+           [class.mk-dist--outside]="!insideRadius && distanceMeters != null">
+        <div class="mk-dist__top">
+          <span class="mk-dist__label">Distance from campus</span>
+          <span class="mk-dist__value">
+            <mat-icon>
+              {{ insideRadius ? 'check_circle'
+                : distanceMeters == null ? 'radio_button_unchecked'
+                : 'error_outline' }}
+            </mat-icon>
+            {{ formatDistance(distanceMeters) }}
+          </span>
+        </div>
 
-    <div class="mkp-done-card" *ngIf="!canPunch && today?.outTime">
-      <mat-icon>verified</mat-icon>
-      Done for today — no more punches needed.
-    </div>
-  </div>
+        <div class="mk-meter" role="img"
+             [attr.aria-label]="zoneText + '. Allowed radius ' + settings?.allowedRadiusMeters + ' m'">
+          <span class="mk-meter__zone" [style.width.%]="meter.zone"></span>
+          <span class="mk-meter__you" *ngIf="meter.you != null" [style.left.%]="meter.you"></span>
+        </div>
+        <div class="mk-meter__scale" aria-hidden="true">
+          <span>0</span>
+          <span class="mk-meter__r" [style.left.%]="meter.label">{{ settings?.allowedRadiusMeters }} m</span>
+          <span>{{ meter.max }}</span>
+        </div>
+
+        <p class="mk-dist__note">
+          <b>{{ zoneText }}</b>
+          <span>Allowed radius: {{ settings?.allowedRadiusMeters }} m</span>
+        </p>
+      </div>
+
+      <div class="nv-field mk-remarks" *ngIf="canPunch">
+        <label for="mk-remarks">Comments / remarks (optional)</label>
+        <textarea id="mk-remarks" class="nv-input" rows="2" [(ngModel)]="remarks"
+                  placeholder="e.g. Late due to traffic on ring road."></textarea>
+      </div>
+
+      <button type="button" class="nv-btn nv-btn--primary mk-submit" *ngIf="canPunch"
+              [class.is-out]="!!today" [disabled]="isSubmitting" (click)="submit()">
+        <mat-spinner *ngIf="isSubmitting" diameter="22"></mat-spinner>
+        <mat-icon *ngIf="!isSubmitting">{{ !today ? 'login' : 'logout' }}</mat-icon>
+        {{ isSubmitting ? 'Submitting…' : punchButtonLabel }}
+      </button>
+
+      <div class="mk-done" *ngIf="!canPunch && today?.outTime">
+        <mat-icon>verified</mat-icon>
+        Done for today — no more punches needed.
+      </div>
+    </ng-container>
+  </section>
+</div>
 </div>

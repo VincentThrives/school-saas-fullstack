@@ -1,0 +1,119 @@
+<form class="nv-dialog gh" (ngSubmit)="send()" novalidate>
+  <div class="gh__main">
+    <div class="nv-dialog__head gh__head">
+      <span class="gh__icon" aria-hidden="true"><mat-icon>edit_note</mat-icon></span>
+      <div>
+        <h2 id="gh-title">Give homework</h2>
+        <p>Students see it in the Student / Parent login right away.</p>
+      </div>
+      <button type="button" class="nv-icon-btn" aria-label="Close" [disabled]="isSending" (click)="close()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
+    <div class="nv-dialog__body gh__body">
+      <div class="nv-loading" *ngIf="isLoading"><mat-spinner diameter="30"></mat-spinner></div>
+
+      <div class="nv-empty gh__none" *ngIf="!isLoading && !targets.length">
+        <mat-icon>school</mat-icon>
+        <h3>{{ data.isTeacher ? 'No classes are assigned to you' : 'No classes this year' }}</h3>
+        <p>{{ data.isTeacher
+          ? 'Ask the school admin to assign your classes and subjects. Until then you can send homework from Notifications.'
+          : 'Add classes and sections first, or send homework from Notifications.' }}</p>
+        <a class="nv-btn nv-btn--soft" routerLink="/notifications" (click)="close()">
+          <mat-icon>notifications</mat-icon>Open Notifications
+        </a>
+      </div>
+
+      <ng-container *ngIf="!isLoading && targets.length">
+        <div class="gh-step">
+          <span class="gh-step__label" id="gh-cls"><i>1</i>Class</span>
+          <div class="gh-step__chips" role="group" aria-labelledby="gh-cls" *ngIf="useChips">
+            <button type="button" class="nv-chip" *ngFor="let t of targets; trackBy: trackTarget"
+                    [attr.aria-pressed]="t.key === targetKey" (click)="pickTarget(t.key)">{{ t.label }}</button>
+          </div>
+          <mat-select *ngIf="!useChips" class="nv-select gh-step__select" panelClass="nv-select-panel" aria-labelledby="gh-cls"
+                      name="target" [ngModel]="targetKey" (ngModelChange)="pickTarget($event)">
+            <mat-option *ngFor="let t of targets; trackBy: trackTarget" [value]="t.key">{{ t.label }}</mat-option>
+          </mat-select>
+        </div>
+
+        <div class="gh-step">
+          <span class="gh-step__label" id="gh-sub"><i>2</i>Subject</span>
+          <div class="gh-step__chips" role="group" aria-labelledby="gh-sub">
+            <ng-container *ngIf="target?.subjects as subs; else subWait">
+              <button type="button" class="nv-chip" *ngFor="let s of subs"
+                      [attr.aria-pressed]="s.id === subjectId" (click)="pickSubject(s.id)">{{ subjectLabel(s) }}</button>
+            </ng-container>
+            <ng-template #subWait><span class="gh-step__wait">Loading subjects…</span></ng-template>
+            <button type="button" class="nv-chip" [attr.aria-pressed]="!subjectId" (click)="pickSubject('')">General</button>
+          </div>
+        </div>
+
+        <div class="gh-step gh-step--work">
+          <span class="gh-step__label"><i>3</i>Homework</span>
+          <div class="gh-step__field">
+            <input class="nv-input" name="title" [(ngModel)]="title" maxlength="80" autocomplete="off"
+                   aria-label="Title (optional)" placeholder="Title (optional), like Lesson 3 questions" />
+            <div class="gh-step__box">
+              <textarea class="nv-input gh-step__text" name="text" [(ngModel)]="text" maxlength="1000" rows="3"
+                        aria-label="What to do" placeholder="What to do. Like: Write the answers to questions 1 to 5 in your notebook."></textarea>
+              <small class="gh-step__count" aria-hidden="true">{{ text.length }}/1000</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- On narrow screens the phone is hidden; the same card shows here. -->
+        <div class="gh-inline">
+          <p class="gh-cap"><mat-icon>visibility</mat-icon>What students will see</p>
+          <ng-container *ngTemplateOutlet="card"></ng-container>
+        </div>
+      </ng-container>
+    </div>
+
+    <div class="nv-dialog__foot gh__foot" *ngIf="!isLoading && targets.length">
+      <p class="nv-error gh__msg" *ngIf="error" role="alert">{{ error }}</p>
+      <p class="gh__msg gh__hint" *ngIf="!error && keepHint" role="status">
+        <mat-icon>info</mat-icon>Your homework is still here. Press Cancel to throw it away.
+      </p>
+      <button type="button" class="nv-btn" [disabled]="isSending" (click)="close()">Cancel</button>
+      <button type="submit" class="nv-btn nv-btn--primary gh__send" [disabled]="!canSend">
+        <mat-spinner *ngIf="isSending" diameter="16"></mat-spinner>
+        <mat-icon *ngIf="!isSending">send</mat-icon>
+        Send to {{ target?.label }}
+      </button>
+    </div>
+  </div>
+
+  <!-- What students will see, on a phone. -->
+  <aside class="gh-stage" aria-label="What students will see">
+    <p class="gh-stage__cap"><mat-icon>visibility</mat-icon>What students will see</p>
+    <div class="gh-phone">
+      <div class="gh-phone__status">
+        <span>{{ now | date: 'h:mm' }}</span>
+        <span class="gh-phone__icons" aria-hidden="true"><mat-icon>signal_cellular_alt</mat-icon><mat-icon>battery_full</mat-icon></span>
+      </div>
+      <div class="gh-phone__bar"><mat-icon aria-hidden="true">menu_book</mat-icon>Homework</div>
+      <div class="gh-phone__screen">
+        <p class="gh-phone__day">Today</p>
+        <ng-container *ngTemplateOutlet="card"></ng-container>
+        <div class="gh-phone__ghost" aria-hidden="true"><i></i><i></i></div>
+        <div class="gh-phone__ghost" aria-hidden="true"><i></i><i></i></div>
+      </div>
+    </div>
+    <p class="gh-stage__to" *ngIf="target">
+      <mat-icon>groups</mat-icon><span>Goes to every student in <b>{{ target.label }}</b></span>
+    </p>
+  </aside>
+</form>
+
+<ng-template #card>
+  <div class="gh-card">
+    <span class="gh-card__icon" aria-hidden="true"><mat-icon>menu_book</mat-icon></span>
+    <div class="gh-card__body">
+      <b class="gh-card__title">{{ finalTitle }}</b>
+      <p class="gh-card__text" [class.is-empty]="!text.trim()">{{ text.trim() || 'Type what to do and it shows here.' }}</p>
+      <small class="gh-card__by"><span *ngIf="myName">- {{ myName }}</span><span>Just now</span></small>
+    </div>
+  </div>
+</ng-template>

@@ -4,10 +4,7 @@ import {
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
@@ -44,8 +41,7 @@ import { getCurrentPositionAsync, isGeolocationAvailable } from '../../../../sha
   standalone: true,
   imports: [
     CommonModule, FormsModule,
-    MatButtonModule, MatIconModule,
-    MatFormFieldModule, MatInputModule,
+    MatIconModule,
     MatProgressSpinnerModule, MatTooltipModule, MatSnackBarModule,
   ],
   templateUrl: './mark-page.component.html',
@@ -69,6 +65,10 @@ export class MarkPageComponent implements OnInit, AfterViewInit, OnDestroy {
 
   remarks: string = '';
 
+  /** Clock on the punch panel — the time you are about to be marked at. */
+  now = new Date();
+  private clockId?: ReturnType<typeof setInterval>;
+
   todayIso = this.formatDateLocal(new Date());
 
   private map?: L.Map;
@@ -89,6 +89,7 @@ export class MarkPageComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnInit(): void {
     this.currentUser = this.auth.currentUser;
     this.load();
+    this.clockId = setInterval(() => (this.now = new Date()), 15000);
   }
 
   ngAfterViewInit(): void {
@@ -97,6 +98,7 @@ export class MarkPageComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.map?.remove();
+    if (this.clockId) clearInterval(this.clockId);
   }
 
   // ── Data ─────────────────────────────────────
@@ -270,6 +272,39 @@ export class MarkPageComponent implements OnInit, AfterViewInit, OnDestroy {
       case 'poor': return 'Poor';
       default:     return 'Locating…';
     }
+  }
+
+  /** Distance meter: the allowed zone and where you are, as % of the
+   *  bar. The bar runs to 1.5 × the radius, or a bit past you if you
+   *  are further out. */
+  get meter(): { zone: number; you: number | null; max: string; label: number } {
+    const r = this.settings?.allowedRadiusMeters || 0;
+    const d = this.distanceMeters;
+    const top = Math.max(r * 1.5, d != null ? d * 1.08 : 0, 1);
+    return {
+      zone: Math.min(100, (r / top) * 100),
+      you: d != null ? Math.min(100, (d / top) * 100) : null,
+      max: top < 1000 ? `${Math.round(top)} m` : `${(top / 1000).toFixed(1)} km`,
+      // Keep the radius label clear of the "0" at the left end.
+      label: Math.max(14, Math.min(100, (r / top) * 100)),
+    };
+  }
+
+  get zoneText(): string {
+    if (this.distanceMeters == null) {
+      return this.settings?.campusLatitude == null
+        ? 'Campus location is not set yet'
+        : 'Waiting for your location';
+    }
+    return this.insideRadius ? 'You are inside the campus area' : 'You are outside the allowed area';
+  }
+
+  get timeText(): string {
+    return this.now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+  }
+
+  get dateText(): string {
+    return this.now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
   }
 
   get punchButtonLabel(): string {

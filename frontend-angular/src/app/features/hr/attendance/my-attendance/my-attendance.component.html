@@ -1,245 +1,287 @@
-<div class="my-att-container">
-  <app-page-header
-    title="My Attendance"
-    [breadcrumbs]="[
-      { label: 'Dashboard', link: '/dashboard' },
-      { label: 'My Attendance' }
-    ]">
-  </app-page-header>
+<div class="nv-page ma">
 
-  <!-- ── Loading ────────────────────────────────────────── -->
-  <div class="loading-strip" *ngIf="isLoadingSettings">
-    <mat-spinner diameter="24"></mat-spinner>
+  <!-- ── Title row: page name, today's date and the two tabs ── -->
+  <header class="ma-head">
+    <span class="nv-head__icon"><mat-icon>how_to_reg</mat-icon></span>
+    <div class="ma-head__text">
+      <h1>My Attendance</h1>
+      <p>{{ todayLabel }}</p>
+    </div>
+
+    <div class="nv-segment ma-tabs" role="group" aria-label="Show" *ngIf="!isLoadingSettings">
+      <button type="button" [attr.aria-pressed]="activeTab === 'attendance'" (click)="activeTab = 'attendance'">
+        <mat-icon>calendar_month</mat-icon>Attendance
+      </button>
+      <button type="button" *ngIf="settings?.regularizationEnabled"
+              [attr.aria-pressed]="activeTab === 'regularization'" (click)="activeTab = 'regularization'">
+        <mat-icon>edit_calendar</mat-icon>Regularization
+        <span class="ma-tabs__badge" *ngIf="myRequests.length > 0">{{ myRequests.length }}</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ── Loading ── -->
+  <div class="nv-loading ma-loading" *ngIf="isLoadingSettings">
+    <mat-spinner diameter="28"></mat-spinner>
     <span>Loading…</span>
   </div>
 
-  <!-- ── Attendance not enabled by tenant ─────────────── -->
-  <mat-card class="empty-card"
-            *ngIf="!isLoadingSettings && settings
-                && !settings.locationBasedEnabled && !settings.biometricBasedEnabled">
+  <!-- ── Attendance not turned on by the school ── -->
+  <section class="nv-card ma-off"
+           *ngIf="!isLoadingSettings && settings
+               && !settings.locationBasedEnabled && !settings.biometricBasedEnabled">
     <mat-icon>info</mat-icon>
     <div>
       <h3>Attendance not enabled</h3>
       <p>Your school hasn't turned on location or biometric attendance yet. Ask HR to configure it.</p>
     </div>
-  </mat-card>
+  </section>
 
-  <!-- ── Hero strip (single horizontal row on desktop) ───────
-       Avatar + name + status pill + CTA all on one line so the
-       whole widget takes ~60px instead of the old three-stack
-       ~180px card. Ticker below only when a workday is in
-       progress. -->
-  <div class="hero-strip" *ngIf="!isLoadingSettings && settings?.locationBasedEnabled">
-    <div class="hero-avatar">{{ (welcomeName || '?').charAt(0).toUpperCase() }}</div>
-    <div class="hero-body">
-      <div class="hero-name">{{ welcomeName }}</div>
-      <span class="hero-substatus"
-            [class.hero-substatus--done]="today?.outTime"
-            [class.hero-substatus--started]="today && !today.outTime"
-            [class.hero-substatus--pending]="!today">
-        <span class="hero-status-dot"></span>
-        {{ workStatusLine }}
+  <!-- ── Today: who, the live work clock, the day's time line and the punch button ── -->
+  <section class="nv-card ma-today" *ngIf="!isLoadingSettings && settings?.locationBasedEnabled"
+           [attr.data-state]="isOnLeaveToday ? 'leave' : isAutoAbsentToday ? 'absent' : !today ? 'pending' : today.outTime ? 'done' : 'live'">
+    <div class="ma-today__who">
+      <span class="ma-today__avatar" aria-hidden="true">{{ initial }}</span>
+      <div class="ma-today__id">
+        <strong>{{ welcomeName }}</strong>
+        <span class="ma-today__status"><i aria-hidden="true"></i>{{ workStatusLine }}</span>
+      </div>
+    </div>
+
+    <div class="ma-today__clock" aria-live="off">
+      <span class="ma-today__label">
+        {{ today?.inTime ? (isWorkRunning ? 'On work' : 'Total time') : 'Time at work' }}
+        <i class="ma-live" *ngIf="isWorkRunning" aria-hidden="true"></i>
+      </span>
+      <strong class="ma-today__timer">{{ today?.inTime ? elapsedFormatted : 'Not started' }}</strong>
+      <span class="ma-today__punches" *ngIf="today?.inTime">
+        <span><b>IN</b> {{ formatRowTime(today?.inTime) }}</span>
+        <span *ngIf="today?.outTime"><b>OUT</b> {{ formatRowTime(today?.outTime) }}</span>
       </span>
     </div>
 
-    <button mat-flat-button class="hero-cta"
-            *ngIf="canPunch"
-            (click)="goToMarkPage()">
-      <mat-icon>{{ bigButtonIcon }}</mat-icon>
-      {{ bigButtonLabel }}
-    </button>
-
-    <div class="hero-done-inline" *ngIf="!canPunch && today && today.outTime && !isOnLeaveToday">
-      <mat-icon>verified</mat-icon>
-      <span>IN {{ formatRowTime(today.inTime) }} · OUT {{ formatRowTime(today.outTime) }}</span>
-    </div>
-
-    <!-- Approved-leave day: no punch UI, just a purple chip so the
-         reason the CTA is missing is obvious. -->
-    <div class="hero-onleave-inline" *ngIf="isOnLeaveToday">
-      <mat-icon>beach_access</mat-icon>
-      <span>On leave today</span>
-    </div>
-  </div>
-
-  <!-- Live stopwatch strip — outside the hero so it only takes
-       space when a workday is actually in progress. -->
-  <div class="hero-ticker"
-       *ngIf="!isLoadingSettings && settings?.locationBasedEnabled && today?.inTime"
-       [class.hero-ticker--live]="isWorkRunning">
-    <mat-icon>{{ isWorkRunning ? 'timer' : 'timer_off' }}</mat-icon>
-    <div class="hero-ticker-body">
-      <div class="hero-ticker-label">
-        {{ isWorkRunning ? 'On work' : 'Total time' }}
-        <span class="hero-ticker-dot" *ngIf="isWorkRunning"></span>
+    <div class="ma-line" *ngIf="dayLine as line" aria-hidden="true">
+      <div class="ma-line__rail">
+        <span class="ma-line__late" *ngIf="line.late != null" [style.left.%]="line.late">
+          <em>Late after {{ line.lateLabel }}</em>
+        </span>
+        <span class="ma-line__work" *ngIf="line.work" [class.is-live]="isWorkRunning"
+              [style.left.%]="line.work.left" [style.width.%]="line.work.width"></span>
+        <span class="ma-line__now" *ngIf="line.now != null" [style.left.%]="line.now"></span>
       </div>
-      <div class="hero-ticker-value">{{ elapsedFormatted }}</div>
+      <div class="ma-line__ticks">
+        <span *ngFor="let t of line.ticks; trackBy: trackTick" [style.left.%]="t.pos"
+              [class.is-start]="t.edge === 'start'" [class.is-end]="t.edge === 'end'">{{ t.label }}</span>
+      </div>
     </div>
-    <div class="hero-ticker-times">
-      <div><span>IN</span> {{ formatRowTime(today?.inTime) }}</div>
-      <div *ngIf="today?.outTime"><span>OUT</span> {{ formatRowTime(today?.outTime) }}</div>
+
+    <div class="ma-today__act">
+      <button type="button" class="nv-btn nv-btn--primary ma-punch" *ngIf="canPunch" (click)="goToMarkPage()">
+        <mat-icon>{{ bigButtonIcon }}</mat-icon>
+        {{ bigButtonLabel }}
+      </button>
+      <span class="ma-today__done" *ngIf="!canPunch && today && today.outTime && !isOnLeaveToday">
+        <mat-icon>verified</mat-icon>Done for today
+      </span>
+      <!-- Approved leave: no punch button, so say why. -->
+      <span class="ma-today__leave" *ngIf="isOnLeaveToday">
+        <mat-icon>beach_access</mat-icon>On leave today
+      </span>
     </div>
-  </div>
+  </section>
 
-  <!-- ── Segmented pill tabs (Attendance / Regularization) ─ -->
-  <div class="seg-tabs" *ngIf="!isLoadingSettings">
-    <button class="seg-tab"
-            [class.seg-tab--active]="activeTab === 'attendance'"
-            (click)="activeTab = 'attendance'">
-      <mat-icon>event_available</mat-icon>
-      Attendance
-    </button>
-    <button class="seg-tab"
-            [class.seg-tab--active]="activeTab === 'regularization'"
-            *ngIf="settings?.regularizationEnabled"
-            (click)="activeTab = 'regularization'">
-      <mat-icon>assignment_late</mat-icon>
-      Regularization
-      <span class="seg-tab-badge"
-            *ngIf="myRequests.length > 0">{{ myRequests.length }}</span>
-    </button>
-  </div>
+  <!-- ═══════════ Attendance tab: calendar, month summary, hours chart ═══════════ -->
+  <div class="ma-grid" *ngIf="activeTab === 'attendance' && !isLoadingSettings">
 
-  <!-- ═══════════════════════════════════════════════════════ -->
-  <!--   Attendance tab — calendar + monthly summary            -->
-  <!-- ═══════════════════════════════════════════════════════ -->
-  <ng-container *ngIf="activeTab === 'attendance' && !isLoadingSettings">
-
-    <!-- Monthly stats card -->
-    <mat-card class="stats-card">
-      <div class="stats-head">
-        <div>
-          <div class="stats-total">{{ summary.present }}</div>
-          <div class="stats-total-label">days present</div>
-        </div>
-        <div class="stats-monthbox">
-          <button mat-icon-button class="stats-nav-btn"
-                  (click)="prevMonth()" matTooltip="Previous month">
-            <mat-icon>keyboard_arrow_left</mat-icon>
+    <section class="nv-card ma-cal">
+      <header class="ma-cal__head">
+        <h2>Calendar</h2>
+        <div class="ma-month" role="group" aria-label="Month">
+          <button type="button" class="nv-icon-btn" (click)="prevMonth()" matTooltip="Previous month" aria-label="Previous month">
+            <mat-icon>chevron_left</mat-icon>
           </button>
-          <span class="stats-month">{{ monthLabel }}</span>
-          <button mat-icon-button class="stats-nav-btn"
-                  (click)="nextMonth()"
-                  [disabled]="!canGoNext"
-                  matTooltip="Next month">
-            <mat-icon>keyboard_arrow_right</mat-icon>
+          <span class="ma-month__label">{{ monthLabel }}</span>
+          <button type="button" class="nv-icon-btn" (click)="nextMonth()" [disabled]="!canGoNext"
+                  matTooltip="Next month" aria-label="Next month">
+            <mat-icon>chevron_right</mat-icon>
           </button>
         </div>
-      </div>
+      </header>
 
-      <div class="stats-grid">
-        <div class="stat stat--present">
-          <span class="stat-value">{{ summary.present }}</span>
-          <span class="stat-label">Present</span>
-        </div>
-        <div class="stat stat--late">
-          <span class="stat-value">{{ summary.late }}</span>
-          <span class="stat-label">Late</span>
-        </div>
-        <div class="stat stat--halfday">
-          <span class="stat-value">{{ summary.halfDay }}</span>
-          <span class="stat-label">Half-day</span>
-        </div>
-        <div class="stat stat--absent">
-          <span class="stat-value">{{ summary.absent }}</span>
-          <span class="stat-label">Absent</span>
-        </div>
-        <div class="stat stat--weekoff">
-          <span class="stat-value">{{ summary.weekOff }}</span>
-          <span class="stat-label">Week off</span>
-        </div>
-      </div>
-    </mat-card>
-
-    <!-- Calendar -->
-    <mat-card class="cal-card">
-      <div class="loading-strip" *ngIf="isLoadingRows">
+      <div class="ma-cal__loading" *ngIf="isLoadingRows">
         <mat-spinner diameter="20"></mat-spinner>
         <span>Loading month…</span>
       </div>
 
-      <div class="cal-grid" *ngIf="!isLoadingRows">
-        <div class="cal-dow" *ngFor="let d of ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']"
-             [class.cal-dow--weekend]="d === 'Sun' || d === 'Sat'">
-          {{ d }}
-        </div>
-        <div *ngFor="let c of calendar"
-             [ngClass]="cellClass(c)"
-             [matTooltip]="cellTooltip(c)"
-             (click)="openDayDetails(c)">
-          <span>{{ c.dayOfMonth }}</span>
-        </div>
-      </div>
-
-      <!-- Legend — split into two groups so users don't confuse the
-           status FILLS (whole-cell coloring) with the INDICATOR
-           corner-dots that ride on top of cells. -->
-      <div class="cal-legend">
-        <div class="cal-legend-group">
-          <span class="cal-legend-title">Day status</span>
-          <span class="legend-item"><span class="dot dot-today"></span>Today</span>
-          <span class="legend-item"><span class="dot dot-present"></span>Present</span>
-          <span class="legend-item"><span class="dot dot-late"></span>Late</span>
-          <span class="legend-item"><span class="dot dot-halfday"></span>Half-day</span>
-          <span class="legend-item"><span class="dot dot-absent"></span>Absent</span>
-          <span class="legend-item"><span class="dot dot-weekoff"></span>Week off</span>
-          <span class="legend-item"><span class="dot dot-holiday"></span>Holiday</span>
-        </div>
-        <div class="cal-legend-group cal-legend-group--indicators">
-          <span class="cal-legend-title">Indicator (corner dot)</span>
-          <span class="legend-item"><span class="chip chip-reg"></span>Regularized</span>
-          <span class="legend-item"><span class="chip chip-reg-pending"></span>Pending regularization</span>
-          <span class="legend-item"><span class="chip chip-reg-rejected"></span>Rejected regularization</span>
-        </div>
-      </div>
-    </mat-card>
-  </ng-container>
-
-  <!-- ═══════════════════════════════════════════════════════ -->
-  <!--   Regularization tab                                     -->
-  <!-- ═══════════════════════════════════════════════════════ -->
-  <ng-container *ngIf="activeTab === 'regularization' && !isLoadingSettings">
-    <mat-card class="reg-card">
-      <div class="reg-row">
-        <div class="reg-info">
-          <mat-icon class="reg-icon">assignment_late</mat-icon>
-          <div>
-            <strong>Missed a punch?</strong>
-            <p>Submit a regularization request — HR reviews and updates your attendance.</p>
-          </div>
-        </div>
-        <button mat-flat-button color="primary" class="reg-btn"
-                (click)="openRegularizationDialog()">
-          <mat-icon>edit_note</mat-icon>
-          Request regularization
+      <div class="ma-cal__grid" *ngIf="!isLoadingRows">
+        <span class="ma-dow" *ngFor="let d of ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']"
+              [class.ma-dow--weekend]="d === 'Sun' || d === 'Sat'">{{ d }}</span>
+        <button type="button" *ngFor="let c of calendarView; trackBy: trackCell"
+                [ngClass]="c.cls!"
+                [matTooltip]="c.tip || ''"
+                [disabled]="!c.inCurrentMonth"
+                [attr.aria-label]="c.inCurrentMonth ? (c.dayOfMonth + ' ' + monthLabel + (c.tip ? ', ' + c.tip : '')) : null"
+                (click)="openDayDetails(c)">
+          <span class="cal-num">{{ c.dayOfMonth }}</span>
+          <span class="cal-note" *ngIf="c.note">{{ c.note }}</span>
         </button>
       </div>
 
-      <div class="reg-list" *ngIf="myRequests.length > 0">
-        <h4>Your recent requests</h4>
-        <div class="reg-item" *ngFor="let r of myRequests">
-          <div class="reg-item-main">
-            <span class="reg-item-date">{{ formatRowDate(r.date) }}</span>
-            <span class="reg-item-times">
-              <ng-container *ngIf="r.claimedInTime">IN {{ formatRowTime(r.claimedInTime) }}</ng-container>
-              <ng-container *ngIf="r.claimedInTime && r.claimedOutTime"> · </ng-container>
-              <ng-container *ngIf="r.claimedOutTime">OUT {{ formatRowTime(r.claimedOutTime) }}</ng-container>
-            </span>
-            <span class="reg-item-status" [ngClass]="requestStatusClass(r.status)">
-              {{ requestStatusLabel(r.status) }}
-            </span>
-          </div>
-          <div class="reg-item-reason" *ngIf="r.reason">"{{ r.reason }}"</div>
-          <div class="reg-item-review" *ngIf="r.reviewNotes">
-            <mat-icon>rate_review</mat-icon> {{ r.reviewNotes }}
-          </div>
+      <!-- Two groups: the fill of a day, and the small corner dot. -->
+      <div class="ma-legend">
+        <div class="ma-legend__group">
+          <span class="ma-legend__title">Day</span>
+          <span class="ma-key"><i class="sw sw--today"></i>Today</span>
+          <span class="ma-key"><i class="sw sw--present"></i>Present</span>
+          <span class="ma-key"><i class="sw sw--late"></i>Late</span>
+          <span class="ma-key"><i class="sw sw--halfday"></i>Half-day</span>
+          <span class="ma-key"><i class="sw sw--absent"></i>Absent</span>
+          <span class="ma-key"><i class="sw sw--leave"></i>Leave</span>
+          <span class="ma-key"><i class="sw sw--holiday"></i>Holiday</span>
+          <span class="ma-key"><i class="sw sw--weekoff"></i>Week off</span>
+        </div>
+        <div class="ma-legend__group">
+          <span class="ma-legend__title">Corner dot</span>
+          <span class="ma-key"><i class="dot dot--reg"></i>Regularized</span>
+          <span class="ma-key"><i class="dot dot--pending"></i>Pending regularization</span>
+          <span class="ma-key"><i class="dot dot--rejected"></i>Rejected regularization</span>
         </div>
       </div>
+    </section>
 
-      <div class="reg-empty" *ngIf="myRequests.length === 0">
+    <!-- Month summary: the headline number and the six counts. -->
+    <section class="nv-card ma-sum">
+      <div class="ma-sum__top">
+        <div class="ma-sum__big">
+          <strong>{{ summary.present }}</strong>
+          <span>days present<small *ngIf="facts.workingSoFar">of {{ facts.workingSoFar }} working days so far</small></span>
+        </div>
+        <span class="ma-sum__rate" *ngIf="facts.workingSoFar">{{ presentRate }}%</span>
+      </div>
+      <div class="nv-meter nv-meter--green ma-sum__meter" *ngIf="facts.workingSoFar"
+           role="img" [attr.aria-label]="presentRate + '% of working days present'">
+        <span [style.width.%]="presentRate"></span>
+      </div>
+
+      <div class="ma-stats">
+        <div class="ma-stat" data-tone="present"><i></i><strong>{{ summary.present }}</strong><span>Present</span></div>
+        <div class="ma-stat" data-tone="late"><i></i><strong>{{ summary.late }}</strong><span>Late</span></div>
+        <div class="ma-stat" data-tone="halfday"><i></i><strong>{{ summary.halfDay }}</strong><span>Half-day</span></div>
+        <div class="ma-stat" data-tone="absent"><i></i><strong>{{ summary.absent }}</strong><span>Absent</span></div>
+        <div class="ma-stat" data-tone="leave"><i></i><strong>{{ facts.leave }}</strong><span>On leave</span></div>
+        <div class="ma-stat" data-tone="off"><i></i><strong>{{ summary.weekOff }}</strong><span>Week off</span></div>
+      </div>
+    </section>
+
+    <!-- Hours at work, one bar a day. Tap a bar for that day's details. -->
+    <section class="nv-card ma-hours" *ngIf="!isLoadingRows">
+      <header class="ma-hours__head">
+        <h2>Hours at work</h2>
+        <span class="ma-hours__avg" *ngIf="facts.daysWithHours">
+          Avg <b>{{ minutesLabel(facts.avgMinutes) }}</b> a day
+        </span>
+      </header>
+      <div class="ma-chart" role="img"
+           [attr.aria-label]="'Hours at work each day of ' + monthLabel + (facts.daysWithHours ? ', average ' + minutesLabel(facts.avgMinutes) : '')">
+        <div class="ma-chart__grid" aria-hidden="true">
+          <span [style.bottom.%]="(8 / barTop) * 100"><em>8h</em></span>
+          <span [style.bottom.%]="(4 / barTop) * 100"><em>4h</em></span>
+        </div>
+        <div class="ma-chart__bars">
+          <button type="button" class="ma-bar" *ngFor="let b of bars; trackBy: trackBar"
+                  [attr.data-tone]="b.tone" [class.is-today]="b.cell.isToday"
+                  [matTooltip]="b.tip" [attr.aria-label]="b.tip"
+                  (click)="openDayDetails(b.cell)">
+            <span class="ma-bar__fill" *ngIf="b.hours > 0" [style.height.%]="b.pct"></span>
+            <span class="ma-bar__mark" *ngIf="!b.hours && b.tone !== 'future' && b.tone !== 'none'"></span>
+          </button>
+        </div>
+        <div class="ma-chart__days" aria-hidden="true">
+          <span *ngFor="let b of bars; trackBy: trackBar"
+                [class.is-shown]="b.cell.dayOfMonth === 1 || b.cell.dayOfMonth % 5 === 0">{{ b.cell.dayOfMonth }}</span>
+        </div>
+      </div>
+      <div class="ma-hours__keys">
+        <span class="ma-key"><i class="sw sw--bar-present"></i>On time</span>
+        <span class="ma-key"><i class="sw sw--bar-late"></i>Late</span>
+        <span class="ma-key"><i class="sw sw--bar-halfday"></i>Half-day</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- ═══════════ Regularization tab ═══════════ -->
+  <div class="ma-reg" *ngIf="activeTab === 'regularization' && !isLoadingSettings">
+
+    <section class="nv-card ma-ask">
+      <span class="ma-ask__icon"><mat-icon>edit_calendar</mat-icon></span>
+      <div class="ma-ask__text">
+        <h2>Missed a punch?</h2>
+        <p>Submit a regularization request — HR reviews and updates your attendance.</p>
+      </div>
+      <button type="button" class="nv-btn nv-btn--primary ma-ask__btn" (click)="openRegularizationDialog()">
+        <mat-icon>add</mat-icon>
+        Request regularization
+      </button>
+
+      <!-- Counts double as filters for the list. -->
+      <div class="ma-counts" role="group" aria-label="Show requests">
+        <button type="button" class="ma-count" data-tone="pending"
+                [attr.aria-pressed]="regFilter === 'PENDING'" (click)="setRegFilter('PENDING')">
+          <strong>{{ regCounts.pending }}</strong><span>Pending</span>
+        </button>
+        <button type="button" class="ma-count" data-tone="approved"
+                [attr.aria-pressed]="regFilter === 'APPROVED'" (click)="setRegFilter('APPROVED')">
+          <strong>{{ regCounts.approved }}</strong><span>Approved</span>
+        </button>
+        <button type="button" class="ma-count" data-tone="rejected"
+                [attr.aria-pressed]="regFilter === 'REJECTED'" (click)="setRegFilter('REJECTED')">
+          <strong>{{ regCounts.rejected }}</strong><span>Rejected</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="nv-card ma-reqs">
+      <header class="ma-reqs__head">
+        <h2>Your recent requests</h2>
+        <button type="button" class="nv-chip" *ngIf="regFilter !== 'ALL'" (click)="regFilter = 'ALL'">
+          <mat-icon>close</mat-icon>Show all {{ regCounts.all }}
+        </button>
+      </header>
+
+      <ol class="ma-tl" *ngIf="shownRequests.length > 0">
+        <li class="ma-req" *ngFor="let r of shownRequests; trackBy: trackReq" [attr.data-tone]="reqTone(r.status)">
+          <span class="ma-req__node" aria-hidden="true"><mat-icon>{{ reqIcon(r.status) }}</mat-icon></span>
+          <div class="ma-req__date" [attr.aria-label]="formatRowDate(r.date)">
+            <strong>{{ dayNum(r.date) }}</strong>
+            <span>{{ monShort(r.date) }}</span>
+            <small>{{ wkShort(r.date) }}</small>
+          </div>
+          <div class="ma-req__body">
+            <div class="ma-req__top">
+              <span class="ma-req__times">
+                <span *ngIf="r.claimedInTime"><b>IN</b> {{ formatRowTime(r.claimedInTime) }}</span>
+                <mat-icon *ngIf="r.claimedInTime && r.claimedOutTime" aria-hidden="true">arrow_forward</mat-icon>
+                <span *ngIf="r.claimedOutTime"><b>OUT</b> {{ formatRowTime(r.claimedOutTime) }}</span>
+              </span>
+              <span class="ma-req__status" [ngClass]="requestStatusClass(r.status)">{{ requestStatusLabel(r.status) }}</span>
+            </div>
+            <p class="ma-req__reason" *ngIf="r.reason">"{{ r.reason }}"</p>
+            <p class="ma-req__review" *ngIf="r.reviewNotes">
+              <mat-icon aria-hidden="true">rate_review</mat-icon><span><b>HR:</b> {{ r.reviewNotes }}</span>
+            </p>
+            <small class="ma-req__meta" *ngIf="r.requestedAt">Sent {{ formatWhen(r.requestedAt) }}</small>
+          </div>
+        </li>
+      </ol>
+
+      <div class="nv-empty ma-reqs__empty" *ngIf="myRequests.length === 0">
         <mat-icon>inbox</mat-icon>
         <p>No regularization requests yet.</p>
       </div>
-    </mat-card>
-  </ng-container>
+      <div class="nv-empty ma-reqs__empty" *ngIf="myRequests.length > 0 && shownRequests.length === 0">
+        <mat-icon>filter_alt_off</mat-icon>
+        <p>No {{ regFilter.toLowerCase() }} requests.</p>
+      </div>
+    </section>
+  </div>
 </div>

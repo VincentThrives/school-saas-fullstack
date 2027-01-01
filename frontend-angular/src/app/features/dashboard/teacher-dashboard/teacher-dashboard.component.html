@@ -32,8 +32,8 @@
   <div class="nv-loading" *ngIf="isLoading"><mat-spinner diameter="36"></mat-spinner></div>
 
   <ng-container *ngIf="!isLoading">
-    <!-- The four numbers, each with its own colour -->
-    <nav class="td-stats" aria-label="Your numbers">
+    <!-- The numbers, each with its own colour; Homework last, with a quick Give button -->
+    <nav class="td-stats" [class.has-hw]="showHomework" aria-label="Your numbers">
       <a class="td-stat" data-hue="indigo" routerLink="/my-students">
         <span class="td-stat__icon"><mat-icon>class</mat-icon></span>
         <b>{{ stats.assignedClasses }}</b>
@@ -55,6 +55,16 @@
         <b>{{ classesNeedingAttendance.length }}</b>
         <span class="td-stat__label">Attendance pending</span>
       </a>
+      <div class="td-stat td-stat--hw" data-hue="sky" *ngIf="showHomework">
+        <a class="td-stat__link" routerLink="/homework"
+           [attr.aria-label]="'Homework: ' + (hwToday ?? 0) + ' given today. Open the Homework page'"></a>
+        <span class="td-stat__icon"><mat-icon>menu_book</mat-icon></span>
+        <b>{{ hwToday ?? '–' }} <small class="td-stat__when">today</small></b>
+        <span class="td-stat__label">Homework</span>
+        <button type="button" class="td-stat__give" (click)="openGiveHomework()" matTooltip="Give homework" aria-label="Give homework">
+          <mat-icon>add</mat-icon><span>Give</span>
+        </button>
+      </div>
     </nav>
 
     <div class="td-body">

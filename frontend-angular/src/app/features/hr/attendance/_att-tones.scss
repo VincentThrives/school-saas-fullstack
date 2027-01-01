@@ -1,0 +1,47 @@
+// Attendance day colours, shared by My Attendance and its day popup.
+// Checked for colour-blind separation: the five strong colours are far
+// apart, and the close pairs (present / absent, half-day / holiday) also
+// differ in lightness — present and holiday are light tints, the others
+// solid. Every day also carries a word or time, so none is told by colour alone.
+
+@mixin tones {
+  --st-present: #2E7D32;
+  --st-present-soft: #E1F0E2;
+  --st-present-ink: #1B5E20;
+  --st-late: #E8A317;
+  --st-late-ink: #3B2500;
+  --st-half: #3B6FD4;
+  --st-half-ink: #FFFFFF;
+  --st-absent: #C62828;
+  --st-absent-ink: #FFFFFF;
+  --st-leave: #7B3FB5;
+  --st-leave-ink: #FFFFFF;
+  --st-holiday: #3B6FD4;
+  --st-holiday-soft: #E6EEFB;
+  --st-holiday-ink: #1F4598;
+  --st-off: #EFEDE8;
+  --st-off-ink: #6B675F;
+  // Corner dots
+  --st-dot-reg: #3B6FD4;
+  --st-dot-pending: #E8A317;
+  --st-dot-rejected: #C62828;
+}
+
+@mixin tones-dark {
+  --st-present: #57B36B;
+  --st-present-soft: rgba(87, 179, 107, 0.2);
+  --st-present-ink: #9AD6A6;
+  --st-late: #E3A63A;
+  --st-late-ink: #2A1A00;
+  --st-half: #4A7FE0;
+  --st-absent: #D84A43;
+  --st-leave: #9268D6;
+  --st-holiday: #6E9BEA;
+  --st-holiday-soft: rgba(74, 127, 224, 0.18);
+  --st-holiday-ink: #A9C3F4;
+  --st-off: #262626;
+  --st-off-ink: #9A958D;
+  --st-dot-reg: #6E9BEA;
+  --st-dot-pending: #E3A63A;
+  --st-dot-rejected: #E5534B;
+}

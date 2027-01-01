@@ -1,261 +1,157 @@
-$gold:      var(--brand);
-$gold-dark: var(--brand-dark);
-$ink:       var(--ink, #1a1a1a);
-$muted:     var(--ink-soft, #64748b);
+// Request regularization popup: date, IN and OUT side by side, a live
+// duration check, the reason, then Cancel / Submit.
 
-.rd-container {
-  width: 100%;
-  min-width: 0;
-  padding: 4px;
-  // Flex column so the body scrolls between the fixed header
-  // and footer — Submit button stays reachable even on short
-  // viewports where the whole dialog would otherwise overflow.
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  flex: 1;
-}
+p, h2 { margin: 0; }
 
-.rd-header, .rd-footer { flex-shrink: 0; }
-
-.rd-body {
-  flex: 1 1 auto;
-  overflow-y: auto;
-  min-height: 0;
-}
-
-.rd-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 8px 12px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-}
-
-.rd-title {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-  min-width: 0;
-
-  h2 {
-    margin: 0 0 4px;
-    font-size: 18px;
-    font-weight: 700;
-    color: $ink;
-    letter-spacing: -0.01em;
-  }
-}
-
-.rd-title-icon {
-  width: 40px;
-  height: 40px;
-  font-size: 22px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%);
-  color: #ffffff;
-  display: flex;
+.rd-head {
   align-items: center;
-  justify-content: center;
-  box-shadow: 0 3px 10px rgba(var(--brand-mid-rgb), 0.28);
+
+  .nv-icon-btn { margin: -4px -6px 0 0; }
 }
 
-.rd-subtitle {
-  margin: 0;
-  font-size: 12.5px;
-  color: $muted;
-  line-height: 1.4;
-}
-
-.rd-body {
-  padding: 16px 8px 4px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.rd-row {
+.rd-head__icon {
+  flex: none;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-
-  @media (max-width: 500px) {
-    grid-template-columns: 1fr;
-  }
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--nv-primary-fill);
+  color: var(--nv-on-primary);
+  box-shadow: var(--nv-primary-glow);
 }
 
-.rd-field { width: 100%; margin: 0; }
+.rd-body { gap: 14px; }
 
-// ── 12-hour time picker ────────────────────
-// Three-part selector — Hour dropdown + Minute dropdown +
-// AM/PM toggle. Chosen over <input type="time"> because the
-// native input renders 24-hour with no visible AM/PM cue,
-// which caused users to type "02:30" meaning PM but getting
-// AM. Three explicit widgets remove the ambiguity.
-.rd-timepick {
+// Date box: a button over the hidden date input, so the picker opens below it.
+.rd-date {
+  position: relative;
+  max-width: 280px;
+}
+
+.rd-date__btn {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.rd-timepick-label {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: $muted;
-  padding-left: 2px;
-}
-
-// Grid, not flex — three columns proportional to their content:
-// Hour (1fr) : Min (1fr) [AM|PM] (auto). The colon dividers get
-// their own narrow "auto" tracks. Full row width, nothing
-// truncated, and labels ("Hour" / "Minute") fit comfortably.
-.rd-timepick-row {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr auto;
   align-items: center;
   gap: 8px;
-
-  @media (max-width: 420px) {
-    grid-template-columns: 1fr auto 1fr;
-    // AM/PM wraps to its own row on very narrow screens
-    .rd-tp-ampm { grid-column: 1 / -1; justify-self: stretch; }
-  }
-
-  ::ng-deep .mat-mdc-form-field-subscript-wrapper { display: none; }
-}
-
-.rd-tp-hour, .rd-tp-min {
   width: 100%;
-  margin: 0;
-  // Use Material's default outlined appearance — no custom
-  // padding / radius overrides here. Matches the Date and
-  // Reason fields above so the dialog reads as one style.
+  min-height: 42px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--nv-field-line);
+  border-radius: 10px;
+  background: var(--nv-surface);
+  color: var(--nv-ink);
+  font: 600 0.875rem/1.3 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover { border-color: var(--nv-ink-3); }
+  &:focus-visible { outline: none; border-color: var(--nv-primary); box-shadow: 0 0 0 3px var(--nv-primary-soft); }
+
+  > span { flex: 1; min-width: 0; }
+  mat-icon { flex: none; width: 19px; height: 19px; font-size: 19px; color: var(--nv-primary); }
+  .rd-date__chev { color: var(--nv-ink-3); }
 }
 
-.rd-timepick-colon {
-  font-size: 20px;
+.rd-date__input {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+// IN / OUT
+.rd-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rd-time {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--nv-line);
+  border-radius: 14px;
+  background: var(--nv-surface-2);
+}
+
+.rd-time__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+
+  .nv-btn--link { padding: 0 2px; }
+}
+
+.rd-time__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--nv-ink-2);
+  font-size: 0.8125rem;
   font-weight: 700;
-  color: $muted;
-  padding: 0 2px;
-  line-height: 1;
+
+  mat-icon { width: 17px; height: 17px; font-size: 17px; color: var(--nv-primary); }
 }
 
-.rd-tp-ampm {
-  ::ng-deep .mat-button-toggle {
-    background: var(--brand-paper);
-  }
-  ::ng-deep .mat-button-toggle-checked {
-    background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%) !important;
-    color: #ffffff !important;
-  }
-  ::ng-deep .mat-button-toggle-label-content {
-    padding: 0 14px !important;
-    line-height: 36px !important;
-    font-weight: 700 !important;
-    font-size: 13px !important;
-  }
-
-  // On narrow layout when we wrap, stretch AM+PM to fill the row.
-  @media (max-width: 420px) {
-    display: flex;
-    ::ng-deep .mat-button-toggle { flex: 1; }
-  }
+.rd-time__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.rd-timepick-hint {
-  font-size: 11.5px;
-  color: $muted;
-  padding-left: 2px;
-  margin-top: -2px;
+.rd-time__part.nv-select.mat-mdc-select {
+  flex: 1 1 0;
+  min-width: 64px;
+  padding: 0 8px 0 10px;
 }
 
-// Live duration preview strip — sits below the two time inputs.
-// Green tint when the pair is sensible; red when OUT is before IN
-// (the classic AM/PM typo). Also disables the submit button in
-// that state so bad data never reaches the backend.
+.rd-time__colon { flex: none; font-weight: 800; color: var(--nv-ink-3); }
+
+.rd-ampm {
+  flex: none;
+  padding: 3px;
+
+  button { min-height: 32px; padding: 0 9px; }
+}
+
+// Duration check
 .rd-duration {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
+  gap: 8px;
+  padding: 9px 12px;
   border-radius: 10px;
-  font-size: 13px;
-  font-weight: 600;
-  margin-top: -4px;
+  font-size: 0.875rem;
+  font-weight: 700;
 
-  mat-icon { font-size: 20px; width: 20px; height: 20px; }
+  mat-icon { flex: none; width: 18px; height: 18px; font-size: 18px; }
 
-  &--ok {
-    background: rgba(34, 197, 94, 0.10);
-    border: 1px solid rgba(34, 197, 94, 0.30);
-    color: #15803d;
-  }
-  &--invalid {
-    background: rgba(239, 68, 68, 0.10);
-    border: 1px solid rgba(239, 68, 68, 0.35);
-    color: #b91c1c;
-  }
+  &--ok { background: var(--nv-green-soft); color: var(--nv-green-ink); }
+  &--invalid { background: var(--nv-red-soft); color: var(--nv-red-ink); }
 }
 
-.rd-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 10px 8px 4px;
-  border-top: 1px solid rgba(148, 163, 184, 0.14);
-  margin-top: 4px;
+.rd-reason {
+  min-height: 84px;
+  padding: 10px 12px;
+  resize: vertical;
 }
 
-.rd-save-btn {
-  height: 40px !important;
-  padding: 0 22px !important;
-  border-radius: 20px !important;
-  background: linear-gradient(135deg, var(--brand-fill) 0%, var(--brand-fill-end) 100%) !important;
-  color: #ffffff !important;
-  font-weight: 600 !important;
-
-  mat-icon { margin-right: 6px; vertical-align: middle; }
+.rd-save {
+  mat-spinner { --mdc-circular-progress-active-indicator-color: currentColor; }
 }
 
-::ng-deep .regularization-dialog-panel {
-  .mat-mdc-dialog-inner-container,
-  .mdc-dialog__container {
-    justify-content: center !important;
-    align-items: flex-start !important;
-    padding: 0 !important;
-    margin: 0 !important;
-  }
-  .mat-mdc-dialog-surface,
-  .mdc-dialog__surface {
-    // 460px is enough for a Date row + a full 12h time picker
-    // (Hour + : + Min + AM/PM) without wrapping, and reads
-    // compact on a laptop screen instead of stretching wide.
-    width: 100%;
-    max-width: 460px !important;
-    // Cap the height so the body scrolls internally — the
-    // footer with the Submit button then stays pinned at the
-    // bottom and can't fall off the viewport.
-    max-height: 90vh;
-    margin: 24px auto !important;
-    padding: 16px !important;
-    display: flex !important;
-    flex-direction: column !important;
-
-    @media (max-width: 600px) {
-      max-width: none !important;
-      width: calc(100vw - 24px) !important;
-      margin: 12px auto !important;
-      padding: 12px !important;
-      border-radius: 12px !important;
-    }
-  }
-}
-
-:host-context(body.dark-theme) {
-  .rd-title h2 { color: #f5f5f5; }
-  .rd-subtitle { color: #94a3b8; }
-  .rd-header, .rd-footer { border-color: rgba(148, 163, 184, 0.20); }
+@media (max-width: 600px) {
+  .rd-times { grid-template-columns: minmax(0, 1fr); }
+  .rd-date { max-width: none; }
+  .nv-dialog__foot .nv-btn { flex: 1 1 0; }
 }

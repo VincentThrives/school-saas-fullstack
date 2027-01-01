@@ -1,14 +1,10 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 import { MatSelectModule } from '@angular/material/select';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import {
@@ -33,10 +29,9 @@ import { SubmitRegularizationRequest } from '../../../../../core/models';
   standalone: true,
   imports: [
     CommonModule, FormsModule,
-    MatButtonModule, MatIconModule,
-    MatFormFieldModule, MatInputModule,
+    MatIconModule,
     MatDatepickerModule, MatNativeDateModule,
-    MatSelectModule, MatButtonToggleModule,
+    MatSelectModule,
     MatProgressSpinnerModule, MatSnackBarModule, MatDialogModule,
   ],
   templateUrl: './regularization-dialog.component.html',
@@ -171,6 +166,19 @@ export class RegularizationDialogComponent {
       },
     });
   }
+
+  /** The date as the box shows it, e.g. "Thu, 31 Dec 2026". */
+  get dateText(): string {
+    if (!this.date) return 'Pick a date';
+    return new Date(this.date).toLocaleDateString('en-IN',
+      { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  /** Empty the IN time again — for a request that only fixes OUT. */
+  clearIn(): void { this.inHour = null; this.inMinute = null; }
+
+  /** Empty the OUT time again — for a request that only fixes IN. */
+  clearOut(): void { this.outHour = null; this.outMinute = null; }
 
   close(): void {
     this.ref.close(false);

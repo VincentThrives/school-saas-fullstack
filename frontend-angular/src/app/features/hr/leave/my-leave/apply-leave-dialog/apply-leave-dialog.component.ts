@@ -2,13 +2,7 @@ import { Component, Inject, OnInit, Optional } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatRadioModule } from '@angular/material/radio';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -34,9 +28,7 @@ import { LeaveBalance, LeaveType, SubmitLeaveRequest } from '../../../../../core
   standalone: true,
   imports: [
     CommonModule, FormsModule,
-    MatDialogModule, MatButtonModule, MatIconModule,
-    MatFormFieldModule, MatInputModule, MatSelectModule,
-    MatCheckboxModule, MatRadioModule,
+    MatDialogModule, MatIconModule,
     MatSnackBarModule, MatProgressSpinnerModule,
     MatDatepickerModule,
   ],
@@ -210,6 +202,45 @@ export class ApplyLeaveDialogComponent implements OnInit {
   }
 
   cancel(): void { this.ref.close(false); }
+
+  // ── Display helpers (no effect on what is sent) ─────────
+
+  /** After picking the first day, an empty or earlier last day follows it. */
+  onStartPicked(): void {
+    const s = this.form.startDate;
+    if (s && (!this.form.endDate || this.form.endDate < s)) this.form.endDate = s;
+  }
+
+  dateText(d: Date | null): string {
+    if (!d) return 'Pick a date';
+    return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  /** Calendar days the dates cover (before half-day adjustments). */
+  get spanDays(): number {
+    const s = this.form.startDate, e = this.form.endDate;
+    if (!s || !e || e < s) return 0;
+    return Math.round((e.getTime() - s.getTime()) / 86400000) + 1;
+  }
+
+  get hasDates(): boolean { return !!this.form.startDate && !!this.form.endDate; }
+
+  get endBeforeStart(): boolean {
+    return !!this.form.startDate && !!this.form.endDate && this.form.endDate < this.form.startDate;
+  }
+
+  num(n: number | null | undefined): number { return Math.round((n || 0) * 100) / 100; }
+
+  typeColor(t: LeaveType, i: number): string {
+    return t.color || this.balanceFor(t.code)?.color || ApplyLeaveDialogComponent.FALLBACK[i % ApplyLeaveDialogComponent.FALLBACK.length];
+  }
+
+  private static readonly FALLBACK = [
+    'var(--nv-chart-1)', 'var(--nv-chart-2)', 'var(--nv-chart-4)', 'var(--nv-chart-5)',
+    'var(--nv-chart-3)', 'var(--nv-chart-6)', 'var(--nv-chart-7)', 'var(--nv-chart-8)',
+  ];
+
+  trackType = (_: number, t: LeaveType) => t.code;
 
   // ── Helpers ────────────────────────────────────────────
 

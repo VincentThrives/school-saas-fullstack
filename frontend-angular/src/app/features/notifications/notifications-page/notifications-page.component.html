@@ -1,666 +1,416 @@
-<!-- Students get their own inbox page; staff and parents keep the tabs below. -->
+<!-- Students get their own inbox page; staff and parents get this one. -->
 <app-student-inbox *ngIf="isStudentView"></app-student-inbox>
 
-<div class="notif-container" *ngIf="!isStudentView">
-  <app-page-header
-    title="Notifications"
-    subtitle="Send announcements and alerts to your school"
-    [breadcrumbs]="[
-      { label: 'Dashboard', link: '/dashboard' },
-      { label: 'Notifications' }
-    ]">
-  </app-page-header>
+<div class="nv-page nf" *ngIf="!isStudentView">
+  <nav class="nf-crumb" aria-label="Breadcrumb">
+    <a routerLink="/dashboard">Dashboard</a>
+    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    <span aria-current="page">Notifications</span>
+  </nav>
 
-  <div class="notif-layout">
-    <!-- Left rail -->
-    <nav class="notif-rail">
-      <button *ngFor="let t of tabs"
-              class="rail-btn"
-              [class.active]="activeTab === t.key"
-              [class.disabled]="!t.enabled"
-              (click)="selectTab(t)">
-        <mat-icon>{{ t.icon }}</mat-icon>
-        <span class="rail-label">{{ t.label }}</span>
-        <span class="rail-soon" *ngIf="!t.enabled">Soon</span>
+  <!-- ── Head: title, the write box, and the tabs ── -->
+  <header class="nf-head">
+    <div class="nf-head__row">
+      <div class="nf-head__title">
+        <span class="nf-head__icon" aria-hidden="true">
+          <mat-icon>notifications</mat-icon>
+          <i *ngIf="unreadTotal"></i>
+        </span>
+        <div>
+          <h1>Notifications</h1>
+          <p aria-live="polite">{{ topLine }}</p>
+        </div>
+      </div>
+
+      <!-- Write box: opens New message, with who it goes to already picked by the shortcuts. -->
+      <div class="nf-write" *ngIf="canCompose">
+        <div class="nf-write__bar">
+          <span class="nf-write__me" aria-hidden="true">{{ myInitials }}</span>
+          <button type="button" class="nf-write__field" (click)="openCompose()">
+            <span *ngIf="!hasDraft">Write a message to your school…</span>
+            <ng-container *ngIf="hasDraft">
+              <em>Draft</em><span>{{ draft.title || draft.body }}</span>
+            </ng-container>
+          </button>
+          <button type="button" class="nv-icon-btn nf-write__drop" *ngIf="hasDraft" matTooltip="Discard draft"
+                  aria-label="Discard draft" (click)="discardDraft()">
+            <mat-icon>close</mat-icon>
+          </button>
+          <button type="button" class="nv-btn nv-btn--primary nf-write__go" (click)="openCompose()">
+            <mat-icon>edit</mat-icon><span>{{ hasDraft ? 'Finish message' : 'New message' }}</span>
+          </button>
+        </div>
+        <div class="nf-write__to" role="group" aria-labelledby="nf-quick-label">
+          <span id="nf-quick-label">Send to</span>
+          <button type="button" class="nf-quick" *ngFor="let q of quick" (click)="quickTo(q.key)">
+            <mat-icon aria-hidden="true">{{ q.icon }}</mat-icon>{{ q.label }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="nf-tabs" role="tablist" aria-label="Notifications" *ngIf="tabs.length > 1">
+      <button type="button" role="tab" class="nf-tab" *ngFor="let t of tabs; let i = index"
+              [id]="'nf-tab-' + t.key" aria-controls="nf-panel"
+              [attr.aria-selected]="activeTab === t.key" [attr.tabindex]="activeTab === t.key ? 0 : -1"
+              (click)="selectTab(t.key)" (keydown)="tabKey($event, i)">
+        <mat-icon aria-hidden="true">{{ t.icon }}</mat-icon>
+        <span>{{ t.label }}</span>
+        <b class="nf-tab__count" *ngIf="tabCount(t.key) as c" [class.is-hot]="t.key === 'inbox'">{{ c }}</b>
       </button>
-    </nav>
+    </div>
+  </header>
 
-    <!-- Right panel -->
-    <section class="notif-panel">
+  <div id="nf-panel" class="nf-panel" role="tabpanel" [attr.aria-labelledby]="tabs.length > 1 ? 'nf-tab-' + activeTab : null">
+    <ng-container *ngIf="activeTab === 'inbox'">
+      <ng-container *ngTemplateOutlet="feedTpl; context: { $implicit: inbox }"></ng-container>
+    </ng-container>
+    <ng-container *ngIf="activeTab === 'sent'">
+      <ng-container *ngTemplateOutlet="feedTpl; context: { $implicit: sent }"></ng-container>
+    </ng-container>
 
-      <!-- Inbox tab (everyone) -->
-      <div *ngIf="activeTab === 'inbox'">
-        <mat-card class="panel-card">
-          <div class="panel-header">
-            <div>
-              <h2 class="panel-title">Inbox</h2>
-              <p class="panel-sub">Announcements and alerts sent to you.</p>
-            </div>
-            <div>
-              <button mat-stroked-button (click)="loadInbox()" matTooltip="Refresh">
-                <mat-icon>refresh</mat-icon> Refresh
-              </button>
-            </div>
-          </div>
-
-          <div class="loading-container" *ngIf="isLoadingInbox">
-            <mat-spinner diameter="32"></mat-spinner>
-          </div>
-
-          <div class="inbox-empty" *ngIf="!isLoadingInbox && inbox.length === 0">
-            <mat-icon>inbox</mat-icon>
-            <h3>No notifications yet</h3>
-            <p>When someone sends you an announcement, it will appear here.</p>
-          </div>
-
-          <div class="inbox-list" *ngIf="!isLoadingInbox && inbox.length > 0">
-            <div class="inbox-item"
-                 *ngFor="let n of inbox"
-                 [class.unread]="isUnread(n)"
-                 (click)="openNotification(n)">
-              <div class="inbox-item-icon">
-                <mat-icon>{{ n.type === 'EXAM' ? 'assignment' :
-                              n.type === 'ATTENDANCE' ? 'event_note' :
-                              n.type === 'FEE' ? 'payments' :
-                              n.type === 'ALERT' ? 'warning' :
-                              n.type === 'ANNOUNCEMENT' ? 'campaign' : 'info' }}</mat-icon>
-                <span class="unread-dot" *ngIf="isUnread(n)"></span>
-              </div>
-              <div class="inbox-item-body">
-                <div class="inbox-item-row">
-                  <span class="inbox-item-title">{{ n.title }}</span>
-                  <span class="inbox-item-type-chip">{{ n.type }}</span>
-                </div>
-                <div class="inbox-item-text">{{ n.body }}</div>
-                <div class="inbox-item-meta">
-                  <mat-icon class="mini">schedule</mat-icon>
-                  <span>{{ formatSentAt(n.sentAt || n.createdAt) }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </mat-card>
-
-      </div>
-
-      <!-- Compose tab -->
-      <div *ngIf="activeTab === 'compose'">
-        <mat-card class="panel-card">
-          <div class="panel-header">
-            <div>
-              <h2 class="panel-title">Compose notification</h2>
-              <p class="panel-sub">Craft a one-off announcement or alert and pick who should receive it.</p>
-            </div>
-          </div>
-
-          <!-- Live preview -->
-          <div class="compose-preview" [class.priority-high]="priority === 'HIGH'" [class.priority-urgent]="priority === 'URGENT'">
-            <mat-icon class="preview-icon">
-              {{ (typeOptions | slice:0:1)[0].icon }}
-            </mat-icon>
-            <div class="preview-body">
-              <div class="preview-meta">
-                <span class="preview-type">{{ type }}</span>
-                <span class="preview-priority" *ngIf="priority !== 'NORMAL'">{{ priority }}</span>
-              </div>
-              <div class="preview-title">{{ title || 'Notification title' }}</div>
-              <div class="preview-text">{{ body || 'Your message body will appear here.' }}</div>
-              <div class="preview-footer">
-                <span><mat-icon>group</mat-icon> {{ audienceLabel }}</span>
-                <span><mat-icon>send</mat-icon> {{ channelLabel }}</span>
-              </div>
-            </div>
-          </div>
-
-          <mat-divider></mat-divider>
-
-          <!-- Message fields -->
-          <h3 class="section-title">Message</h3>
-          <div class="field-grid">
-            <mat-form-field appearance="outline" class="span-2">
-              <mat-label>Title</mat-label>
-              <input matInput [(ngModel)]="title" maxlength="100" placeholder="e.g. School closed tomorrow" />
-              <mat-hint align="end">{{ title.length }} / 100</mat-hint>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline" class="span-2">
-              <mat-label>Body</mat-label>
-              <textarea matInput [(ngModel)]="body" rows="4" maxlength="1000"
-                        placeholder="Type your message…"></textarea>
-              <mat-hint align="end">{{ body.length }} / 1000</mat-hint>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline">
-              <mat-label>Category</mat-label>
-              <mat-select [(ngModel)]="type">
-                <mat-option *ngFor="let o of typeOptions" [value]="o.value">
-                  <mat-icon class="option-icon">{{ o.icon }}</mat-icon>
-                  {{ o.label }}
-                </mat-option>
-              </mat-select>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline">
-              <mat-label>Priority</mat-label>
-              <mat-select [(ngModel)]="priority">
-                <mat-option *ngFor="let o of priorityOptions" [value]="o.value">{{ o.label }}</mat-option>
-              </mat-select>
-            </mat-form-field>
-          </div>
-
-          <mat-divider></mat-divider>
-
-          <!-- Audience -->
-          <h3 class="section-title">Audience</h3>
-          <mat-radio-group [(ngModel)]="recipientType" (change)="onRecipientTypeChange()" class="audience-radio">
-            <mat-radio-button value="ALL">Everyone in the school</mat-radio-button>
-            <mat-radio-button value="ROLE">Specific role</mat-radio-button>
-            <mat-radio-button value="CLASS">Specific class / section</mat-radio-button>
-            <mat-radio-button value="INDIVIDUAL">Individual users</mat-radio-button>
-          </mat-radio-group>
-
-          <div class="audience-detail" *ngIf="recipientType === 'ROLE'">
-            <mat-form-field appearance="outline">
-              <mat-label>Role</mat-label>
-              <mat-select [(ngModel)]="recipientRole">
-                <mat-option *ngFor="let r of roleOptions" [value]="r.value">{{ r.label }}</mat-option>
-              </mat-select>
-            </mat-form-field>
-          </div>
-
-          <div class="audience-detail" *ngIf="recipientType === 'CLASS'">
-            <mat-form-field appearance="outline">
-              <mat-label>Class</mat-label>
-              <mat-select [(ngModel)]="recipientClassId" (selectionChange)="onClassChange()">
-                <mat-option *ngFor="let c of classes" [value]="c.classId">{{ c.name }}</mat-option>
-              </mat-select>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline">
-              <mat-label>Section (optional)</mat-label>
-              <mat-select [(ngModel)]="recipientSectionId" [disabled]="!sections.length">
-                <mat-option value="">All sections</mat-option>
-                <mat-option *ngFor="let s of sections" [value]="s.sectionId">{{ s.name }}</mat-option>
-              </mat-select>
-            </mat-form-field>
-          </div>
-
-          <div class="audience-detail individual-picker" *ngIf="recipientType === 'INDIVIDUAL'">
-            <!-- Step 1: choose the source (employee vs student) so
-                 admin isn't hit with a merged 500-item dropdown. -->
-            <mat-radio-group [(ngModel)]="individualPickerMode"
-                             (change)="onIndividualModeChange()"
-                             class="picker-source-radio">
-              <mat-radio-button value="EMPLOYEE">
-                <mat-icon>badge</mat-icon> Employee
-              </mat-radio-button>
-              <mat-radio-button value="STUDENT">
-                <mat-icon>school</mat-icon> Student
-              </mat-radio-button>
-            </mat-radio-group>
-
-            <!-- Step 2a: Employee picker — one flat dropdown. -->
-            <div class="picker-block" *ngIf="individualPickerMode === 'EMPLOYEE'">
-              <mat-form-field appearance="outline" class="picker-field">
-                <mat-label>Employee</mat-label>
-                <mat-select [(ngModel)]="pickerEmployeeSelectedId"
-                            (selectionChange)="addPickedEmployee()"
-                            [disabled]="isLoadingPicker">
-                  <mat-option *ngIf="isLoadingPicker" disabled>Loading…</mat-option>
-                  <mat-option *ngFor="let e of pickerEmployees" [value]="e.userId">
-                    {{ employeeLabel(e) }}
-                  </mat-option>
-                  <mat-option *ngIf="!isLoadingPicker && pickerEmployees.length === 0" disabled>
-                    No employees with a login account
-                  </mat-option>
-                </mat-select>
-                <mat-hint>Pick one; add another to include multiple.</mat-hint>
-              </mat-form-field>
-            </div>
-
-            <!-- Step 2b: Student picker — Class → (Section) → Student. -->
-            <div class="picker-block" *ngIf="individualPickerMode === 'STUDENT'">
-              <div class="picker-filters">
-                <mat-form-field appearance="outline" class="picker-field">
-                  <mat-label>Class</mat-label>
-                  <mat-select [(ngModel)]="pickerClassId" (selectionChange)="onPickerClassChange()">
-                    <mat-option *ngFor="let c of classes" [value]="c.classId">{{ c.name }}</mat-option>
-                  </mat-select>
-                </mat-form-field>
-
-                <mat-form-field appearance="outline" class="picker-field">
-                  <mat-label>Section (optional)</mat-label>
-                  <mat-select [(ngModel)]="pickerSectionId"
-                              (selectionChange)="onPickerSectionChange()"
-                              [disabled]="!pickerSections.length">
-                    <mat-option value="">All sections</mat-option>
-                    <mat-option *ngFor="let s of pickerSections" [value]="s.sectionId">{{ s.name }}</mat-option>
-                  </mat-select>
-                </mat-form-field>
-              </div>
-
-              <mat-form-field appearance="outline" class="picker-field picker-field-wide">
-                <mat-label>Student</mat-label>
-                <mat-select [(ngModel)]="pickerStudentSelectedId"
-                            (selectionChange)="addPickedStudent()"
-                            [disabled]="isLoadingPicker || !pickerClassId">
-                  <mat-option *ngIf="isLoadingPicker" disabled>Loading…</mat-option>
-                  <mat-option *ngFor="let s of pickerStudents" [value]="s.userId">
-                    {{ studentLabel(s) }}
-                  </mat-option>
-                  <mat-option *ngIf="!isLoadingPicker && pickerClassId && pickerStudents.length === 0" disabled>
-                    No students with a login account in this class
-                  </mat-option>
-                </mat-select>
-                <mat-hint *ngIf="!pickerClassId">Pick a class first.</mat-hint>
-                <mat-hint *ngIf="pickerClassId">Pick one; add another to include multiple.</mat-hint>
-              </mat-form-field>
-            </div>
-
-            <!-- Picked-recipients chip list — the actual payload. -->
-            <div class="picker-chips" *ngIf="selectedRecipients.length > 0">
-              <div class="picker-chips-head">
-                Selected ({{ selectedRecipients.length }})
-              </div>
-              <mat-chip-set>
-                <mat-chip *ngFor="let r of selectedRecipients" (removed)="removeRecipient(r.userId)">
-                  <mat-icon matChipAvatar>{{ r.kind === 'EMPLOYEE' ? 'badge' : 'school' }}</mat-icon>
-                  {{ r.label }}
-                  <button matChipRemove aria-label="Remove">
-                    <mat-icon>cancel</mat-icon>
-                  </button>
-                </mat-chip>
-              </mat-chip-set>
-            </div>
-          </div>
-
-          <mat-divider></mat-divider>
-
-          <!-- Channels -->
-          <h3 class="section-title">Channels</h3>
-          <div class="channels-row">
-            <mat-checkbox [(ngModel)]="channelInApp">
-              <mat-icon>notifications</mat-icon> In-app
-            </mat-checkbox>
-            <mat-checkbox [(ngModel)]="channelEmail">
-              <mat-icon>email</mat-icon> Email
-            </mat-checkbox>
-            <span class="channels-hint">Recipients will receive this via the selected channels.</span>
-          </div>
-
-          <!-- Save as template -->
-          <div class="save-as-template" *ngIf="title.trim() && body.trim()">
-            <mat-form-field appearance="outline" class="save-name">
-              <mat-label>Save this as a template (optional)</mat-label>
-              <input matInput [(ngModel)]="saveAsTemplateName" placeholder="e.g. Fee Due Reminder" />
-            </mat-form-field>
-            <button mat-stroked-button type="button" (click)="saveCurrentComposeAsTemplate()">
-              <mat-icon>bookmark_add</mat-icon> Save as template
-            </button>
-          </div>
-
-          <!-- Actions -->
-          <div class="actions-row">
-            <button mat-stroked-button type="button" (click)="clearForm()" [disabled]="isSending">
-              <mat-icon>refresh</mat-icon> Clear
-            </button>
-            <button mat-flat-button color="primary" [disabled]="!canSend || isSending" (click)="openSendConfirm()">
-              <mat-spinner diameter="18" *ngIf="isSending"></mat-spinner>
-              <mat-icon *ngIf="!isSending">send</mat-icon>
-              {{ isSending ? 'Sending…' : 'Send now' }}
-            </button>
-          </div>
-        </mat-card>
-      </div>
-
-      <!-- ── Send-now confirmation dialog ───────────────────────────
-           Recap of title + body + audience + channels so the sender
-           has one last look before a school-wide broadcast goes out. -->
-      <div class="send-confirm-overlay" *ngIf="confirmDialogOpen" (click)="cancelSendConfirm()">
-        <div class="send-confirm-dialog" (click)="$event.stopPropagation()">
-          <div class="send-confirm-dialog__head">
-            <mat-icon class="send-confirm-dialog__icon">send</mat-icon>
-            <h3>Send this notification?</h3>
-          </div>
-
-          <div class="send-confirm-dialog__rows">
-            <div class="kv"><span class="k">Title</span><span class="v">{{ title }}</span></div>
-            <div class="kv kv--body"><span class="k">Body</span><span class="v">{{ body }}</span></div>
-            <div class="kv"><span class="k">Category</span><span class="v">{{ typeLabel }}</span></div>
-            <div class="kv"><span class="k">Priority</span><span class="v">{{ priorityLabel }}</span></div>
-            <div class="kv"><span class="k">Audience</span><span class="v">{{ audienceLabel }}</span></div>
-            <div class="kv"><span class="k">Channels</span><span class="v">{{ channelLabel }}</span></div>
-          </div>
-
-          <p class="send-confirm-dialog__note">
-            <mat-icon>info</mat-icon>
-            Once sent, recipients can't be un-notified. Double-check the audience and body above.
-          </p>
-
-          <div class="send-confirm-dialog__actions">
-            <button mat-button (click)="cancelSendConfirm()" [disabled]="isSending">Cancel</button>
-            <button mat-flat-button color="primary" (click)="sendNow()" [disabled]="isSending">
-              <mat-spinner diameter="16" *ngIf="isSending"></mat-spinner>
-              <mat-icon *ngIf="!isSending">send</mat-icon>
-              {{ isSending ? 'Sending…' : 'Confirm & Send' }}
-            </button>
-          </div>
+    <!-- ── Templates ── -->
+    <section class="nf-card" *ngIf="activeTab === 'templates'">
+      <div class="nf-bar">
+        <p class="nf-bar__lead">
+          <ng-container *ngIf="templates.length; else noTplLead">
+            <b>{{ templates.length }}</b> saved {{ templates.length === 1 ? 'message' : 'messages' }}. <span>Use one to fill a new message in a click.</span>
+          </ng-container>
+          <ng-template #noTplLead>Save messages you send often, like fee reminders.</ng-template>
+        </p>
+        <div class="nf-bar__tools">
+          <label class="nv-search nf-search" *ngIf="templates.length > 4">
+            <mat-icon>search</mat-icon>
+            <input class="nv-input" type="search" placeholder="Search templates" aria-label="Search templates"
+                   [(ngModel)]="templateQuery" (ngModelChange)="filterTemplates()" />
+          </label>
+          <button type="button" class="nv-btn nv-btn--primary nv-btn--sm" (click)="openNewTemplate()">
+            <mat-icon>add</mat-icon>New template
+          </button>
         </div>
       </div>
 
-      <!-- Templates tab -->
-      <div *ngIf="activeTab === 'templates'">
-        <mat-card class="panel-card">
-          <div class="panel-header">
-            <div>
-              <h2 class="panel-title">Templates</h2>
-              <p class="panel-sub">Save recurring messages once and apply them to Compose with a click.</p>
-            </div>
-            <div>
-              <button mat-flat-button color="primary" (click)="openNewTemplate()">
-                <mat-icon>add</mat-icon> New template
-              </button>
-            </div>
-          </div>
+      <div class="nv-loading" *ngIf="isLoadingTemplates && !templates.length"><mat-spinner diameter="32"></mat-spinner></div>
 
-          <div class="loading-container" *ngIf="isLoadingTemplates">
-            <mat-spinner diameter="36"></mat-spinner>
-          </div>
+      <div class="nv-empty" *ngIf="!isLoadingTemplates && !templates.length">
+        <mat-icon>bookmarks</mat-icon>
+        <h3>No templates yet</h3>
+        <p>Make one for a message you send again and again. Then one click fills a new message with it.</p>
+        <button type="button" class="nv-btn nv-btn--soft" (click)="openNewTemplate()"><mat-icon>add</mat-icon>New template</button>
+      </div>
 
-          <div class="templates-empty" *ngIf="!isLoadingTemplates && templates.length === 0">
-            <mat-icon>bookmarks</mat-icon>
-            <h3>No templates yet</h3>
-            <p>Create your first reusable message template to save time on repeat announcements.</p>
-            <button mat-stroked-button (click)="openNewTemplate()">
-              <mat-icon>add</mat-icon> New template
+      <p class="nf-none" *ngIf="templates.length && !shownTemplates.length">No template matches "{{ templateQuery }}".</p>
+
+      <div class="nf-tpls" *ngIf="shownTemplates.length">
+        <article class="nf-tpl" *ngFor="let t of shownTemplates; trackBy: trackTemplate" [attr.data-type]="t.type">
+          <header class="nf-tpl__head">
+            <span class="nf-ic"><mat-icon>{{ kindOf(t.type).icon }}</mat-icon></span>
+            <div>
+              <h3>{{ t.name }}</h3>
+              <small>{{ kindOf(t.type).label }} · {{ channelText(t.defaultChannel) }}</small>
+            </div>
+          </header>
+          <p class="nf-tpl__title">{{ t.title }}</p>
+          <p class="nf-tpl__body">{{ t.body }}</p>
+          <footer class="nf-tpl__foot">
+            <button type="button" class="nv-btn nv-btn--soft nv-btn--sm nf-tpl__use" (click)="useTemplate(t)">
+              Use<mat-icon>arrow_forward</mat-icon>
             </button>
-          </div>
-
-          <div class="templates-grid" *ngIf="!isLoadingTemplates && templates.length > 0">
-            <div class="template-card" *ngFor="let t of templates">
-              <div class="template-card-top">
-                <span class="template-type-pill">{{ t.type }}</span>
-                <span class="template-channel">{{ t.defaultChannel }}</span>
-              </div>
-              <div class="template-name">{{ t.name }}</div>
-              <div class="template-title">{{ t.title }}</div>
-              <div class="template-body">{{ t.body }}</div>
-              <div class="template-actions">
-                <button mat-stroked-button (click)="applyTemplate(t)">
-                  <mat-icon>north_east</mat-icon> Apply
-                </button>
-                <button mat-icon-button (click)="openEditTemplate(t)" matTooltip="Edit">
-                  <mat-icon>edit</mat-icon>
-                </button>
-                <button mat-icon-button (click)="deleteTemplate(t)" matTooltip="Delete">
-                  <mat-icon>delete</mat-icon>
-                </button>
-              </div>
-            </div>
-          </div>
-        </mat-card>
-
-        <!-- Template editor modal -->
-        <div class="template-modal" *ngIf="templateEditorOpen">
-          <div class="template-modal-backdrop" (click)="closeTemplateEditor()"></div>
-          <mat-card class="template-modal-card">
-            <h3 class="modal-title">
-              <mat-icon>{{ editingTemplate ? 'edit' : 'bookmark_add' }}</mat-icon>
-              {{ editingTemplate ? 'Edit template' : 'New template' }}
-            </h3>
-
-            <div class="field-grid">
-              <mat-form-field appearance="outline" class="span-2">
-                <mat-label>Name</mat-label>
-                <input matInput [(ngModel)]="templateForm.name" maxlength="80" placeholder="e.g. Fee Due Reminder" />
-              </mat-form-field>
-
-              <mat-form-field appearance="outline" class="span-2">
-                <mat-label>Title</mat-label>
-                <input matInput [(ngModel)]="templateForm.title" maxlength="100" />
-              </mat-form-field>
-
-              <mat-form-field appearance="outline" class="span-2">
-                <mat-label>Body</mat-label>
-                <textarea matInput rows="4" [(ngModel)]="templateForm.body" maxlength="1000"></textarea>
-              </mat-form-field>
-
-              <mat-form-field appearance="outline">
-                <mat-label>Category</mat-label>
-                <mat-select [(ngModel)]="templateForm.type">
-                  <mat-option *ngFor="let o of typeOptions" [value]="o.value">{{ o.label }}</mat-option>
-                </mat-select>
-              </mat-form-field>
-
-              <mat-form-field appearance="outline">
-                <mat-label>Default channel</mat-label>
-                <mat-select [(ngModel)]="templateForm.defaultChannel">
-                  <mat-option value="IN_APP">In-app</mat-option>
-                  <mat-option value="EMAIL">Email</mat-option>
-                  <mat-option value="BOTH">In-app + Email</mat-option>
-                </mat-select>
-              </mat-form-field>
-            </div>
-
-            <div class="modal-actions">
-              <button mat-stroked-button (click)="closeTemplateEditor()" [disabled]="isSavingTemplate">Cancel</button>
-              <button mat-flat-button color="primary" (click)="saveTemplate()" [disabled]="isSavingTemplate">
-                <mat-spinner diameter="18" *ngIf="isSavingTemplate"></mat-spinner>
-                <mat-icon *ngIf="!isSavingTemplate">save</mat-icon>
-                {{ isSavingTemplate ? 'Saving…' : 'Save template' }}
-              </button>
-            </div>
-          </mat-card>
-        </div>
+            <button type="button" class="nv-icon-btn" matTooltip="Edit" [attr.aria-label]="'Edit ' + t.name" (click)="openEditTemplate(t)">
+              <mat-icon>edit</mat-icon>
+            </button>
+            <button type="button" class="nv-icon-btn nv-icon-btn--danger" matTooltip="Delete" [attr.aria-label]="'Delete ' + t.name" (click)="deleteTemplate(t)">
+              <mat-icon>delete_outline</mat-icon>
+            </button>
+          </footer>
+        </article>
       </div>
-
-      <!-- Auto Rules tab -->
-      <div *ngIf="activeTab === 'rules'">
-        <mat-card class="panel-card">
-          <div class="panel-header">
-            <div>
-              <h2 class="panel-title">Auto Rules</h2>
-              <p class="panel-sub">Turn on automatic notifications for common school events.</p>
-            </div>
-            <div>
-              <button mat-stroked-button (click)="resetRules()" [disabled]="isResettingRules">
-                <mat-spinner diameter="16" *ngIf="isResettingRules"></mat-spinner>
-                <mat-icon *ngIf="!isResettingRules">restart_alt</mat-icon>
-                Reset to defaults
-              </button>
-            </div>
-          </div>
-
-          <div class="loading-container" *ngIf="isLoadingRules">
-            <mat-spinner diameter="32"></mat-spinner>
-          </div>
-
-          <div class="rules-list" *ngIf="!isLoadingRules && rules.length > 0">
-            <div class="rule-card" *ngFor="let r of rules" [class.on]="r.enabled">
-              <div class="rule-icon">
-                <mat-icon>bolt</mat-icon>
-              </div>
-
-              <div class="rule-body">
-                <div class="rule-top">
-                  <div class="rule-name">{{ r.name }}</div>
-                  <mat-slide-toggle
-                    [(ngModel)]="r.enabled"
-                    (change)="onRuleToggle(r)"
-                    matTooltip="{{ r.enabled ? 'Disable' : 'Enable' }}">
-                  </mat-slide-toggle>
-                </div>
-                <div class="rule-desc">{{ r.description }}</div>
-
-                <div class="rule-controls" *ngIf="r.enabled">
-                  <mat-form-field appearance="outline" class="rule-channel">
-                    <mat-label>Channel</mat-label>
-                    <mat-select [(ngModel)]="r.channel" (selectionChange)="saveRule(r)">
-                      <mat-option *ngFor="let c of channelOptions" [value]="c.value">{{ c.label }}</mat-option>
-                    </mat-select>
-                  </mat-form-field>
-
-                  <mat-form-field appearance="outline" class="rule-template">
-                    <mat-label>Template (optional)</mat-label>
-                    <mat-select [(ngModel)]="r.templateId" (selectionChange)="saveRule(r)">
-                      <mat-option [value]="null">Use default message</mat-option>
-                      <mat-option *ngFor="let t of templates" [value]="t.templateId">{{ t.name }}</mat-option>
-                    </mat-select>
-                  </mat-form-field>
-                </div>
-
-                <div class="rule-footer" *ngIf="r.enabled">
-                  <mat-icon class="mini">check_circle</mat-icon>
-                  <span>Active</span>
-                  <span class="dot">·</span>
-                  <mat-icon class="mini">forum</mat-icon>
-                  <span>{{ r.channel }}</span>
-                  <ng-container *ngIf="r.templateId">
-                    <span class="dot">·</span>
-                    <mat-icon class="mini">bookmark</mat-icon>
-                    <span>{{ getTemplateNameById(r.templateId) }}</span>
-                  </ng-container>
-                </div>
-              </div>
-            </div>
-          </div>
-        </mat-card>
-      </div>
-
-      <!-- Publish Result tab (admin/principal only — gated in tabs[]) -->
-      <div *ngIf="activeTab === 'publish'">
-        <app-publish-result></app-publish-result>
-      </div>
-
-      <!-- History tab -->
-      <div *ngIf="activeTab === 'history'">
-        <mat-card class="panel-card">
-          <div class="panel-header">
-            <div>
-              <h2 class="panel-title">Sent history</h2>
-              <p class="panel-sub">Every notification you've sent, newest first.</p>
-            </div>
-            <div>
-              <button mat-stroked-button (click)="loadHistory()">
-                <mat-icon>refresh</mat-icon> Refresh
-              </button>
-            </div>
-          </div>
-
-          <div class="loading-container" *ngIf="isLoadingHistory">
-            <mat-spinner diameter="32"></mat-spinner>
-          </div>
-
-          <div class="history-empty" *ngIf="!isLoadingHistory && history.length === 0">
-            <mat-icon>history</mat-icon>
-            <h3>No notifications sent yet</h3>
-            <p>Anything you send from the Compose tab will appear here.</p>
-          </div>
-
-          <div class="history-list" *ngIf="!isLoadingHistory && history.length > 0">
-            <div class="history-item clickable" *ngFor="let n of history"
-                 (click)="openNotification(n)"
-                 role="button" tabindex="0"
-                 (keyup.enter)="openNotification(n)">
-              <div class="history-col time">
-                <mat-icon>schedule</mat-icon>
-                <span>{{ formatSentAt(n.sentAt || n.createdAt) }}</span>
-              </div>
-              <div class="history-col body">
-                <div class="history-title-row">
-                  <span class="history-title">{{ n.title }}</span>
-                  <span class="history-type-chip">{{ n.type }}</span>
-                </div>
-                <div class="history-preview">{{ n.body }}</div>
-              </div>
-              <div class="history-col audience">
-                <mat-icon class="mini">group</mat-icon>
-                <span>{{ historyAudienceLabel(n) }}</span>
-              </div>
-              <div class="history-col channel">
-                <mat-icon class="mini">forum</mat-icon>
-                <span>{{ n.channel }}</span>
-              </div>
-              <div class="history-col stats" [matTooltip]="readCount(n) + ' users have read this'">
-                <mat-icon class="mini">visibility</mat-icon>
-                <span>{{ readCount(n) }}</span>
-              </div>
-            </div>
-          </div>
-        </mat-card>
-      </div>
-
     </section>
-  </div>
 
-  <!-- Notification detail popup — opened by clicking an Inbox or
-       History row. Bigger, comfortable typography so parents on phones
-       (or admins reviewing sent history) can read the full message
-       without zooming. Sits at page-root level so it's reachable from
-       every tab, not just Inbox. -->
-  <div class="inbox-detail-overlay" *ngIf="openedNotification" (click)="closeNotification()">
-    <div class="inbox-detail-dialog" (click)="$event.stopPropagation()">
-      <div class="inbox-detail-dialog__head">
-        <mat-icon class="inbox-detail-dialog__icon">{{ iconForType(openedNotification.type) }}</mat-icon>
-        <span class="inbox-detail-dialog__type">{{ openedNotification.type }}</span>
-        <button mat-icon-button class="inbox-detail-dialog__close" (click)="closeNotification()" aria-label="Close">
-          <mat-icon>close</mat-icon>
+    <!-- ── Auto Rules ── -->
+    <section class="nf-card" *ngIf="activeTab === 'rules'">
+      <ng-container *ngIf="isAdminOrPrincipal; else rulesNote">
+        <div class="nf-bar">
+          <p class="nf-bar__lead" *ngIf="rules.length">
+            <b>{{ rulesOn }} of {{ rules.length }}</b> are on. <span>The app sends these by itself when something happens.</span>
+          </p>
+          <p class="nf-bar__lead" *ngIf="!rules.length">Messages the app sends by itself.</p>
+          <div class="nf-bar__tools">
+            <button type="button" class="nv-btn nv-btn--sm" (click)="resetRules()" [disabled]="isResettingRules || !rules.length">
+              <mat-spinner diameter="14" *ngIf="isResettingRules"></mat-spinner>
+              <mat-icon *ngIf="!isResettingRules">restart_alt</mat-icon>
+              Reset to defaults
+            </button>
+          </div>
+        </div>
+
+        <div class="nv-loading" *ngIf="isLoadingRules"><mat-spinner diameter="32"></mat-spinner></div>
+
+        <div class="nv-empty" *ngIf="!isLoadingRules && rulesFailed">
+          <mat-icon>cloud_off</mat-icon>
+          <h3>Could not load the rules</h3>
+          <button type="button" class="nv-btn nv-btn--soft" (click)="loadRules()"><mat-icon>refresh</mat-icon>Try again</button>
+        </div>
+
+        <ul class="nf-rules" *ngIf="!isLoadingRules && rules.length">
+          <li class="nf-rule" *ngFor="let r of rules; trackBy: trackRule" [class.is-on]="r.enabled" [attr.data-type]="ruleLook(r).type">
+            <span class="nf-ic"><mat-icon>{{ ruleLook(r).icon }}</mat-icon></span>
+            <div class="nf-rule__main">
+              <div class="nf-rule__name">
+                <h3>{{ r.name }}</h3>
+                <span class="nf-rule__state">{{ r.enabled ? 'On' : 'Off' }}</span>
+                <small *ngIf="ruleLast(r) as last">{{ last }}</small>
+              </div>
+              <p>{{ r.description }}</p>
+              <div class="nf-rule__set" *ngIf="r.enabled">
+                <div class="nf-rule__field">
+                  <span [id]="'nf-rc-' + r.id">Send by</span>
+                  <div class="nv-segment nf-seg" role="group" [attr.aria-labelledby]="'nf-rc-' + r.id">
+                    <button type="button" *ngFor="let c of channelOptions" [attr.aria-pressed]="r.channel === c.value"
+                            (click)="r.channel !== c.value && changeRule(r, { channel: c.value })">{{ c.label }}</button>
+                  </div>
+                </div>
+                <div class="nf-rule__field nf-rule__field--grow">
+                  <span [id]="'nf-rt-' + r.id">Message</span>
+                  <mat-select class="nv-select nf-rule__tpl" panelClass="nv-select-panel" [attr.aria-labelledby]="'nf-rt-' + r.id"
+                              [value]="r.templateId || ''" (selectionChange)="changeRule(r, { templateId: $event.value || null })">
+                    <mat-option [value]="''">Use default message</mat-option>
+                    <mat-option *ngFor="let t of templates" [value]="t.templateId">{{ t.name }}</mat-option>
+                  </mat-select>
+                </div>
+              </div>
+            </div>
+            <mat-slide-toggle class="nv-toggle nf-rule__toggle" [checked]="r.enabled" [attr.aria-label]="r.name"
+                              [matTooltip]="r.enabled ? 'Turn off' : 'Turn on'"
+                              (change)="changeRule(r, { enabled: $event.checked })"></mat-slide-toggle>
+          </li>
+        </ul>
+      </ng-container>
+
+      <ng-template #rulesNote>
+        <div class="nv-empty">
+          <mat-icon>bolt</mat-icon>
+          <h3>The school admin sets these</h3>
+          <p>Auto Rules are messages the app sends by itself, like absence alerts and fee reminders. The school admin or principal turns them on and off. Ask them if one needs a change.</p>
+        </div>
+      </ng-template>
+    </section>
+
+    <!-- ── Publish Result (admin and principal) ── -->
+    <app-publish-result *ngIf="activeTab === 'publish'"></app-publish-result>
+  </div>
+</div>
+
+<!-- ── Inbox and Sent: one list, opened in place ── -->
+<ng-template #feedTpl let-f>
+  <section class="nf-card nf-feed" [attr.aria-label]="f.kind === 'inbox' ? 'Inbox' : 'Sent'">
+    <div class="nf-bar nf-bar--feed">
+      <div class="nf-chips" role="group" aria-label="Show">
+        <button type="button" class="nf-chip" *ngFor="let c of f.chips; trackBy: trackChip"
+                [attr.data-type]="c.type" [class.is-unread]="c.key === 'UNREAD'"
+                [attr.aria-pressed]="f.filter === c.key" (click)="setFilter(f, c.key)">
+          <mat-icon *ngIf="c.icon" aria-hidden="true">{{ c.icon }}</mat-icon>{{ c.label }}<small>{{ c.count }}</small>
         </button>
       </div>
-      <h2 class="inbox-detail-dialog__title">{{ openedNotification.title }}</h2>
-      <div class="inbox-detail-dialog__body">{{ openedNotification.body }}</div>
-      <div class="inbox-detail-dialog__meta">
-        <mat-icon>schedule</mat-icon>
-        <span>{{ formatSentAt(openedNotification.sentAt || openedNotification.createdAt) }}</span>
-      </div>
-      <div class="inbox-detail-dialog__actions">
-        <button mat-flat-button color="primary" (click)="closeNotification()">Close</button>
+      <div class="nf-bar__tools">
+        <label class="nv-search nf-search">
+          <mat-icon>search</mat-icon>
+          <input class="nv-input" type="search" [placeholder]="f.kind === 'inbox' ? 'Search messages' : 'Search what you sent'"
+                 [attr.aria-label]="f.kind === 'inbox' ? 'Search messages' : 'Search what you sent'"
+                 [(ngModel)]="f.query" (ngModelChange)="regroup(f)" />
+        </label>
+        <button *ngIf="f.kind === 'inbox'" type="button" class="nv-btn nv-btn--sm nf-allread"
+                [disabled]="!unreadTotal || isMarkingAll" (click)="markAllRead()" matTooltip="Mark all as read">
+          <mat-spinner diameter="14" *ngIf="isMarkingAll"></mat-spinner>
+          <mat-icon *ngIf="!isMarkingAll">done_all</mat-icon><span>Mark all as read</span>
+        </button>
+        <button type="button" class="nv-icon-btn" [class.is-busy]="f.loading" matTooltip="Refresh" aria-label="Refresh" (click)="reload(f)">
+          <mat-icon>refresh</mat-icon>
+        </button>
       </div>
     </div>
-  </div>
 
-  <!-- Delete template confirmation -->
-  <div class="delete-overlay" *ngIf="deleteDialogOpen" (click)="cancelTemplateDelete()">
-    <div class="delete-dialog" (click)="$event.stopPropagation()">
-      <h3>Delete template</h3>
-      <p>
-        Are you sure you want to delete <strong>{{ templateToDelete?.name }}</strong>?
-        This action cannot be undone.
-      </p>
-      <div class="delete-warning">
-        <mat-icon>info</mat-icon>
-        <span>Any Auto Rules currently using this template will fall back to the default message.</span>
+    <div class="nv-loading" *ngIf="f.loading && !f.list.length"><mat-spinner diameter="32"></mat-spinner></div>
+
+    <div class="nv-empty" *ngIf="!f.loading && f.failed && !f.list.length">
+      <mat-icon>cloud_off</mat-icon>
+      <h3>Could not load {{ f.kind === 'inbox' ? 'your messages' : 'what you sent' }}</h3>
+      <button type="button" class="nv-btn nv-btn--soft" (click)="reload(f)"><mat-icon>refresh</mat-icon>Try again</button>
+    </div>
+
+    <div class="nv-empty" *ngIf="!f.loading && !f.failed && !f.list.length">
+      <mat-icon>{{ f.kind === 'inbox' ? 'inbox' : 'outbox' }}</mat-icon>
+      <h3>{{ f.kind === 'inbox' ? 'No messages yet' : 'You have not sent anything yet' }}</h3>
+      <p>{{ f.kind === 'inbox' ? 'When someone sends you an announcement or alert, it shows here.' : 'Messages you send show here, with who got them and how many read them.' }}</p>
+      <button type="button" class="nv-btn nv-btn--soft" *ngIf="f.kind === 'sent' && canCompose" (click)="openCompose()">
+        <mat-icon>edit</mat-icon>New message
+      </button>
+    </div>
+
+    <div class="nf-none" *ngIf="f.list.length && !f.days.length">
+      <span>Nothing here{{ f.query.trim() ? ' for "' + f.query.trim() + '"' : '' }}.</span>
+      <button type="button" class="nv-btn nv-btn--link" (click)="clearFilters(f)">Show all messages</button>
+    </div>
+
+    <div class="nf-days" *ngIf="f.days.length">
+      <section class="nf-day" *ngFor="let d of f.days; trackBy: trackDay">
+        <h2 class="nf-day__label">{{ d.label }}</h2>
+        <article class="nf-row" *ngFor="let r of d.rows; trackBy: trackRow" [attr.data-type]="r.kind.type"
+                 [class.is-unread]="r.unread" [class.is-open]="f.openId === r.id">
+          <button type="button" class="nf-row__head" [attr.aria-expanded]="f.openId === r.id"
+                  [attr.aria-controls]="'nf-x-' + r.id" (click)="toggleRow(f, r)">
+            <span class="nf-ic" [attr.aria-label]="r.kind.label" role="img"><mat-icon>{{ r.kind.icon }}</mat-icon></span>
+            <span class="nf-row__main">
+              <span class="nf-row__top">
+                <b class="nf-row__title">{{ r.title }}</b>
+                <span class="nf-row__time">{{ r.time }}</span>
+                <i class="nf-row__dot" *ngIf="r.unread" role="img" aria-label="Unread"></i>
+              </span>
+              <span class="nf-row__sub">
+                <ng-container *ngIf="f.kind === 'inbox'">
+                  <span class="nf-row__who" *ngIf="r.sender">{{ r.sender }}</span>
+                  <span class="nf-row__to" *ngIf="r.to"><mat-icon aria-hidden="true">arrow_right_alt</mat-icon>{{ r.to }}</span>
+                </ng-container>
+                <ng-container *ngIf="f.kind === 'sent'">
+                  <span class="nf-row__to"><mat-icon aria-hidden="true">arrow_right_alt</mat-icon>{{ r.to }}</span>
+                  <span class="nf-row__reads"><mat-icon aria-hidden="true">visibility</mat-icon>{{ r.reads }} read</span>
+                </ng-container>
+                <span class="nf-row__text" *ngIf="r.preview && f.openId !== r.id">{{ r.preview }}</span>
+              </span>
+            </span>
+            <mat-icon class="nf-row__chev" aria-hidden="true">expand_more</mat-icon>
+          </button>
+
+          <div class="nf-row__more" [id]="'nf-x-' + r.id" *ngIf="f.openId === r.id">
+            <p class="nf-row__full">{{ r.text || 'No message text.' }}</p>
+            <ul class="nf-row__facts">
+              <li><span class="nf-type"><mat-icon aria-hidden="true">{{ r.kind.icon }}</mat-icon>{{ r.kind.label }}</span></li>
+              <li *ngIf="r.sender"><span>From</span> {{ r.sender }}</li>
+              <li *ngIf="r.to"><span>To</span> {{ r.to }}</li>
+              <li *ngIf="r.full"><span>Sent</span> {{ r.full }}</li>
+              <li><span>By</span> {{ r.channel }}</li>
+              <li *ngIf="f.kind === 'sent'"><span>Read by</span> {{ r.reads }} {{ r.reads === 1 ? 'person' : 'people' }}</li>
+            </ul>
+            <div class="nf-row__acts" *ngIf="canCompose">
+              <ng-container *ngIf="f.kind === 'inbox'">
+                <button type="button" class="nv-btn nv-btn--sm" (click)="forward(r)"><mat-icon>forward</mat-icon>Forward</button>
+              </ng-container>
+              <ng-container *ngIf="f.kind === 'sent'">
+                <button type="button" class="nv-btn nv-btn--sm" (click)="sendAgain(r)"><mat-icon>replay</mat-icon>Send again</button>
+                <button type="button" class="nv-btn nv-btn--sm" (click)="saveSentAsTemplate(r)"><mat-icon>bookmark_add</mat-icon>Save as template</button>
+              </ng-container>
+            </div>
+          </div>
+        </article>
+      </section>
+    </div>
+
+    <div class="nf-more" *ngIf="hasMore(f) && !f.loading">
+      <button type="button" class="nv-btn nv-btn--sm" [disabled]="f.loadingMore" (click)="loadOlder(f)">
+        <mat-spinner diameter="14" *ngIf="f.loadingMore"></mat-spinner>
+        <mat-icon *ngIf="!f.loadingMore">expand_more</mat-icon>Show older messages
+      </button>
+      <small>{{ f.list.length }} of {{ f.total }}</small>
+    </div>
+  </section>
+</ng-template>
+
+<!-- ── Template editor (popup) ── -->
+<ng-template #templateEditor>
+  <form class="nv-dialog nf-te" (ngSubmit)="saveTemplate()" novalidate>
+    <div class="nv-dialog__head nf-te__head">
+      <span class="nf-te__icon" aria-hidden="true"><mat-icon>{{ editingTemplate ? 'edit' : 'bookmark_add' }}</mat-icon></span>
+      <div>
+        <h2 id="nf-te-title">{{ editingTemplate ? 'Edit template' : 'New template' }}</h2>
+        <p>A message you send often. Use it later to fill a new message.</p>
       </div>
-      <div class="dialog-actions">
-        <button mat-stroked-button (click)="cancelTemplateDelete()" [disabled]="isDeletingTemplate">Cancel</button>
-        <button mat-raised-button color="warn" (click)="confirmTemplateDelete()" [disabled]="isDeletingTemplate">
-          <mat-spinner diameter="18" *ngIf="isDeletingTemplate"></mat-spinner>
-          <mat-icon *ngIf="!isDeletingTemplate">delete</mat-icon>
-          {{ isDeletingTemplate ? 'Deleting…' : 'Yes, delete' }}
-        </button>
+      <button type="button" class="nv-icon-btn" aria-label="Close" [disabled]="isSavingTemplate" (click)="closeTemplateEditor()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+    <div class="nv-dialog__body nf-te__body">
+      <label class="nv-field">
+        <span class="nv-label">Name</span>
+        <input class="nv-input" name="tName" [(ngModel)]="templateForm.name" maxlength="80" placeholder="Like Fee due reminder" />
+      </label>
+      <div class="nv-field">
+        <span class="nv-label" id="nf-te-kind">Type</span>
+        <div class="nf-kinds" role="radiogroup" aria-labelledby="nf-te-kind">
+          <button type="button" class="nf-kind" role="radio" *ngFor="let k of composeKinds" [attr.data-type]="k.type"
+                  [attr.aria-checked]="templateForm.type === k.type" (click)="templateForm.type = k.type">
+            <mat-icon>{{ k.icon }}</mat-icon>{{ k.label }}
+          </button>
+        </div>
+      </div>
+      <label class="nv-field">
+        <span class="nv-label">Title</span>
+        <input class="nv-input" name="tTitle" [(ngModel)]="templateForm.title" maxlength="100" placeholder="What people see first" />
+      </label>
+      <label class="nv-field">
+        <span class="nv-label">Message</span>
+        <textarea class="nv-input nf-te__text" name="tBody" rows="4" [(ngModel)]="templateForm.body" maxlength="1000"></textarea>
+      </label>
+      <div class="nv-field">
+        <span class="nv-label" id="nf-te-ch">Send by</span>
+        <div class="nv-segment nf-te__seg" role="group" aria-labelledby="nf-te-ch">
+          <button type="button" *ngFor="let c of channelOptions" [attr.aria-pressed]="templateForm.defaultChannel === c.value"
+                  (click)="templateForm.defaultChannel = c.value">{{ c.label }}</button>
+        </div>
       </div>
     </div>
-  </div>
+    <div class="nv-dialog__foot">
+      <p class="nf-te__miss" *ngIf="!templateReady">Fill in the name, title and message.</p>
+      <button type="button" class="nv-btn" (click)="closeTemplateEditor()" [disabled]="isSavingTemplate">Cancel</button>
+      <button type="submit" class="nv-btn nv-btn--primary nf-te__save" [disabled]="isSavingTemplate || !templateReady">
+        <mat-spinner diameter="16" *ngIf="isSavingTemplate"></mat-spinner>
+        <mat-icon *ngIf="!isSavingTemplate">save</mat-icon>
+        {{ isSavingTemplate ? 'Saving…' : 'Save template' }}
+      </button>
+    </div>
+  </form>
+</ng-template>
 
-  <!-- Reset Auto Rules confirmation -->
-  <div class="delete-overlay" *ngIf="resetRulesDialogOpen" (click)="cancelResetRules()">
-    <div class="delete-dialog" (click)="$event.stopPropagation()">
-      <h3>Reset rules to defaults?</h3>
-      <p>
-        All 8 auto-notification rules will be turned off and any channel / template choices you made will be cleared.
-      </p>
-      <div class="delete-warning">
-        <mat-icon>info</mat-icon>
-        <span>You can re-enable and customise each rule again afterwards.</span>
-      </div>
-      <div class="dialog-actions">
-        <button mat-stroked-button (click)="cancelResetRules()" [disabled]="isResettingRules">Cancel</button>
-        <button mat-raised-button color="warn" (click)="confirmResetRules()" [disabled]="isResettingRules">
-          <mat-spinner diameter="18" *ngIf="isResettingRules"></mat-spinner>
-          <mat-icon *ngIf="!isResettingRules">restart_alt</mat-icon>
-          {{ isResettingRules ? 'Resetting…' : 'Yes, reset' }}
-        </button>
-      </div>
+<!-- Delete template confirmation -->
+<div class="delete-overlay" *ngIf="deleteDialogOpen" (click)="cancelTemplateDelete()">
+  <div class="delete-dialog" (click)="$event.stopPropagation()">
+    <h3>Delete template</h3>
+    <p>
+      Are you sure you want to delete <strong>{{ templateToDelete?.name }}</strong>?
+      This action cannot be undone.
+    </p>
+    <div class="delete-warning">
+      <mat-icon>info</mat-icon>
+      <span>Any Auto Rules currently using this template will fall back to the default message.</span>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="nv-btn" (click)="cancelTemplateDelete()" [disabled]="isDeletingTemplate">Cancel</button>
+      <button type="button" class="nv-btn nv-btn--danger" (click)="confirmTemplateDelete()" [disabled]="isDeletingTemplate">
+        <mat-spinner diameter="16" *ngIf="isDeletingTemplate"></mat-spinner>
+        <mat-icon *ngIf="!isDeletingTemplate">delete</mat-icon>
+        {{ isDeletingTemplate ? 'Deleting…' : 'Yes, delete' }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Reset Auto Rules confirmation -->
+<div class="delete-overlay" *ngIf="resetRulesDialogOpen" (click)="cancelResetRules()">
+  <div class="delete-dialog" (click)="$event.stopPropagation()">
+    <h3>Reset rules to defaults?</h3>
+    <p>
+      All {{ rules.length }} auto-notification rules will be turned off and any channel / template choices you made will be cleared.
+    </p>
+    <div class="delete-warning">
+      <mat-icon>info</mat-icon>
+      <span>You can re-enable and customise each rule again afterwards.</span>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="nv-btn" (click)="cancelResetRules()" [disabled]="isResettingRules">Cancel</button>
+      <button type="button" class="nv-btn nv-btn--danger" (click)="confirmResetRules()" [disabled]="isResettingRules">
+        <mat-spinner diameter="16" *ngIf="isResettingRules"></mat-spinner>
+        <mat-icon *ngIf="!isResettingRules">restart_alt</mat-icon>
+        {{ isResettingRules ? 'Resetting…' : 'Yes, reset' }}
+      </button>
     </div>
   </div>
 </div>

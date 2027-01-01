@@ -1,0 +1,404 @@
+// Give homework popup: the form on the left, and on the right a phone on
+// a brand-colour panel showing what students will see. Each step has its
+// label beside it, so the whole popup fits a laptop screen without
+// scrolling. On narrow screens the phone goes away and the same card shows
+// under the form.
+
+:host { display: block; }
+
+.gh {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  max-height: none;
+}
+
+.gh__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: min(88vh, 760px);
+}
+
+.gh__head {
+  align-items: center;
+  padding: 14px 20px 12px;
+}
+
+.gh__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--nv-primary-fill);
+  box-shadow: var(--nv-primary-glow);
+  color: var(--nv-on-primary);
+}
+
+.gh__body { gap: 12px; padding: 14px 20px 16px; }
+.gh__none { padding: 18px 8px; }
+
+// ── Steps: 1 Class, 2 Subject, 3 Homework ───────────────────────────
+
+// Label on the left, the choices on the right.
+.gh-step {
+  display: grid;
+  grid-template-columns: 102px minmax(0, 1fr);
+  align-items: start;
+  gap: 6px 12px;
+  min-width: 0;
+
+  &__label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    color: var(--nv-ink);
+    font-size: 0.8125rem;
+    font-weight: 800;
+
+    i {
+      display: grid;
+      place-items: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--nv-primary-soft);
+      color: var(--nv-primary-ink);
+      font-size: 0.6875rem;
+      font-style: normal;
+      font-weight: 800;
+    }
+  }
+
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  &__select { max-width: 320px; }
+  &__field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  &__box { position: relative; }
+  &__wait { align-self: center; color: var(--nv-ink-3); font-size: 0.8125rem; }
+
+  &__text {
+    display: block;
+    min-height: 86px;
+    padding: 10px 12px 22px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+
+  // Counter inside the box, clear of the resize corner.
+  &__count {
+    position: absolute;
+    right: 22px;
+    bottom: 5px;
+    color: var(--nv-ink-3);
+    font-size: 0.6875rem;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+}
+
+// The homework box takes any height left over, so a tall phone preview
+// means a bigger box to write in, not an empty gap.
+.gh-step--work {
+  flex: 1 0 auto;
+  align-items: stretch;
+
+  .gh-step__label { align-self: start; min-height: 42px; }
+  .gh-step__box { display: flex; flex: 1 0 auto; }
+  .gh-step__text { flex: 1 0 auto; }
+}
+
+.gh__foot {
+  padding: 12px 20px;
+
+  .gh__msg { flex: 1 1 200px; margin: 0; }
+  .gh__send { --mdc-circular-progress-active-indicator-color: currentColor; }
+}
+
+.gh__hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--nv-amber-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  mat-icon { flex: none; width: 18px; height: 18px; font-size: 18px; }
+}
+
+.gh-cap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--nv-ink-3);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  mat-icon { width: 16px; height: 16px; font-size: 16px; }
+}
+
+// Only on narrow screens (see the bottom).
+.gh-inline { display: none; }
+
+// ── The phone ───────────────────────────────────────────────────────
+
+.gh-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 18px 18px;
+  overflow: hidden;
+  border-radius: 0 17px 17px 0;
+  background: var(--nv-primary-fill);
+  color: var(--nv-on-primary);
+
+  // Two soft light spots so the panel is not flat.
+  &::before, &::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  &::before {
+    top: -90px;
+    right: -80px;
+    width: 260px;
+    height: 260px;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.3), transparent 70%);
+  }
+  &::after {
+    bottom: -110px;
+    left: -90px;
+    width: 280px;
+    height: 280px;
+    background: radial-gradient(circle, rgba(0, 0, 0, 0.16), transparent 70%);
+  }
+  > * { position: relative; z-index: 1; }
+
+  &__cap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    mat-icon { width: 16px; height: 16px; font-size: 16px; }
+  }
+
+  &__to {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 240px;
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    mat-icon { flex: none; width: 18px; height: 18px; font-size: 18px; }
+    b { font-weight: 800; }
+  }
+}
+
+.gh-phone {
+  width: 224px;
+  overflow: hidden;
+  border: 8px solid #17181c;
+  border-radius: 34px;
+  background: var(--nv-surface-2);
+  box-shadow: 0 26px 50px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.14);
+  color: var(--nv-ink);
+
+  &__status {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 16px 3px;
+    background: var(--nv-surface);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+
+    // The camera notch.
+    &::after {
+      content: '';
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      width: 62px;
+      height: 15px;
+      margin-left: -31px;
+      border-radius: 10px;
+      background: #17181c;
+    }
+  }
+
+  &__icons {
+    display: inline-flex;
+    gap: 2px;
+    mat-icon { width: 13px; height: 13px; font-size: 13px; }
+  }
+
+  &__bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--nv-line);
+    background: var(--nv-surface);
+    font-size: 0.8125rem;
+    font-weight: 800;
+    mat-icon { width: 17px; height: 17px; color: var(--nv-primary); font-size: 17px; }
+  }
+
+  &__screen {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 250px;
+    padding: 10px;
+  }
+
+  &__day {
+    margin: 2px 0 0;
+    color: var(--nv-ink-3);
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  // Older homework, faded.
+  &__ghost {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 11px 10px;
+    border-radius: 10px;
+    background: var(--nv-surface);
+    opacity: 0.6;
+
+    i {
+      height: 7px;
+      border-radius: 4px;
+      background: var(--nv-line);
+      &:first-child { width: 55%; }
+      &:last-child { width: 85%; }
+    }
+  }
+}
+
+// The homework card, as students see it.
+.gh-card {
+  display: flex;
+  gap: 9px;
+  padding: 10px;
+  border-left: 3px solid var(--nv-primary);
+  border-radius: 12px;
+  background: var(--nv-surface);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--nv-line);
+
+  &__icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--nv-primary-soft);
+    color: var(--nv-primary-ink);
+    mat-icon { width: 16px; height: 16px; font-size: 16px; }
+  }
+
+  &__body { flex: 1; min-width: 0; }
+
+  &__title {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 800;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  &__text {
+    display: -webkit-box;
+    margin: 3px 0 0;
+    overflow: hidden;
+    color: var(--nv-ink-2);
+    font-size: 0.75rem;
+    line-height: 1.45;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: 7;
+    -webkit-box-orient: vertical;
+    &.is-empty { color: var(--nv-ink-3); font-style: italic; }
+  }
+
+  &__by {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 8px;
+    margin-top: 6px;
+    color: var(--nv-ink-3);
+    font-size: 0.6875rem;
+  }
+}
+
+// ── Laptop-height screens: a smaller phone, so nothing scrolls ──────
+
+@media (min-width: 768px) and (max-height: 760px) {
+  .gh-stage { gap: 10px; padding: 14px 16px; }
+  .gh-stage__to { font-size: 0.75rem; }
+  .gh-phone {
+    width: 212px;
+    border-width: 6px;
+    border-radius: 28px;
+
+    &__status { padding: 5px 14px 2px; &::after { top: 4px; height: 13px; } }
+    &__bar { padding: 7px 10px; }
+    &__screen { gap: 6px; min-height: 0; padding: 8px; }
+    &__ghost { display: none; }
+  }
+}
+
+// ── Narrow screens: no phone, the card under the form ───────────────
+
+@media (max-width: 767px) {
+  .gh { grid-template-columns: minmax(0, 1fr); }
+  .gh-stage { display: none; }
+  .gh-inline {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    border-radius: 14px;
+    background: var(--nv-primary-soft);
+  }
+  .gh-inline .gh-card {
+    padding: 10px 12px;
+    .gh-card__title { font-size: 0.875rem; }
+    .gh-card__text { font-size: 0.8125rem; }
+  }
+}
+
+// Phones: labels go back above their choices.
+@media (max-width: 560px) {
+  .gh-step { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .gh-step__label, .gh-step--work .gh-step__label { min-height: 0; }
+}
+
+@media (max-width: 480px) {
+  .gh__foot .nv-btn { flex: 1 1 auto; }
+}

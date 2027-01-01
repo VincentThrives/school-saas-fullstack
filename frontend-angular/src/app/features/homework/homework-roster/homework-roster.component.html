@@ -1,119 +1,139 @@
-<div class="homework-roster">
-  <app-page-header
-    title="Homework roster"
-    [subtitle]="homework?.title ? homework.title : 'Mark done + add remarks'"
-    [breadcrumbs]="[
-      { label: 'Dashboard', link: '/dashboard' },
-      { label: 'Homework', link: '/homework' },
-      { label: 'Roster' }
-    ]"
-  ></app-page-header>
+<div class="nv-page hr">
+  <nav class="hr-crumb" aria-label="Breadcrumb">
+    <a routerLink="/dashboard">Dashboard</a>
+    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    <a routerLink="/homework">Homework</a>
+    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    <span aria-current="page">Check students</span>
+  </nav>
 
-  <!-- Homework body card so the teacher has the original assignment
-       visible above the roster while marking. -->
-  <mat-card class="homework-roster__brief-card" *ngIf="homework">
-    <mat-card-content>
-      <div class="homework-roster__brief-body">{{ homework.body }}</div>
-      <div class="homework-roster__brief-meta">
-        <mat-icon>schedule</mat-icon>
-        <span>{{ formatSentAt(homework.sentAt || homework.createdAt) }}</span>
+  <!-- ── The homework on notebook paper, and a donut whose legend is the filter ── -->
+  <section class="hr-top">
+    <div class="hr-brief">
+      <div class="hr-brief__head">
+        <span class="hr-brief__icon" aria-hidden="true"><mat-icon>menu_book</mat-icon></span>
+        <div class="hr-brief__titles">
+          <p class="hr-brief__meta" *ngIf="homework">
+            <span class="hr-tag" *ngIf="subject">{{ subject }}</span>
+            <span *ngIf="scope"><mat-icon>groups</mat-icon>{{ scope }}</span>
+            <span *ngIf="givenAt"><mat-icon>schedule</mat-icon>Given {{ givenAt }}</span>
+            <span *ngIf="teacher"><mat-icon>person</mat-icon>{{ teacher }}</span>
+          </p>
+          <h1>{{ homework ? title : 'Check students' }}</h1>
+        </div>
       </div>
-    </mat-card-content>
-  </mat-card>
+      <div class="hr-paper" *ngIf="text"><p>{{ text }}</p></div>
+      <p class="hr-brief__hint" *ngIf="!homework">Mark who did the homework, and add a remark if you like.</p>
+    </div>
 
-  <div class="homework-roster__loading" *ngIf="isLoading">
-    <mat-spinner diameter="36"></mat-spinner>
-  </div>
-
-  <ng-container *ngIf="!isLoading">
-    <!-- Filters — tabs on top, live search below. Both apply on top
-         of one another so a teacher can jump to "Not done → Aditya"
-         in a class of 60 without scrolling. -->
-    <mat-card class="homework-roster__stats-card">
-      <mat-card-content>
-        <mat-tab-group [(selectedIndex)]="activeTab" class="homework-roster__tabs">
-          <mat-tab label="All ({{ rows.length }})"></mat-tab>
-          <mat-tab label="Not done ({{ pendingCount }})"></mat-tab>
-          <mat-tab label="Half done ({{ halfCount }})"></mat-tab>
-          <mat-tab label="Done ({{ doneCount }})"></mat-tab>
-        </mat-tab-group>
-        <div class="homework-roster__search">
-          <mat-icon class="homework-roster__search-icon">search</mat-icon>
-          <input
-            type="text"
-            class="homework-roster__search-input"
-            placeholder="Search by name or roll number"
-            [(ngModel)]="searchQuery"
-            (keyup.escape)="searchQuery = ''"
-          />
-          <button type="button"
-                  class="homework-roster__search-clear"
-                  *ngIf="searchQuery"
-                  (click)="searchQuery = ''"
-                  aria-label="Clear search">
-            <mat-icon>close</mat-icon>
+    <div class="hr-tally" *ngIf="!isLoading && rows.length">
+      <div class="hr-tally__head">
+        <h2>Who has done it</h2>
+        <small>{{ lastChecked && !isFresh ? 'Last saved ' + lastChecked : 'Not saved yet' }}</small>
+      </div>
+      <div class="hr-tally__body">
+        <div class="hr-donut" role="img" [attr.aria-label]="donutLabel" [class.is-empty]="!markedCount">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="hr-donut__track" cx="60" cy="60" [attr.r]="donutR"></circle>
+            <circle *ngFor="let a of arcs; trackBy: trackArc" class="hr-donut__arc" [attr.data-k]="a.key" cx="60" cy="60"
+                    [attr.r]="donutR" [attr.stroke-dasharray]="a.dash" [attr.stroke-dashoffset]="a.offset">
+              <title>{{ a.title }}</title>
+            </circle>
+          </svg>
+          <span class="hr-donut__mid" aria-hidden="true">
+            <ng-container *ngIf="markedCount; else toCheck"><b>{{ doneCount }}</b><small>of {{ rows.length }} done</small></ng-container>
+            <ng-template #toCheck><b>{{ rows.length }}</b><small>to check</small></ng-template>
+          </span>
+        </div>
+        <div class="hr-legend" role="group" aria-label="Show">
+          <button type="button" class="hr-legend__item" *ngFor="let f of filters" [attr.data-k]="f.key"
+                  [attr.aria-pressed]="activeTab === f.tab" (click)="activeTab = f.tab">
+            <i aria-hidden="true"></i><span>{{ f.label }}</span><b>{{ countOf(f.tab) }}</b>
           </button>
         </div>
-      </mat-card-content>
-    </mat-card>
-
-    <div class="homework-roster__empty" *ngIf="visibleRows.length === 0">
-      <mat-icon>groups</mat-icon>
-      <p>No students in this view.</p>
+      </div>
     </div>
+  </section>
 
-    <!-- Student list — each row has done checkbox, roll+name, remark input -->
-    <div class="homework-roster__list" *ngIf="visibleRows.length > 0">
-      <div
-        class="homework-roster__row"
-        *ngFor="let r of visibleRows; trackBy: trackByStudentId"
-        [class.homework-roster__row--done]="r.status === 'DONE'"
-        [class.homework-roster__row--half]="r.status === 'HALF'"
-        [class.homework-roster__row--pending]="r.status === 'PENDING'"
-      >
-        <div class="homework-roster__name">
-          <span class="homework-roster__roll" *ngIf="r.rollNumber">#{{ r.rollNumber }}</span>
-          <span class="homework-roster__fullname">{{ r.fullName }}</span>
-        </div>
+  <p class="hr-note" *ngIf="!isLoading && isFresh && !markedCount" role="note">
+    <mat-icon>info</mat-icon>
+    <span><b>Not checked yet.</b> Pick Done, Half or Not done for each student. Quick way: Mark all as Done, then change the few who did not do it.</span>
+  </p>
 
-        <mat-button-toggle-group
-          [(ngModel)]="r.status"
-          class="homework-roster__status"
-          hideSingleSelectionIndicator="true"
-        >
-          <mat-button-toggle value="DONE" class="homework-roster__status-done">Done</mat-button-toggle>
-          <mat-button-toggle value="HALF" class="homework-roster__status-half">Half</mat-button-toggle>
-          <mat-button-toggle value="PENDING" class="homework-roster__status-pending">Not done</mat-button-toggle>
-        </mat-button-toggle-group>
+  <div class="nv-loading" *ngIf="isLoading"><mat-spinner diameter="36"></mat-spinner></div>
 
-        <input
-          type="text"
-          class="homework-roster__remark"
-          [(ngModel)]="r.remark"
-          maxlength="200"
-          placeholder="Add a remark (optional)"
-        />
+  <!-- ── The marking sheet ── -->
+  <section class="hr-sheet" *ngIf="!isLoading" aria-label="Students">
+    <div class="hr-tools" *ngIf="rows.length">
+      <div class="nv-search hr-search">
+        <mat-icon>search</mat-icon>
+        <input class="nv-input" type="text" placeholder="Search by name or roll number" aria-label="Search by name or roll number"
+               [(ngModel)]="searchQuery" (keyup.escape)="searchQuery = ''" />
+        <button type="button" class="nv-icon-btn hr-search__clear" *ngIf="searchQuery" aria-label="Clear search"
+                (click)="searchQuery = ''">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      <div class="hr-bulk" *ngIf="visibleRows.length">
+        <span>Mark {{ visibleRows.length === rows.length ? 'all' : 'these' }} {{ visibleRows.length }} as</span>
+        <button type="button" class="nv-btn nv-btn--sm" (click)="markShown('DONE')"><mat-icon>check</mat-icon>Done</button>
+        <button type="button" class="nv-btn nv-btn--sm" (click)="markShown('PENDING')"><mat-icon>close</mat-icon>Not done</button>
       </div>
     </div>
 
-    <!-- Sticky action footer — Save and "Save & Notify undone" side by side -->
-    <div class="homework-roster__actions">
-      <button mat-stroked-button
-              type="button"
-              [disabled]="isSaving"
-              (click)="save(false)">
-        <mat-icon>save</mat-icon>
-        Save changes
-      </button>
-      <button mat-flat-button
-              color="primary"
-              type="button"
-              [disabled]="isSaving"
-              (click)="save(true)">
-        <mat-spinner *ngIf="isSaving" diameter="18" class="homework-roster__saving-spinner"></mat-spinner>
-        <mat-icon *ngIf="!isSaving">notifications_active</mat-icon>
-        Save & Notify undone
-      </button>
+    <div class="nv-empty" *ngIf="!visibleRows.length">
+      <mat-icon>groups</mat-icon>
+      <h3>{{ rows.length ? 'No students in this view' : 'No students in this class' }}</h3>
+      <p *ngIf="rows.length">Pick another count above, or clear the search.</p>
+      <button type="button" class="nv-btn nv-btn--soft" *ngIf="rows.length" (click)="activeTab = 0; searchQuery = ''">Show everyone</button>
     </div>
-  </ng-container>
+
+    <ol class="hr-rows" *ngIf="visibleRows.length">
+      <li class="hr-row" *ngFor="let r of visibleRows; trackBy: trackByStudentId" [attr.data-s]="r.status">
+        <span class="hr-row__face" aria-hidden="true">{{ initials(r.fullName) }}</span>
+        <span class="hr-row__who">
+          <b>{{ r.fullName }}</b>
+          <small>
+            <ng-container *ngIf="r.rollNumber">Roll {{ r.rollNumber }}</ng-container>
+            <i class="hr-row__changed" *ngIf="isChanged(r)">Not saved</i>
+          </small>
+        </span>
+        <div class="hr-pick" role="group" [attr.aria-label]="'Homework of ' + r.fullName">
+          <button type="button" data-k="DONE" [attr.aria-pressed]="r.status === 'DONE'" (click)="setStatus(r, 'DONE')">
+            <mat-icon>check</mat-icon>Done
+          </button>
+          <button type="button" data-k="HALF" [attr.aria-pressed]="r.status === 'HALF'" (click)="setStatus(r, 'HALF')">
+            <mat-icon>contrast</mat-icon>Half
+          </button>
+          <button type="button" data-k="PENDING" [attr.aria-pressed]="r.status === 'PENDING'" (click)="setStatus(r, 'PENDING')">
+            <mat-icon>close</mat-icon>Not done
+          </button>
+        </div>
+        <input class="nv-input hr-row__remark" type="text" maxlength="200"
+               [placeholder]="r.status ? 'Add a remark (optional)' : 'Mark first, then add a remark'"
+               [attr.aria-label]="'Remark for ' + r.fullName" [(ngModel)]="r.remark" [disabled]="!r.status" />
+      </li>
+    </ol>
+  </section>
+
+  <!-- ── Save bar ── -->
+  <div class="hr-foot" *ngIf="!isLoading && rows.length">
+    <p class="hr-foot__state" [class.is-due]="changedCount || !markedCount" aria-live="polite">
+      <mat-icon>{{ changedCount || !markedCount ? 'edit_note' : 'cloud_done' }}</mat-icon>
+      <span *ngIf="changedCount">{{ changedCount }} {{ changedCount === 1 ? 'change' : 'changes' }} not saved</span>
+      <span *ngIf="!changedCount && !markedCount">Nobody marked yet</span>
+      <span *ngIf="!changedCount && markedCount">All saved</span>
+      <small class="hr-foot__left" *ngIf="markedCount && unmarkedCount">{{ unmarkedCount }} not marked</small>
+    </p>
+    <button type="button" class="nv-btn" [disabled]="!canSave" (click)="save(false)">
+      <mat-icon>save</mat-icon>Save changes
+    </button>
+    <button type="button" class="nv-btn nv-btn--primary" [disabled]="!canSave" (click)="save(true)"
+            matTooltip="Saves, then sends a reminder to every student marked Not done. Half done students are not reminded.">
+      <mat-spinner *ngIf="isSaving" diameter="16"></mat-spinner>
+      <mat-icon *ngIf="!isSaving">notifications_active</mat-icon>
+      Save &amp; remind not done
+      <span class="hr-foot__n" *ngIf="pendingCount">{{ pendingCount }}</span>
+    </button>
+  </div>
 </div>

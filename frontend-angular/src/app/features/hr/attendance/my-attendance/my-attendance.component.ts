@@ -1,16 +1,11 @@
 import { ChangeDetectorRef, Component, NgZone, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
-import { MatCardModule } from '@angular/material/card';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
-import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { ApiService } from '../../../../core/services/api.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import {
@@ -67,6 +62,26 @@ interface CalendarCell {
    *  hasn't acted on yet). Absent when the employee never asked
    *  for that day. */
   regRequestStatus?: 'PENDING' | 'AUTO_APPROVED' | 'APPROVED' | 'REJECTED';
+  /** Worked out once per rebuild so the template doesn't redo them on
+   *  every tick of the workday timer: the CSS classes, the tooltip and
+   *  the small second line under the date (IN time, "Absent", "Leave"). */
+  cls?: { [k: string]: boolean };
+  tip?: string;
+  note?: string;
+}
+
+/** What a day counts as in the month summary and the hours chart. */
+type DayTone = 'present' | 'late' | 'halfday' | 'absent' | 'leave' | 'holiday' | 'off' | 'none' | 'future';
+
+/** One bar of the "hours at work" chart — a day of the view month. */
+interface DayBar {
+  cell: CalendarCell;
+  tone: DayTone;
+  /** Hours between IN and OUT (or IN and now while the day runs). */
+  hours: number;
+  /** Bar height, 0–100, against the chart's top line. */
+  pct: number;
+  tip: string;
 }
 
 /**
@@ -92,9 +107,7 @@ interface CalendarCell {
   standalone: true,
   imports: [
     CommonModule,
-    MatCardModule, MatButtonModule, MatIconModule, MatChipsModule,
-    MatProgressSpinnerModule, MatTableModule, MatTooltipModule, MatSnackBarModule,
-    PageHeaderComponent,
+    MatIconModule, MatProgressSpinnerModule, MatTooltipModule, MatSnackBarModule,
   ],
   providers: [DatePipe],
   templateUrl: './my-attendance.component.html',
@@ -134,6 +147,19 @@ export class MyAttendanceComponent implements OnInit, OnDestroy {
    *  of the workday stopwatch. Invalidated when the month changes
    *  or when new rows arrive. */
   calendar: CalendarCell[] = [];
+  /** The weeks the month actually touches — what the grid draws. */
+  calendarView: CalendarCell[] = [];
+
+  /** Hours-at-work chart for the view month, one bar per day. Built
+   *  with the calendar. */
+  bars: DayBar[] = [];
+  /** Top line of the hours chart, in whole hours. */
+  barTop = 9;
+  /** Month counts the summary card shows next to the old five. */
+  facts = { leave: 0, holiday: 0, workingSoFar: 0, avgMinutes: 0, daysWithHours: 0 };
+
+  /** Regularization tab: which requests the list shows. */
+  regFilter: 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED' = 'ALL';
 
   /** Live "time on work" ticker — seconds elapsed between IN and
    *  either OUT (frozen) or now (running). */
@@ -312,8 +338,94 @@ export class MyAttendanceComponent implements OnInit, OnDestroy {
       d.setDate(last.getDate() + (cells.length - (leadingBlank + totalDays - 1)));
       cells.push(this.makeCell(d, false, undefined, undefined));
     }
+    for (const c of cells) {
+      c.cls = this.cellClass(c);
+      c.tip = this.cellTooltip(c);
+      c.note = this.cellNote(c, rowsById.get(c.iso));
+    }
     this.calendar = cells;
+    // Drop a last row that is all next-month days, so a 5-week month
+    // doesn't carry an empty row.
+    this.calendarView = cells.slice(0, Math.ceil((leadingBlank + totalDays) / 7) * 7);
+    this.buildMonthView(rowsById);
     this.cdr.markForCheck();
+  }
+
+  /** What a day counts as — same order of checks as cellClass, so the
+   *  chart, the summary and the calendar colours always agree. */
+  private toneOf(c: CalendarCell): DayTone {
+    if (c.status === 'ON_LEAVE') return 'leave';
+    if (c.status === 'ABSENT') return 'absent';
+    if (c.status === 'HALF_DAY') return 'halfday';
+    if (c.status && c.late) return 'late';
+    if (c.status === 'PRESENT' || c.status === 'LATE') return 'present';
+    if (c.isHoliday) return 'holiday';
+    if (c.isWeekOff) return 'off';
+    if (c.isFuture) return 'future';
+    return 'none';
+  }
+
+  /** Small second line inside a calendar day: the IN time on a punch
+   *  day, otherwise a word, so no day is told apart by colour alone. */
+  private cellNote(c: CalendarCell, row?: EmployeeAttendance): string {
+    if (!c.inCurrentMonth) return '';
+    switch (this.toneOf(c)) {
+      case 'leave':   return 'Leave';
+      case 'absent':  return 'Absent';
+      case 'holiday': return c.holidayName || 'Holiday';
+      case 'halfday': return 'Half day';
+      case 'present':
+      case 'late':    return row?.inTime ? this.shortTime(row.inTime) : '';
+      default:        return '';
+    }
+  }
+
+  /** Builds the hours chart and the extra month counts. */
+  private buildMonthView(rowsById: Map<string, EmployeeAttendance>): void {
+    const days = this.calendar.filter(c => c.inCurrentMonth);
+    const facts = { leave: 0, holiday: 0, workingSoFar: 0, avgMinutes: 0, daysWithHours: 0 };
+    let totalMinutes = 0;
+    const raw = days.map(c => {
+      const tone = this.toneOf(c);
+      const row = rowsById.get(c.iso);
+      let minutes = 0;
+      if (row?.inTime) {
+        const end = row.outTime
+          ? new Date(row.outTime).getTime()
+          : (c.isToday ? Date.now() : 0);
+        if (end) minutes = Math.max(0, Math.round((end - new Date(row.inTime).getTime()) / 60000));
+      }
+      if (tone === 'leave') facts.leave++;
+      if (tone === 'holiday') facts.holiday++;
+      if (!c.isFuture && tone !== 'off' && tone !== 'holiday') facts.workingSoFar++;
+      // Only finished days go into the average — today's running clock
+      // would pull it down.
+      if (minutes > 0 && row?.outTime) { totalMinutes += minutes; facts.daysWithHours++; }
+      return { c, tone, minutes };
+    });
+    facts.avgMinutes = facts.daysWithHours ? Math.round(totalMinutes / facts.daysWithHours) : 0;
+    const maxHours = Math.max(0, ...raw.map(r => r.minutes / 60));
+    this.barTop = Math.max(9, Math.ceil(maxHours));
+    this.bars = raw.map(({ c, tone, minutes }) => {
+      const hours = minutes / 60;
+      const label = c.date.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+      const what = minutes > 0 ? this.minutesLabel(minutes) : (c.note || this.toneWord(tone));
+      return {
+        cell: c, tone, hours,
+        pct: Math.min(100, (hours / this.barTop) * 100),
+        tip: what ? `${label} · ${what}` : label,
+      };
+    });
+    this.facts = facts;
+  }
+
+  private toneWord(t: DayTone): string {
+    switch (t) {
+      case 'off':    return 'Week off';
+      case 'future': return '';
+      case 'none':   return 'No attendance';
+      default:       return '';
+    }
   }
 
   private makeCell(d: Date, inCurrentMonth: boolean,
@@ -468,7 +580,10 @@ export class MyAttendanceComponent implements OnInit, OnDestroy {
     this.zone.runOutsideAngular(() => {
       this.tickerId = setInterval(() => {
         this.elapsedSeconds++;
-        this.cdr.markForCheck();
+        // The interval runs outside Angular, so markForCheck alone never
+        // redrew the page — the timer only moved when something else
+        // happened. Redraw just this page each second instead.
+        this.cdr.detectChanges();
       }, 1000);
     });
   }
@@ -512,9 +627,8 @@ export class MyAttendanceComponent implements OnInit, OnDestroy {
         isFuture: c.isFuture,
       },
       autoFocus: false,
-      panelClass: 'day-details-panel',
-      width: '100vw',
-      maxWidth: '100vw',
+      panelClass: ['nv-dialog-panel', 'dd-panel'],
+      width: '440px',
     });
     // Day-details dialog returns a signal string when the user picked
     // an action from its footer. Right now the only such action is
@@ -535,9 +649,8 @@ export class MyAttendanceComponent implements OnInit, OnDestroy {
     const ref = this.dialog.open(ApplyLeaveDialogComponent, {
       data: { startDate: dateIso, endDate: dateIso },
       autoFocus: false,
-      panelClass: 'apply-leave-dialog-panel',
-      width: '520px',
-      maxWidth: '95vw',
+      panelClass: ['nv-dialog-panel', 'al-panel'],
+      width: '600px',
     });
     ref.afterClosed().subscribe((submitted) => {
       if (submitted) {
@@ -566,9 +679,8 @@ export class MyAttendanceComponent implements OnInit, OnDestroy {
     }
     const ref = this.dialog.open(RegularizationDialogComponent, {
       autoFocus: false,
-      panelClass: 'regularization-dialog-panel',
-      width: '100vw',
-      maxWidth: '100vw',
+      panelClass: ['nv-dialog-panel', 'rd-panel'],
+      width: '640px',
     });
     ref.afterClosed().subscribe((submitted) => {
       if (submitted) {
@@ -657,6 +769,166 @@ export class MyAttendanceComponent implements OnInit, OnDestroy {
     if (!this.today.outTime) return 'logout';
     return 'verified';
   }
+
+  // ── Today card ──────────────────────────────
+
+  get todayLabel(): string {
+    return new Date().toLocaleDateString('en-IN',
+      { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+
+  get initial(): string {
+    return (this.welcomeName || '?').charAt(0).toUpperCase();
+  }
+
+  /** Where today's pieces sit on the time line, as % from the left:
+   *  hour marks, the worked stretch (IN → OUT, or IN → now while it
+   *  runs), the "now" marker and the school's late-after time. */
+  get dayLine(): {
+    ticks: { label: string; pos: number; edge: 'start' | 'end' | '' }[];
+    work: { left: number; width: number } | null;
+    now: number | null;
+    late: number | null;
+    lateLabel: string;
+  } {
+    const hoursOf = (d: Date) => d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+    const nowH = hoursOf(new Date());
+    const inH = this.today?.inTime ? hoursOf(new Date(this.today.inTime)) : null;
+    let endH: number | null = null;
+    if (inH != null) {
+      endH = this.today?.outTime
+        ? hoursOf(new Date(this.today.outTime))
+        : inH + this.elapsedSeconds / 3600;
+      endH = Math.min(24, Math.max(inH, endH));
+    }
+    const late = this.parseHm(this.settings?.lateThreshold);
+    const marks = [7, inH ?? 24, inH == null ? nowH : 24, late ?? 24];
+    const start = Math.max(0, Math.floor(Math.min(...marks)));
+    const end = Math.min(24, Math.ceil(Math.max(19, endH ?? 0, inH == null ? nowH : 0)));
+    const span = Math.max(1, end - start);
+    const pos = (h: number) => Math.max(0, Math.min(100, ((h - start) / span) * 100));
+    const ticks: { label: string; pos: number; edge: 'start' | 'end' | '' }[] = [];
+    for (let h = Math.ceil(start / 3) * 3; h <= end; h += 3) {
+      const p = pos(h);
+      ticks.push({ label: this.hourLabel(h), pos: p, edge: p < 4 ? 'start' : p > 96 ? 'end' : '' });
+    }
+    return {
+      ticks,
+      work: inH != null && endH != null
+        ? { left: pos(inH), width: Math.max(1, pos(endH) - pos(inH)) }
+        : null,
+      now: inH == null ? pos(nowH) : (this.isWorkRunning && endH != null ? pos(endH) : null),
+      late: late != null ? pos(late) : null,
+      lateLabel: late != null ? this.hmLabel(late) : '',
+    };
+  }
+
+  /** Days present out of the working days so far, 0–100. */
+  get presentRate(): number {
+    const base = this.facts.workingSoFar;
+    return base ? Math.min(100, Math.round((this.summary.present / base) * 100)) : 0;
+  }
+
+  private parseHm(hm?: string): number | null {
+    const m = /^(\d{1,2}):(\d{2})/.exec(hm || '');
+    return m ? +m[1] + +m[2] / 60 : null;
+  }
+
+  private hourLabel(h: number): string {
+    const hh = h % 12 || 12;
+    return `${hh} ${h % 24 < 12 ? 'AM' : 'PM'}`;
+  }
+
+  private hmLabel(h: number): string {
+    const hh = Math.floor(h);
+    const mm = Math.round((h - hh) * 60);
+    return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}`;
+  }
+
+  minutesLabel(min: number): string {
+    if (!min) return '0m';
+    const h = Math.floor(min / 60);
+    const m = min % 60;
+    return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
+  }
+
+  private shortTime(iso: string): string {
+    return new Date(iso).toLocaleTimeString('en-IN',
+      { hour: 'numeric', minute: '2-digit', hour12: true });
+  }
+
+  // ── Regularization list ─────────────────────
+
+  get regCounts(): { all: number; pending: number; approved: number; rejected: number } {
+    const n = { all: this.myRequests.length, pending: 0, approved: 0, rejected: 0 };
+    for (const r of this.myRequests) {
+      if (r.status === 'PENDING') n.pending++;
+      else if (r.status === 'REJECTED') n.rejected++;
+      else if (r.status === 'APPROVED' || r.status === 'AUTO_APPROVED') n.approved++;
+    }
+    return n;
+  }
+
+  get shownRequests(): RegularizationRequest[] {
+    const f = this.regFilter;
+    if (f === 'ALL') return this.myRequests;
+    return this.myRequests.filter(r => f === 'APPROVED'
+      ? (r.status === 'APPROVED' || r.status === 'AUTO_APPROVED')
+      : r.status === f);
+  }
+
+  /** Clicking the same count again shows every request. */
+  setRegFilter(f: 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'): void {
+    this.regFilter = this.regFilter === f ? 'ALL' : f;
+  }
+
+  reqTone(status: string): 'pending' | 'approved' | 'rejected' | '' {
+    switch (status) {
+      case 'PENDING':       return 'pending';
+      case 'APPROVED':
+      case 'AUTO_APPROVED': return 'approved';
+      case 'REJECTED':      return 'rejected';
+      default:              return '';
+    }
+  }
+
+  reqIcon(status: string): string {
+    switch (this.reqTone(status)) {
+      case 'pending':  return 'schedule';
+      case 'approved': return 'check';
+      case 'rejected': return 'close';
+      default:         return 'help_outline';
+    }
+  }
+
+  /** yyyy-MM-dd read as a local date (new Date(iso) would read it as
+   *  UTC midnight and can land on the day before). */
+  private localDate(iso: string): Date {
+    const [y, m, d] = (iso || '').split('-').map(Number);
+    return y ? new Date(y, (m || 1) - 1, d || 1) : new Date(NaN);
+  }
+
+  dayNum(iso: string): string { return String(this.localDate(iso).getDate() || ''); }
+
+  monShort(iso: string): string {
+    return this.localDate(iso).toLocaleDateString('en-IN', { month: 'short' });
+  }
+
+  wkShort(iso: string): string {
+    return this.localDate(iso).toLocaleDateString('en-IN', { weekday: 'short' });
+  }
+
+  formatWhen(iso?: string): string {
+    if (!iso) return '';
+    return new Date(iso).toLocaleString('en-IN', {
+      day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true,
+    });
+  }
+
+  trackCell = (_: number, c: CalendarCell) => c.iso;
+  trackBar = (_: number, b: DayBar) => b.cell.iso;
+  trackReq = (_: number, r: RegularizationRequest) => r.id;
+  trackTick = (_: number, t: { label: string }) => t.label;
 
   // ── Formatters ──────────────────────────────
 

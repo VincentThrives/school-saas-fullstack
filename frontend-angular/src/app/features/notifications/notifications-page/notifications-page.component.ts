@@ -1,58 +1,105 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, TemplateRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MatCardModule } from '@angular/material/card';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatButtonModule } from '@angular/material/button';
+import { RouterModule } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatRadioModule } from '@angular/material/radio';
-import { MatDividerModule } from '@angular/material/divider';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatChipsModule } from '@angular/material/chips';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationBusService } from '../../../core/services/notification-bus.service';
-import { SchoolClass, UserRole, Student, Teacher } from '../../../core/models';
+import { SchoolClass, UserRole } from '../../../core/models';
+import { initialsOf } from '../../../core/utils/sender-signature';
 import { PublishResultComponent } from '../publish-result/publish-result.component';
 import { StudentInboxComponent } from '../student-inbox/student-inbox.component';
+import {
+  ComposeDialogComponent, ComposeDraft, RecipientType,
+  applyTemplateTo, draftHasText, emptyDraft, setAudience,
+} from '../compose-dialog/compose-dialog.component';
+import { CHANNELS, COMPOSE_KINDS, NfDay, NfRow, agoOf, channelText, groupByDay, kindOf, toRow } from './nf-rows';
 
-type RecipientType = 'ALL' | 'ROLE' | 'CLASS' | 'INDIVIDUAL';
+type TabKey = 'inbox' | 'sent' | 'templates' | 'rules' | 'publish';
 
-interface Tab {
-  key: string;
-  label: string;
-  icon: string;
-  enabled: boolean;
+interface Tab { key: TabKey; label: string; icon: string; }
+
+interface TemplateForm { name: string; title: string; body: string; type: string; defaultChannel: string; }
+
+/** A filter chip above a list: All, Unread, or one kind of message. */
+interface FeedChip { key: string; label: string; icon: string; type: string | null; count: number; }
+
+/** The Inbox and the Sent list work the same way. */
+interface Feed {
+  kind: 'inbox' | 'sent';
+  list: any[];
+  rows: NfRow[];
+  days: NfDay[];
+  chips: FeedChip[];
+  filter: string;
+  query: string;
+  total: number;
+  page: number;
+  loading: boolean;
+  loadingMore: boolean;
+  failed: boolean;
+  /** The message opened in place. */
+  openId: string | null;
 }
 
+function newFeed(kind: 'inbox' | 'sent'): Feed {
+  return {
+    kind, list: [], rows: [], days: [], chips: [], filter: 'ALL', query: '',
+    total: 0, page: 0, loading: false, loadingMore: false, failed: false, openId: null,
+  };
+}
+
+const PAGE = 50;
+
+/** Shortcuts beside "Write a message": each opens the popup with who it goes to picked. */
+const QUICK: { key: string; label: string; icon: string }[] = [
+  { key: 'ALL', label: 'Everyone', icon: 'public' },
+  { key: UserRole.TEACHER, label: 'Teachers', icon: 'badge' },
+  { key: UserRole.PARENT, label: 'Parents', icon: 'family_restroom' },
+  { key: UserRole.STUDENT, label: 'Students', icon: 'school' },
+  { key: 'CLASS', label: 'A class', icon: 'groups' },
+  { key: 'INDIVIDUAL', label: 'Pick people', icon: 'person_search' },
+];
+
+/** Icon and colour for each automatic message. */
+const RULE_LOOK: Record<string, { icon: string; type: string }> = {
+  ABSENCE_ALERT: { icon: 'person_off', type: 'ATTENDANCE' },
+  FEE_DUE: { icon: 'payments', type: 'FEE' },
+  EXAM_REMINDER: { icon: 'assignment', type: 'EXAM' },
+  PTM_REMINDER: { icon: 'groups', type: 'ANNOUNCEMENT' },
+  LOW_ATTENDANCE: { icon: 'trending_down', type: 'ATTENDANCE' },
+  REPORT_CARD_READY: { icon: 'description', type: 'EXAM' },
+  TIMETABLE_CHANGE: { icon: 'schedule', type: 'GENERAL' },
+  HOLIDAY_DECLARED: { icon: 'beach_access', type: 'ANNOUNCEMENT' },
+};
+
+/**
+ * Notifications page for admin, principal and teacher (students get their own
+ * inbox, StudentInboxComponent). Inbox and Sent are lists you open in place;
+ * New message is a popup; Templates, Auto Rules and Publish Result keep their
+ * tabs. The same API calls as before, plus "mark all as read" and paging.
+ */
 @Component({
   selector: 'app-notifications-page',
   standalone: true,
   imports: [
     CommonModule,
     FormsModule,
-    MatCardModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatButtonModule,
+    RouterModule,
     MatIconModule,
-    MatCheckboxModule,
-    MatRadioModule,
-    MatDividerModule,
-    MatProgressSpinnerModule,
-    MatChipsModule,
+    MatSelectModule,
     MatSlideToggleModule,
     MatTooltipModule,
+    MatProgressSpinnerModule,
     MatSnackBarModule,
-    PageHeaderComponent,
+    MatDialogModule,
     PublishResultComponent,
     StudentInboxComponent,
   ],
@@ -62,131 +109,54 @@ interface Tab {
 export class NotificationsPageComponent implements OnInit {
   // Tabs are filtered by role in ngOnInit.
   tabs: Tab[] = [];
-  activeTab = 'inbox';
-  isAdminOrPrincipalOrTeacher = false; // can access Compose / Templates
-  /** Publish Result is admin-curated — only SCHOOL_ADMIN and PRINCIPAL
-   *  can fan out personalised exam results to a class and parents. */
+  activeTab: TabKey = 'inbox';
+  /** Can send messages: New message, Sent, Templates. */
+  isAdminOrPrincipalOrTeacher = false;
+  /** Auto Rules and Publish Result are for the school admin and principal (the server checks too). */
   isAdminOrPrincipal = false;
   /** Students get their own inbox page (StudentInboxComponent). */
   isStudentView = false;
 
-  // Inbox state
-  inbox: any[] = [];
-  isLoadingInbox = false;
-  /** When set, the inbox-detail popup is shown so the full title + body
-   *  are readable at a comfortable size. Click anywhere on a row to open. */
-  openedNotification: any = null;
+  readonly quick = QUICK;
+  readonly composeKinds = COMPOSE_KINDS;
+  readonly channelOptions = CHANNELS;
 
-  readonly typeOptions = [
-    { value: 'ANNOUNCEMENT', label: 'Announcement', icon: 'campaign'      },
-    { value: 'EXAM',         label: 'Exam',         icon: 'assignment'    },
-    { value: 'ATTENDANCE',   label: 'Attendance',   icon: 'event_note'    },
-    { value: 'HOMEWORK',     label: 'Home Work',    icon: 'menu_book'     },
-    { value: 'FEE',          label: 'Fee',          icon: 'payments'      },
-    { value: 'GENERAL',      label: 'General',      icon: 'info'          },
-    { value: 'ALERT',        label: 'Alert',        icon: 'warning'       },
-  ];
-
-  readonly roleOptions = [
-    { value: UserRole.TEACHER,  label: 'Teachers' },
-    { value: UserRole.STUDENT,  label: 'Students' },
-    { value: UserRole.PARENT,   label: 'Parents'  },
-    { value: UserRole.PRINCIPAL,label: 'Principals' },
-  ];
-
-  readonly priorityOptions = [
-    { value: 'NORMAL', label: 'Normal' },
-    { value: 'HIGH',   label: 'High'   },
-    { value: 'URGENT', label: 'Urgent' },
-  ];
-
-  // Form state
-  title = '';
-  body = '';
-  type = 'ANNOUNCEMENT';
-  priority = 'NORMAL'; // UI-only for now
-  recipientType: RecipientType = 'ALL';
-  recipientRole: string = UserRole.TEACHER;
-  recipientClassId = '';
-  recipientSectionId = '';
-  recipientUserIds: string[] = [];
-
-  /** Individual-users picker sub-mode. Blank = admin hasn't chosen
-   *  the source yet, so we show a small chooser instead of a giant
-   *  dropdown of everyone. */
-  individualPickerMode: '' | 'EMPLOYEE' | 'STUDENT' = '';
-
-  /** Employee dropdown state. Loaded lazily on entering Employee mode. */
-  pickerEmployees: Teacher[] = [];
-  pickerEmployeeSelectedId = '';
-
-  /** Student dropdown state — class + section filters drive which
-   *  students appear. Selected via the picker → chip flow. */
-  pickerClassId = '';
-  pickerSectionId = '';
-  pickerSections: { sectionId: string; name: string }[] = [];
-  pickerStudents: Student[] = [];
-  pickerStudentSelectedId = '';
-
-  isLoadingPicker = false;
-
-  /** Picked recipients — each becomes a chip below the dropdown so
-   *  the admin can see who they've queued, and remove individually.
-   *  These are the source of truth for the payload's recipientIds. */
-  selectedRecipients: Array<{ userId: string; label: string; kind: 'EMPLOYEE' | 'STUDENT' }> = [];
-
-  channelInApp = true;
-  channelEmail = false;
-
-  // Data
   classes: SchoolClass[] = [];
-  sections: { sectionId: string; name: string }[] = [];
-  isLoadingClasses = false;
-  isSending = false;
+  inbox = newFeed('inbox');
+  sent = newFeed('sent');
+  /** The same number the bell shows. */
+  unreadTotal = 0;
+  isMarkingAll = false;
 
-  // Templates
-  templates: any[] = [];
-  isLoadingTemplates = false;
-  templateEditorOpen = false;
-  editingTemplate: any = null;
-  templateForm = { name: '', title: '', body: '', type: 'ANNOUNCEMENT', defaultChannel: 'IN_APP' };
-  isSavingTemplate = false;
-  saveAsTemplateName = '';
+  /** What is typed in New message, kept while the popup is closed. */
+  draft: ComposeDraft = emptyDraft();
 
   constructor(
     private api: ApiService,
     private authService: AuthService,
     private notificationBus: NotificationBusService,
     private snackBar: MatSnackBar,
+    private dialog: MatDialog,
   ) {}
 
   ngOnInit(): void {
     const role = this.authService.currentRole;
     this.isAdminOrPrincipalOrTeacher =
-      role === UserRole.SCHOOL_ADMIN ||
-      role === UserRole.PRINCIPAL ||
-      role === UserRole.TEACHER;
-    this.isAdminOrPrincipal =
-      role === UserRole.SCHOOL_ADMIN || role === UserRole.PRINCIPAL;
+      role === UserRole.SCHOOL_ADMIN || role === UserRole.PRINCIPAL || role === UserRole.TEACHER;
+    this.isAdminOrPrincipal = role === UserRole.SCHOOL_ADMIN || role === UserRole.PRINCIPAL;
     this.isStudentView = role === UserRole.STUDENT;
     if (this.isStudentView) return; // the student inbox loads its own data
 
-    // Everyone can see Inbox. Admins/principals/teachers get Compose/etc.
-    // Publish Result is admin/principal only — sits between Auto Rules
-    // and History so the workflow reads left→right: write → automate →
-    // publish results → look back at what you sent.
+    // Order: read → look back at what you sent → reuse → automate → publish results.
     this.tabs = [
-      { key: 'inbox',     label: 'Inbox',     icon: 'inbox',     enabled: true },
+      { key: 'inbox', label: 'Inbox', icon: 'inbox' },
       ...(this.isAdminOrPrincipalOrTeacher ? [
-        { key: 'compose',   label: 'Compose',    icon: 'edit',      enabled: true },
-        { key: 'templates', label: 'Templates',  icon: 'bookmarks', enabled: true },
-        { key: 'rules',     label: 'Auto Rules', icon: 'bolt',      enabled: true },
+        { key: 'sent' as TabKey, label: 'Sent', icon: 'outbox' },
+        { key: 'templates' as TabKey, label: 'Templates', icon: 'bookmarks' },
+        { key: 'rules' as TabKey, label: 'Auto Rules', icon: 'bolt' },
       ] : []),
       ...(this.isAdminOrPrincipal ? [
-        { key: 'publish',   label: 'Publish Result', icon: 'campaign', enabled: true },
-      ] : []),
-      ...(this.isAdminOrPrincipalOrTeacher ? [
-        { key: 'history',   label: 'History',    icon: 'history',   enabled: true },
+        { key: 'publish' as TabKey, label: 'Publish Result', icon: 'campaign' },
       ] : []),
     ];
     this.activeTab = 'inbox';
@@ -195,192 +165,347 @@ export class NotificationsPageComponent implements OnInit {
     if (this.isAdminOrPrincipalOrTeacher) {
       this.loadClasses();
       this.loadTemplates();
-      this.loadRules();
-      this.loadHistory();
+      this.loadSent();
+      // Only the admin and principal may read the rules; for a teacher the server says no.
+      if (this.isAdminOrPrincipal) this.loadRules();
     }
   }
 
-  // ── Auto Rules ───────────────────────────────────────────────────
+  // ── Top of the page ───────────────────────────────────────────────
 
-  rules: any[] = [];
-  isLoadingRules = false;
-  isResettingRules = false;
-  readonly channelOptions = [
-    { value: 'IN_APP', label: 'In-app' },
-    { value: 'EMAIL',  label: 'Email' },
-    { value: 'BOTH',   label: 'In-app + Email' },
-  ];
-
-  loadRules(): void {
-    this.isLoadingRules = true;
-    this.api.getNotificationRules().subscribe({
-      next: (res) => {
-        this.rules = res?.data || [];
-        this.isLoadingRules = false;
-      },
-      error: () => { this.rules = []; this.isLoadingRules = false; },
-    });
+  get canCompose(): boolean {
+    return this.isAdminOrPrincipalOrTeacher;
   }
 
-  /** Save the current state of a rule (enabled/channel/template). */
-  saveRule(rule: any): void {
-    this.api.updateNotificationRule(rule.id, {
-      enabled: !!rule.enabled,
-      channel: rule.channel,
-      templateId: rule.templateId || null,
-    }).subscribe({
-      next: () => {
-        this.snackBar.open(
-          `${rule.name} ${rule.enabled ? 'enabled' : 'disabled'}`,
-          'Close', { duration: 2000 },
-        );
-      },
-      error: (err) => {
-        // Revert optimistic toggle on failure
-        rule.enabled = !rule.enabled;
-        this.snackBar.open(err?.error?.message || 'Failed to update rule', 'Close', { duration: 3000 });
-      },
-    });
+  /** "3 new for you · last message 2 h ago". */
+  get topLine(): string {
+    if (this.inbox.loading && !this.inbox.list.length) return 'Loading your messages…';
+    const last = this.inbox.rows.find((r) => !!r.at)?.at;
+    const when = last ? `last message ${agoOf(last)}` : '';
+    if (this.unreadTotal) return `${this.unreadTotal} new for you` + (when ? ` · ${when}` : '');
+    if (this.inbox.rows.length) return 'All caught up' + (when ? ` · ${when}` : '');
+    return this.canCompose ? 'Send messages to your school and read what comes in.' : 'Messages from school show up here.';
   }
 
-  /** Toggle switch change handler. */
-  onRuleToggle(rule: any): void {
-    this.saveRule(rule);
+  get myInitials(): string {
+    const u: any = this.authService.currentUser || {};
+    return initialsOf([u.firstName, u.lastName].filter(Boolean).join(' ')) || 'Me';
   }
 
-  // Rules reset dialog state
-  resetRulesDialogOpen = false;
-
-  /** Open the reset-confirmation dialog (actual reset runs after confirm). */
-  resetRules(): void {
-    this.resetRulesDialogOpen = true;
-  }
-  cancelResetRules(): void {
-    if (this.isResettingRules) return;
-    this.resetRulesDialogOpen = false;
-  }
-  confirmResetRules(): void {
-    this.resetRulesDialogOpen = false;
-    this.isResettingRules = true;
-    this.api.resetNotificationRules().subscribe({
-      next: (res) => {
-        this.rules = res?.data || [];
-        this.isResettingRules = false;
-        this.snackBar.open('Rules restored to defaults', 'Close', { duration: 2500 });
-      },
-      error: () => {
-        this.isResettingRules = false;
-        this.snackBar.open('Failed to reset rules', 'Close', { duration: 3000 });
-      },
-    });
+  get hasDraft(): boolean {
+    return draftHasText(this.draft);
   }
 
-  getTemplateNameById(id: string | undefined | null): string {
-    if (!id) return '—';
-    const t = this.templates.find((x) => x.templateId === id);
-    return t?.name || '—';
-  }
-
-  // ── History ─────────────────────────────────────────────────────
-
-  history: any[] = [];
-  isLoadingHistory = false;
-
-  loadHistory(): void {
-    this.isLoadingHistory = true;
-    this.api.getSentNotifications(0, 50).subscribe({
-      next: (res) => {
-        this.history = (res?.data as any)?.content || [];
-        this.isLoadingHistory = false;
-      },
-      error: () => { this.history = []; this.isLoadingHistory = false; },
-    });
-  }
-
-  /** Audience label for a single row in the History tab. */
-  historyAudienceLabel(n: any): string {
-    switch (n?.recipientType) {
-      case 'ALL':        return 'Everyone';
-      case 'ROLE':       return `Role: ${n.recipientRole}`;
-      case 'CLASS':      return 'Specific class';
-      case 'INDIVIDUAL': return `${(n.recipientIds || []).length} recipient(s)`;
-      default:           return '—';
+  /** The small number on a tab, or nothing. */
+  tabCount(key: TabKey): string {
+    switch (key) {
+      case 'inbox': return this.unreadTotal ? String(this.unreadTotal) : '';
+      case 'sent': return this.sent.total ? String(this.sent.total) : '';
+      case 'templates': return this.templates.length ? String(this.templates.length) : '';
+      case 'rules': return this.isAdminOrPrincipal && this.rules.length ? `${this.rulesOn} on` : '';
+      default: return '';
     }
   }
 
-  readCount(n: any): number {
-    return (n?.readBy || []).length;
+  selectTab(key: TabKey): void {
+    this.activeTab = key;
   }
 
-  // ── Inbox (everyone) ──────────────────────────────────────────────
+  /** Arrow keys move between tabs. */
+  tabKey(e: KeyboardEvent, i: number): void {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = this.tabs[(i + step + this.tabs.length) % this.tabs.length];
+    this.selectTab(next.key);
+    setTimeout(() => document.getElementById('nf-tab-' + next.key)?.focus());
+  }
+
+  // ── New message ───────────────────────────────────────────────────
+
+  /**
+   * Opens the New message popup. `fill` sets up the message first (a template,
+   * Forward, Send again or a shortcut); `note` says so at the top of the popup.
+   */
+  openCompose(fill?: (d: ComposeDraft) => void, note = ''): void {
+    if (!this.canCompose) return;
+    if (fill) fill(this.draft);
+    ComposeDialogComponent.open(this.dialog, {
+      draft: this.draft,
+      classes: this.classes,
+      templates: this.templates,
+      note,
+      templatesChanged: () => this.loadTemplates(),
+    }).subscribe((res) => {
+      if (res?.sent) {
+        this.draft = emptyDraft();
+        this.snackBar.open(`Sent to ${res.to}`, 'Close', { duration: 3000 });
+        this.loadSent();
+        this.loadInbox();
+        return;
+      }
+      if (this.hasDraft) {
+        this.snackBar.open('Your message is kept. Finish it any time.', 'Open', { duration: 4000 })
+          .onAction().subscribe(() => this.openCompose());
+      }
+    });
+  }
+
+  /** Throws the draft away; Undo on the note brings it back. */
+  discardDraft(): void {
+    const kept = this.draft;
+    this.draft = emptyDraft();
+    this.snackBar.open('Draft discarded', 'Undo', { duration: 5000 })
+      .onAction().subscribe(() => { this.draft = kept; });
+  }
+
+  quickTo(key: string): void {
+    this.openCompose((d) => {
+      if (key === 'ALL' || key === 'CLASS' || key === 'INDIVIDUAL') {
+        setAudience(d, key as RecipientType);
+      } else {
+        setAudience(d, 'ROLE');
+        d.recipientRole = key;
+      }
+    });
+  }
+
+  /** Inbox: send the same message on to others. */
+  forward(r: NfRow): void {
+    this.openCompose((d) => {
+      d.title = r.title;
+      d.body = r.text;
+      d.type = r.n?.type || 'GENERAL';
+    }, `Forwarding "${r.title}". Pick who gets it.`);
+  }
+
+  /** Sent: the same message to the same people again. */
+  sendAgain(r: NfRow): void {
+    const n = r.n || {};
+    this.openCompose((d) => {
+      d.title = r.title;
+      d.body = r.text;
+      d.type = n.type || 'GENERAL';
+      // Email is switched off for now, so it goes in-app only. To bring it back:
+      // d.channelInApp = n.channel !== 'EMAIL';
+      // d.channelEmail = n.channel === 'EMAIL' || n.channel === 'BOTH';
+      d.channelInApp = true;
+      d.channelEmail = false;
+      const type: RecipientType = ['ALL', 'ROLE', 'CLASS', 'INDIVIDUAL'].includes(n.recipientType) ? n.recipientType : 'ALL';
+      setAudience(d, type);
+      if (type === 'ROLE' && n.recipientRole) d.recipientRole = n.recipientRole;
+      if (type === 'CLASS') {
+        d.recipientClassId = n.recipientClassId || '';
+        d.recipientSectionId = n.recipientSectionId || '';
+      }
+    }, n.recipientType === 'INDIVIDUAL'
+      ? `Sending "${r.title}" again. Pick the people again.`
+      : `Sending "${r.title}" again to ${r.to}.`);
+  }
+
+  // ── Inbox and Sent ────────────────────────────────────────────────
+
+  private get myId(): string {
+    return this.authService.currentUser?.userId || '';
+  }
 
   loadInbox(): void {
-    this.isLoadingInbox = true;
-    this.api.getNotifications(0, 50).subscribe({
+    this.loadFeed(this.inbox);
+    this.loadUnread();
+  }
+
+  loadSent(): void {
+    this.loadFeed(this.sent);
+  }
+
+  reload(f: Feed): void {
+    if (f.kind === 'inbox') this.loadInbox(); else this.loadSent();
+  }
+
+  private request(f: Feed, page: number) {
+    return f.kind === 'inbox' ? this.api.getNotifications(page, PAGE) : this.api.getSentNotifications(page, PAGE);
+  }
+
+  private loadFeed(f: Feed): void {
+    f.loading = true;
+    f.failed = false;
+    this.request(f, 0).subscribe({
       next: (res) => {
-        this.inbox = (res?.data as any)?.content || [];
-        this.isLoadingInbox = false;
+        const d: any = res?.data;
+        f.list = d?.content || [];
+        f.total = d?.totalElements ?? f.list.length;
+        f.page = 0;
+        f.loading = false;
+        this.build(f, true);
       },
       error: () => {
-        this.inbox = [];
-        this.isLoadingInbox = false;
+        f.loading = false;
+        f.failed = true;
+        this.build(f, true);
       },
     });
   }
 
-  /** Open the detail popup AND mark the row read. The inbox-item row
-   *  uses the small "campaign" card style for scanning; clicking opens
-   *  the full title + body in a comfortable-size dialog. */
-  openNotification(n: any): void {
-    this.openedNotification = n;
-    this.markNotificationRead(n);
+  hasMore(f: Feed): boolean {
+    return f.total > f.list.length;
   }
 
-  closeNotification(): void {
-    this.openedNotification = null;
+  /** Next page of older messages, added under the ones already shown. */
+  loadOlder(f: Feed): void {
+    if (f.loadingMore || !this.hasMore(f)) return;
+    f.loadingMore = true;
+    const next = f.page + 1;
+    this.request(f, next).subscribe({
+      next: (res) => {
+        const d: any = res?.data;
+        const more: any[] = d?.content || [];
+        const seen = new Set(f.list.map((n) => n.notificationId));
+        f.list = [...f.list, ...more.filter((n) => !seen.has(n.notificationId))];
+        f.page = next;
+        f.total = more.length ? (d?.totalElements ?? f.total) : f.list.length;
+        f.loadingMore = false;
+        this.build(f);
+      },
+      error: () => {
+        f.loadingMore = false;
+        this.snackBar.open('Could not load older messages. Try again.', 'Close', { duration: 3000 });
+      },
+    });
   }
 
-  iconForType(type: string | undefined): string {
-    switch (type) {
-      case 'EXAM': return 'assignment';
-      case 'ATTENDANCE': return 'event_note';
-      case 'FEE': return 'payments';
-      case 'ALERT': return 'warning';
-      case 'ANNOUNCEMENT': return 'campaign';
-      case 'HOMEWORK': return 'menu_book';
-      default: return 'info';
-    }
+  private loadUnread(): void {
+    this.api.getUnreadNotificationCount().subscribe({
+      next: (res) => { this.unreadTotal = Number(res?.data) || 0; },
+      error: () => { this.unreadTotal = this.inbox.rows.filter((r) => r.unread).length; },
+    });
   }
 
-  markNotificationRead(n: any): void {
-    if (!n?.notificationId) return;
-    const myId = this.authService.currentUser?.userId || '';
-    if (n.readBy && myId && n.readBy.includes(myId)) return;
-    this.api.markNotificationRead(n.notificationId).subscribe({
+  /** Works out every row. `fresh` reads read/unread from the server again. */
+  private build(f: Feed, fresh = false): void {
+    const known = new Map(f.rows.map((r) => [r.id, r.unread]));
+    f.rows = f.list.map((n) => {
+      const r = toRow(n, this.classes, this.myId, f.kind === 'inbox');
+      if (!fresh && known.has(r.id)) r.unread = r.unread && known.get(r.id)!;
+      return r;
+    });
+    if (f.openId && !f.rows.some((r) => r.id === f.openId)) f.openId = null;
+    this.recount(f);
+    this.regroup(f);
+  }
+
+  /** Chips: All, Unread (inbox), then each kind there is, urgent first. */
+  private recount(f: Feed): void {
+    const by = new Map<string, number>();
+    for (const r of f.rows) by.set(r.kind.type, (by.get(r.kind.type) || 0) + 1);
+    const chips: FeedChip[] = [{ key: 'ALL', label: 'All', icon: '', type: null, count: f.rows.length }];
+    if (f.kind === 'inbox') chips.push({ key: 'UNREAD', label: 'Unread', icon: 'mark_email_unread', type: null, count: f.rows.filter((r) => r.unread).length });
+    for (const [type, count] of by) chips.push({ key: type, label: kindOf(type).label, icon: kindOf(type).icon, type, count });
+    // Kinds in the same fixed order as everywhere else; All and Unread stay first.
+    const order = ['ALERT', 'HOMEWORK', 'EXAM', 'ATTENDANCE', 'FEE', 'ANNOUNCEMENT', 'GENERAL'];
+    chips.sort((a, b) => (a.type ? order.indexOf(a.type) + 2 : a.key === 'ALL' ? 0 : 1) - (b.type ? order.indexOf(b.type) + 2 : b.key === 'ALL' ? 0 : 1));
+    f.chips = chips;
+    // A kind that is no longer in the list falls back to All.
+    if (!chips.some((c) => c.key === f.filter)) f.filter = 'ALL';
+  }
+
+  regroup(f: Feed): void {
+    const q = f.query.trim().toLowerCase();
+    const rows = f.rows.filter((r) =>
+      (f.filter === 'ALL' || (f.filter === 'UNREAD' ? r.unread : r.kind.type === f.filter))
+      && (!q || q.split(/\s+/).every((w) => r.hay.includes(w))));
+    f.days = groupByDay(rows);
+  }
+
+  setFilter(f: Feed, key: string): void {
+    f.filter = key;
+    this.regroup(f);
+  }
+
+  clearFilters(f: Feed): void {
+    f.filter = 'ALL';
+    f.query = '';
+    this.regroup(f);
+  }
+
+  /** Opens a message in place; opening one in the inbox marks it read, as before. */
+  toggleRow(f: Feed, r: NfRow): void {
+    f.openId = f.openId === r.id ? null : r.id;
+    if (f.kind === 'inbox' && f.openId === r.id) this.markRead(r);
+  }
+
+  private markRead(r: NfRow): void {
+    if (!r.unread || !r.id) return;
+    const myId = this.myId;
+    r.unread = false;
+    // Only the counts change; under Unread the row stays until the filter changes.
+    this.recount(this.inbox);
+    this.api.markNotificationRead(r.id).subscribe({
       next: () => {
-        n.readBy = [...(n.readBy || []), myId];
-        // Tell the header bell to re-fetch its unread count instantly.
+        r.n.readBy = [...(r.n.readBy || []), myId];
+        this.unreadTotal = Math.max(0, this.unreadTotal - 1);
+        // Tell the header bell to fetch its count again.
         this.notificationBus.emitRefresh();
       },
+      error: () => {
+        r.unread = true;
+        this.recount(this.inbox);
+      },
     });
   }
 
-  isUnread(n: any): boolean {
-    const myId = this.authService.currentUser?.userId || '';
-    return !(n?.readBy || []).includes(myId);
-  }
-
-  formatSentAt(iso: string | undefined): string {
-    if (!iso) return '';
-    const d = new Date(iso);
-    if (isNaN(d.getTime())) return '';
-    return d.toLocaleString(undefined, {
-      day: '2-digit', month: 'short', year: 'numeric',
-      hour: '2-digit', minute: '2-digit',
+  markAllRead(): void {
+    if (this.isMarkingAll || !this.unreadTotal) return;
+    this.isMarkingAll = true;
+    const myId = this.myId;
+    this.api.markAllNotificationsRead().subscribe({
+      next: () => {
+        for (const n of this.inbox.list) {
+          if (!(n.readBy || []).includes(myId)) n.readBy = [...(n.readBy || []), myId];
+        }
+        this.inbox.rows.forEach((r) => (r.unread = false));
+        this.unreadTotal = 0;
+        this.isMarkingAll = false;
+        this.recount(this.inbox);
+        this.regroup(this.inbox);
+        this.notificationBus.emitRefresh();
+        this.snackBar.open('All messages marked as read', 'Close', { duration: 2500 });
+      },
+      error: () => {
+        this.isMarkingAll = false;
+        this.snackBar.open('Could not mark them as read. Try again.', 'Close', { duration: 3000 });
+      },
     });
   }
 
-  // ── Templates ──────────────────────────────────────────────
+  trackDay(_: number, d: NfDay): string { return d.key; }
+  trackRow(_: number, r: NfRow): string { return r.id; }
+  trackChip(_: number, c: FeedChip): string { return c.key; }
+
+  // ── Classes (for "1st · A" and the popup) ─────────────────────────
+
+  loadClasses(): void {
+    this.api.getClasses().subscribe({
+      next: (res) => {
+        this.classes = Array.isArray(res.data) ? res.data : [];
+        // Rows that went to a class can now say which one.
+        this.build(this.inbox);
+        this.build(this.sent);
+      },
+      error: () => {},
+    });
+  }
+
+  // ── Templates ─────────────────────────────────────────────────────
+
+  templates: any[] = [];
+  shownTemplates: any[] = [];
+  templateQuery = '';
+  isLoadingTemplates = false;
+  editingTemplate: any = null;
+  templateForm: TemplateForm = { name: '', title: '', body: '', type: 'ANNOUNCEMENT', defaultChannel: 'IN_APP' };
+  isSavingTemplate = false;
+  @ViewChild('templateEditor') private templateEditorTpl?: TemplateRef<unknown>;
+  private templateEditorRef: MatDialogRef<unknown> | null = null;
 
   loadTemplates(): void {
     this.isLoadingTemplates = true;
@@ -388,15 +513,30 @@ export class NotificationsPageComponent implements OnInit {
       next: (res) => {
         this.templates = res?.data || [];
         this.isLoadingTemplates = false;
+        this.filterTemplates();
       },
       error: () => { this.isLoadingTemplates = false; },
     });
   }
 
-  openNewTemplate(): void {
+  filterTemplates(): void {
+    const q = this.templateQuery.trim().toLowerCase();
+    this.shownTemplates = !q ? this.templates
+      : this.templates.filter((t) => [t.name, t.title, t.body].join(' ').toLowerCase().includes(q));
+  }
+
+  kindOf(type: string) { return kindOf(type); }
+  channelText(code: string) { return channelText(code); }
+
+  /** Fills New message with the template and opens it. */
+  useTemplate(t: any): void {
+    this.openCompose((d) => applyTemplateTo(d, t), `Started from the template "${t.name}".`);
+  }
+
+  openNewTemplate(prefill?: Partial<TemplateForm>): void {
     this.editingTemplate = null;
-    this.templateForm = { name: '', title: '', body: '', type: 'ANNOUNCEMENT', defaultChannel: 'IN_APP' };
-    this.templateEditorOpen = true;
+    this.templateForm = { name: '', title: '', body: '', type: 'ANNOUNCEMENT', defaultChannel: 'IN_APP', ...prefill };
+    this.openTemplateEditor();
   }
 
   openEditTemplate(t: any): void {
@@ -408,29 +548,52 @@ export class NotificationsPageComponent implements OnInit {
       type: t.type || 'ANNOUNCEMENT',
       defaultChannel: t.defaultChannel || 'IN_APP',
     };
-    this.templateEditorOpen = true;
+    this.openTemplateEditor();
+  }
+
+  /** Sent: keep a message as a template. */
+  saveSentAsTemplate(r: NfRow): void {
+    this.openNewTemplate({ name: r.title.slice(0, 80), title: r.title.slice(0, 100), body: r.text.slice(0, 1000), type: r.n?.type || 'ANNOUNCEMENT', defaultChannel: r.n?.channel || 'IN_APP' });
+  }
+
+  private openTemplateEditor(): void {
+    if (!this.templateEditorTpl || this.templateEditorRef) return;
+    this.templateEditorRef = this.dialog.open(this.templateEditorTpl, {
+      width: '560px',
+      maxWidth: '96vw',
+      panelClass: ['nv-dialog-panel'],
+      ariaLabelledBy: 'nf-te-title',
+      autoFocus: 'first-tabbable',
+    });
+    this.templateEditorRef.afterClosed().subscribe(() => {
+      this.templateEditorRef = null;
+      this.editingTemplate = null;
+    });
   }
 
   closeTemplateEditor(): void {
-    this.templateEditorOpen = false;
-    this.editingTemplate = null;
+    if (!this.isSavingTemplate) this.templateEditorRef?.close();
+  }
+
+  get templateReady(): boolean {
+    const f = this.templateForm;
+    return !!(f.name.trim() && f.title.trim() && f.body.trim());
   }
 
   saveTemplate(): void {
-    if (!this.templateForm.name.trim() || !this.templateForm.title.trim() || !this.templateForm.body.trim()) return;
+    if (!this.templateReady || this.isSavingTemplate) return;
     this.isSavingTemplate = true;
-
     const payload = { ...this.templateForm };
-    const request$ = this.editingTemplate
-      ? this.api.updateNotificationTemplate(this.editingTemplate.templateId, payload)
+    const editing = this.editingTemplate;
+    const request$ = editing
+      ? this.api.updateNotificationTemplate(editing.templateId, payload)
       : this.api.createNotificationTemplate(payload);
 
     request$.subscribe({
       next: () => {
         this.isSavingTemplate = false;
-        this.snackBar.open(this.editingTemplate ? 'Template updated' : 'Template created', 'Close', { duration: 3000 });
-        this.templateEditorOpen = false;
-        this.editingTemplate = null;
+        this.snackBar.open(editing ? 'Template updated' : 'Template created', 'Close', { duration: 3000 });
+        this.templateEditorRef?.close();
         this.loadTemplates();
       },
       error: (err) => {
@@ -440,12 +603,11 @@ export class NotificationsPageComponent implements OnInit {
     });
   }
 
-  // ── Template delete confirmation (uses the shared global .delete-overlay styles) ──
+  // Template delete confirmation (uses the shared global .delete-overlay styles).
   deleteDialogOpen = false;
   templateToDelete: any = null;
   isDeletingTemplate = false;
 
-  /** Opens the confirmation dialog. */
   deleteTemplate(t: any): void {
     if (!t?.templateId) return;
     this.templateToDelete = t;
@@ -477,318 +639,96 @@ export class NotificationsPageComponent implements OnInit {
     });
   }
 
-  applyTemplate(t: any): void {
-    this.title = t.title || '';
-    this.body = t.body || '';
-    this.type = t.type || 'ANNOUNCEMENT';
-    // Map default channel onto checkboxes
-    const ch = t.defaultChannel || 'IN_APP';
-    this.channelInApp = ch === 'IN_APP' || ch === 'BOTH';
-    this.channelEmail = ch === 'EMAIL' || ch === 'BOTH';
-    this.activeTab = 'compose';
-    this.snackBar.open(`Template "${t.name}" applied`, 'Close', { duration: 2500 });
+  trackTemplate(_: number, t: any): string { return t.templateId; }
+
+  // ── Auto Rules (admin and principal) ──────────────────────────────
+
+  rules: any[] = [];
+  isLoadingRules = false;
+  rulesFailed = false;
+  isResettingRules = false;
+  resetRulesDialogOpen = false;
+
+  loadRules(): void {
+    this.isLoadingRules = true;
+    this.rulesFailed = false;
+    this.api.getNotificationRules().subscribe({
+      next: (res) => {
+        this.rules = res?.data || [];
+        this.isLoadingRules = false;
+      },
+      error: () => { this.rules = []; this.isLoadingRules = false; this.rulesFailed = true; },
+    });
   }
 
-  saveCurrentComposeAsTemplate(): void {
-    const name = (this.saveAsTemplateName || this.title || '').trim();
-    if (!name || !this.title.trim() || !this.body.trim()) {
-      this.snackBar.open('Enter a name, title, and body before saving', 'Close', { duration: 3000 });
-      return;
-    }
-    this.api.createNotificationTemplate({
-      name,
-      title: this.title.trim(),
-      body: this.body.trim(),
-      type: this.type,
-      defaultChannel: this.channelCode,
+  get rulesOn(): number {
+    return this.rules.filter((r) => r.enabled).length;
+  }
+
+  ruleLook(r: any): { icon: string; type: string } {
+    return RULE_LOOK[r?.ruleKey] || { icon: 'bolt', type: 'GENERAL' };
+  }
+
+  /**
+   * Turns a rule on or off, or changes its channel or message. The page
+   * changes at once; if the server says no, the rule goes back as it was.
+   */
+  changeRule(rule: any, patch: { enabled?: boolean; channel?: string; templateId?: string | null }): void {
+    const before = { enabled: rule.enabled, channel: rule.channel, templateId: rule.templateId };
+    Object.assign(rule, patch);
+    this.api.updateNotificationRule(rule.id, {
+      enabled: !!rule.enabled,
+      channel: rule.channel,
+      templateId: rule.templateId || null,
     }).subscribe({
       next: () => {
-        this.snackBar.open(`Template "${name}" saved`, 'Close', { duration: 3000 });
-        this.saveAsTemplateName = '';
-        this.loadTemplates();
+        const msg = 'enabled' in patch ? `${rule.name} ${rule.enabled ? 'enabled' : 'disabled'}` : `${rule.name} saved`;
+        this.snackBar.open(msg, 'Close', { duration: 2000 });
       },
       error: (err) => {
-        this.snackBar.open(err?.error?.message || 'Failed to save template', 'Close', { duration: 3000 });
+        Object.assign(rule, before);
+        this.snackBar.open(err?.error?.message || 'Failed to update rule', 'Close', { duration: 3000 });
       },
     });
   }
 
-  loadClasses(): void {
-    this.isLoadingClasses = true;
-    this.api.getClasses().subscribe({
+  /** "Last sent yesterday". */
+  ruleLast(r: any): string {
+    const at = r?.lastFiredAt ? new Date(r.lastFiredAt) : null;
+    return at && !isNaN(at.getTime()) ? `Last sent ${agoOf(at)}` : '';
+  }
+
+  getTemplateNameById(id: string | undefined | null): string {
+    if (!id) return '';
+    return this.templates.find((x) => x.templateId === id)?.name || '';
+  }
+
+  /** Opens the reset confirmation (the reset runs after Yes). */
+  resetRules(): void {
+    this.resetRulesDialogOpen = true;
+  }
+
+  cancelResetRules(): void {
+    if (this.isResettingRules) return;
+    this.resetRulesDialogOpen = false;
+  }
+
+  confirmResetRules(): void {
+    this.resetRulesDialogOpen = false;
+    this.isResettingRules = true;
+    this.api.resetNotificationRules().subscribe({
       next: (res) => {
-        this.classes = Array.isArray(res.data) ? res.data : [];
-        this.isLoadingClasses = false;
+        this.rules = res?.data || [];
+        this.isResettingRules = false;
+        this.snackBar.open('Rules restored to defaults', 'Close', { duration: 2500 });
       },
-      error: () => { this.isLoadingClasses = false; },
-    });
-  }
-
-  selectTab(tab: Tab): void {
-    if (!tab.enabled) {
-      this.snackBar.open(`${tab.label} tab coming soon`, 'Close', { duration: 2000 });
-      return;
-    }
-    this.activeTab = tab.key;
-  }
-
-  onRecipientTypeChange(): void {
-    this.recipientClassId = '';
-    this.recipientSectionId = '';
-    this.sections = [];
-    this.recipientUserIds = [];
-    this.resetIndividualPicker();
-  }
-
-  // ── Individual users picker (Employee / Student) ──────────────
-
-  /** Reset all sub-picker state so switching audience away from
-   *  Individual doesn't leave stale employee/student picks around. */
-  private resetIndividualPicker(): void {
-    this.individualPickerMode = '';
-    this.pickerEmployees = [];
-    this.pickerEmployeeSelectedId = '';
-    this.pickerClassId = '';
-    this.pickerSectionId = '';
-    this.pickerSections = [];
-    this.pickerStudents = [];
-    this.pickerStudentSelectedId = '';
-    this.selectedRecipients = [];
-  }
-
-  onIndividualModeChange(): void {
-    // Switching source clears the picker inputs (previously-added
-    // chips stay — admin can mix employees + students in one send).
-    this.pickerEmployeeSelectedId = '';
-    this.pickerClassId = '';
-    this.pickerSectionId = '';
-    this.pickerSections = [];
-    this.pickerStudents = [];
-    this.pickerStudentSelectedId = '';
-    if (this.individualPickerMode === 'EMPLOYEE') this.loadPickerEmployees();
-  }
-
-  loadPickerEmployees(): void {
-    if (this.pickerEmployees.length > 0) return;   // already cached
-    this.isLoadingPicker = true;
-    // Large page — schools rarely have > a few hundred employees
-    // and we want one shot at loading rather than pagination inside
-    // a dropdown.
-    this.api.getTeachers(0, 500).subscribe({
-      next: (res) => {
-        this.pickerEmployees = ((res?.data as any)?.content || [])
-            .filter((e: Teacher) => !!e.userId);
-        this.pickerEmployees.sort((a, b) =>
-            this.employeeLabel(a).localeCompare(this.employeeLabel(b),
-                undefined, { sensitivity: 'base' }));
-        this.isLoadingPicker = false;
-      },
-      error: () => { this.pickerEmployees = []; this.isLoadingPicker = false; },
-    });
-  }
-
-  onPickerClassChange(): void {
-    const cls = this.classes.find(c => c.classId === this.pickerClassId);
-    this.pickerSections = (cls?.sections || []).map(s => ({
-      sectionId: (s as any).sectionId || '', name: s.name,
-    }));
-    this.pickerSectionId = '';
-    this.pickerStudents = [];
-    this.pickerStudentSelectedId = '';
-    this.loadPickerStudents();
-  }
-
-  onPickerSectionChange(): void {
-    this.pickerStudentSelectedId = '';
-    this.loadPickerStudents();
-  }
-
-  loadPickerStudents(): void {
-    if (!this.pickerClassId) { this.pickerStudents = []; return; }
-    this.isLoadingPicker = true;
-    this.api.getStudents(0, 1000, {
-      classId: this.pickerClassId,
-      sectionId: this.pickerSectionId || undefined,
-    }).subscribe({
-      next: (res) => {
-        this.pickerStudents = ((res?.data as any)?.content || [])
-            .filter((s: Student) => !!s.userId);
-        this.pickerStudents.sort((a, b) =>
-            this.studentLabel(a).localeCompare(this.studentLabel(b),
-                undefined, { sensitivity: 'base' }));
-        this.isLoadingPicker = false;
-      },
-      error: () => { this.pickerStudents = []; this.isLoadingPicker = false; },
-    });
-  }
-
-  addPickedEmployee(): void {
-    const uid = this.pickerEmployeeSelectedId;
-    if (!uid) return;
-    if (this.selectedRecipients.some(r => r.userId === uid)) {
-      this.pickerEmployeeSelectedId = '';
-      return;
-    }
-    const t = this.pickerEmployees.find(e => e.userId === uid);
-    if (!t) return;
-    this.selectedRecipients.push({
-      userId: uid, label: this.employeeLabel(t), kind: 'EMPLOYEE',
-    });
-    this.pickerEmployeeSelectedId = '';   // ready for next pick
-  }
-
-  addPickedStudent(): void {
-    const uid = this.pickerStudentSelectedId;
-    if (!uid) return;
-    if (this.selectedRecipients.some(r => r.userId === uid)) {
-      this.pickerStudentSelectedId = '';
-      return;
-    }
-    const s = this.pickerStudents.find(x => x.userId === uid);
-    if (!s) return;
-    this.selectedRecipients.push({
-      userId: uid, label: this.studentLabel(s), kind: 'STUDENT',
-    });
-    this.pickerStudentSelectedId = '';
-  }
-
-  removeRecipient(userId: string): void {
-    this.selectedRecipients = this.selectedRecipients.filter(r => r.userId !== userId);
-  }
-
-  employeeLabel(t: Teacher): string {
-    const name = [t.firstName, t.lastName].filter(Boolean).join(' ').trim() || t.employeeId || 'Employee';
-    const role = t.employeeRole ? ` · ${t.employeeRole.replace(/_/g, ' ').toLowerCase()}` : '';
-    return `${name}${role}`;
-  }
-
-  studentLabel(s: Student): string {
-    const name = [s.firstName, s.lastName].filter(Boolean).join(' ').trim() || s.admissionNumber || 'Student';
-    const roll = s.rollNumber ? ` · #${s.rollNumber}` : '';
-    return `${name}${roll}`;
-  }
-
-  onClassChange(): void {
-    const cls = this.classes.find(c => c.classId === this.recipientClassId);
-    this.sections = (cls?.sections || []).map(s => ({ sectionId: (s as any).sectionId || '', name: s.name }));
-    this.recipientSectionId = '';
-  }
-
-  get audienceLabel(): string {
-    switch (this.recipientType) {
-      case 'ALL':
-        return 'Everyone in the school';
-      case 'ROLE':
-        const r = this.roleOptions.find(o => o.value === this.recipientRole);
-        return r ? `All ${r.label.toLowerCase()}` : 'Specific role';
-      case 'CLASS':
-        const cls = this.classes.find(c => c.classId === this.recipientClassId);
-        const sec = this.sections.find(s => s.sectionId === this.recipientSectionId);
-        if (!cls) return 'Specific class';
-        return sec ? `${cls.name} · ${sec.name}` : cls.name;
-      case 'INDIVIDUAL':
-        return this.selectedRecipients.length
-            ? `${this.selectedRecipients.length} user(s)`
-            : 'Specific users';
-    }
-  }
-
-  get channelLabel(): string {
-    const ch: string[] = [];
-    if (this.channelInApp) ch.push('In-app');
-    if (this.channelEmail) ch.push('Email');
-    return ch.length ? ch.join(' + ') : 'No channel selected';
-  }
-
-  get canSend(): boolean {
-    if (!this.title.trim() || !this.body.trim()) return false;
-    if (!this.channelInApp && !this.channelEmail) return false;
-    if (this.recipientType === 'CLASS' && !this.recipientClassId) return false;
-    if (this.recipientType === 'INDIVIDUAL' && this.selectedRecipients.length === 0) return false;
-    return true;
-  }
-
-  get channelCode(): string {
-    if (this.channelInApp && this.channelEmail) return 'BOTH';
-    if (this.channelEmail) return 'EMAIL';
-    return 'IN_APP';
-  }
-
-  clearForm(): void {
-    this.title = '';
-    this.body = '';
-    this.type = 'ANNOUNCEMENT';
-    this.priority = 'NORMAL';
-    this.recipientType = 'ALL';
-    this.recipientRole = UserRole.TEACHER;
-    this.recipientClassId = '';
-    this.recipientSectionId = '';
-    this.sections = [];
-    this.recipientUserIds = [];
-    this.resetIndividualPicker();
-    this.channelInApp = true;
-    this.channelEmail = false;
-  }
-
-  // ── Send-now confirmation popup ───────────────────────────────────
-  // Open a recap dialog before firing — avoids accidental school-wide
-  // broadcasts and gives the sender one last look at title + body +
-  // audience before commit.
-  confirmDialogOpen = false;
-
-  /** Bound to the "Send now" button. Validates first, then opens the
-   *  confirmation popup. Actual dispatch happens in {@link sendNow}
-   *  when the user clicks Confirm in the popup. */
-  openSendConfirm(): void {
-    if (!this.canSend) return;
-    this.confirmDialogOpen = true;
-  }
-
-  cancelSendConfirm(): void {
-    this.confirmDialogOpen = false;
-  }
-
-  /** Friendly label for the picked type — used in the popup header. */
-  get typeLabel(): string {
-    return this.typeOptions.find(t => t.value === this.type)?.label || this.type;
-  }
-
-  /** Friendly label for the picked priority — used in the popup header. */
-  get priorityLabel(): string {
-    return this.priorityOptions.find(p => p.value === this.priority)?.label || this.priority;
-  }
-
-  sendNow(): void {
-    if (!this.canSend) return;
-    this.confirmDialogOpen = false;
-    this.isSending = true;
-
-    const payload: any = {
-      title: this.title.trim(),
-      body: this.body.trim(),
-      type: this.type,
-      channel: this.channelCode,
-      recipientType: this.recipientType,
-    };
-    if (this.recipientType === 'ROLE') payload.recipientRole = this.recipientRole;
-    if (this.recipientType === 'CLASS') {
-      payload.recipientClassId = this.recipientClassId;
-      if (this.recipientSectionId) payload.recipientSectionId = this.recipientSectionId;
-    }
-    if (this.recipientType === 'INDIVIDUAL') {
-      payload.recipientIds = this.selectedRecipients.map(r => r.userId);
-    }
-
-    this.api.sendNotification(payload).subscribe({
-      next: () => {
-        this.isSending = false;
-        this.snackBar.open('Notification sent', 'Close', { duration: 3000 });
-        this.clearForm();
-      },
-      error: (err) => {
-        this.isSending = false;
-        this.snackBar.open(err?.error?.message || 'Failed to send notification', 'Close', { duration: 3000 });
+      error: () => {
+        this.isResettingRules = false;
+        this.snackBar.open('Failed to reset rules', 'Close', { duration: 3000 });
       },
     });
   }
+
+  trackRule(_: number, r: any): string { return r.id || r.ruleKey; }
+
 }

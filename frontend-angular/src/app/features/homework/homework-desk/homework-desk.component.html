@@ -1,0 +1,253 @@
+<div class="nv-page hd">
+  <nav class="hd-crumb" aria-label="Breadcrumb">
+    <a routerLink="/dashboard">Dashboard</a>
+    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    <span aria-current="page">Homework</span>
+  </nav>
+
+  <!-- ── Board: title and Give homework beside two small graphs of the homework given lately ── -->
+  <header class="hd-board" [attr.data-tab]="insightTab">
+    <div class="hd-board__top">
+      <div class="hd-board__title">
+        <h1>Homework <span class="cdk-visually-hidden">for {{ dayDate }}</span></h1>
+        <p>{{ isTeacher ? 'Homework you gave, and who has done it' : 'Homework from every teacher, and who has done it' }}</p>
+      </div>
+      <div class="hd-board__actions">
+        <button type="button" class="nv-icon-btn hd-refresh" matTooltip="Refresh" aria-label="Refresh"
+                [class.is-busy]="isLoading || statsState === 'loading'" (click)="refresh()">
+          <mat-icon>refresh</mat-icon>
+        </button>
+        <button type="button" class="nv-btn nv-btn--primary hd-give-btn" *ngIf="canGive" aria-haspopup="dialog" (click)="openGive()">
+          <mat-icon>add</mat-icon>Give homework
+        </button>
+      </div>
+    </div>
+
+    <!-- Narrow screens show one graph at a time -->
+    <div class="nv-segment hd-tabs" role="group" aria-label="Graph">
+      <button type="button" [attr.aria-pressed]="insightTab === 'pulse'" (click)="insightTab = 'pulse'">
+        <mat-icon aria-hidden="true">insights</mat-icon>How often
+      </button>
+      <button type="button" [attr.aria-pressed]="insightTab === 'mix'" (click)="insightTab = 'mix'">
+        <mat-icon aria-hidden="true">donut_small</mat-icon>{{ mixTitle }}
+      </button>
+    </div>
+
+    <!-- How often: one bar a day (a week in the 3 months view); a bar opens that day -->
+    <section class="hd-panel hd-pulse" aria-labelledby="hd-pulse-title">
+      <div class="hd-panel__head">
+        <h2 id="hd-pulse-title"><mat-icon aria-hidden="true">insights</mat-icon>How often</h2>
+        <div class="nv-segment hd-seg" role="group" aria-label="Period">
+          <button type="button" *ngFor="let p of periods" [attr.aria-pressed]="period === p.days" (click)="setPeriod(p.days)">{{ p.label }}</button>
+        </div>
+      </div>
+
+      <p class="hd-stats" [class.is-loading]="statsState === 'loading'" *ngIf="statsState !== 'error'">
+        <span><b>{{ statsState === 'ready' ? statTotal : '–' }}</b> given</span>
+        <span><b>{{ statsState === 'ready' ? statPerDay : '–' }}</b> per school day</span>
+        <span class="hd-stats__gap" [class.is-on]="statsState === 'ready' && statGaps"
+              matTooltip="School days (Monday to Saturday) with no homework; a dot under the bars marks each one">
+          <i aria-hidden="true"></i><b>{{ statsState === 'ready' ? statGaps : '–' }}</b> days with none
+        </span>
+      </p>
+
+      <div class="hd-chart" *ngIf="statsState !== 'error'; else statsFail" [class.is-loading]="statsState === 'loading'">
+        <div class="hd-chart__plot" aria-hidden="true">
+          <span class="hd-chart__avg" *ngIf="statsState === 'ready' && avgPct" [style.bottom.%]="avgPct">
+            <small [attr.title]="'Average: ' + avgText">avg</small>
+          </span>
+        </div>
+        <div class="hd-chart__cols" role="group"
+             [attr.aria-label]="'Homework given each ' + (period === 90 ? 'week' : 'day') + ' in ' + periodLabel + '. Pick a bar to see that day.'"
+             [style.grid-template-columns]="'repeat(' + (pulse.length || period) + ', minmax(0, 1fr))'">
+          <button type="button" class="hd-col" *ngFor="let c of pulse; let i = index; trackBy: trackCol"
+                  [class.is-sel]="isSelCol(c)" [class.is-today]="c.isToday" [class.is-off]="c.isOff" [class.is-gap]="c.isGap"
+                  [attr.aria-pressed]="isSelCol(c)" [attr.aria-label]="c.tip" [matTooltip]="c.tip" matTooltipPosition="above"
+                  [attr.tabindex]="colTab(c, i)" (keydown)="colKey($event, i)" (click)="pickCol(c)">
+            <span class="hd-col__track">
+              <span class="hd-col__bar" *ngIf="c.n" [style.height.%]="c.pct"></span>
+            </span>
+            <small class="hd-col__tick">{{ c.tick }}</small>
+          </button>
+        </div>
+      </div>
+      <ng-template #statsFail>
+        <p class="hd-panel__fail">
+          <mat-icon>cloud_off</mat-icon>Could not load the graph.
+          <button type="button" class="nv-btn nv-btn--link" (click)="loadStats()">Try again</button>
+        </p>
+      </ng-template>
+      <p class="hd-panel__note" *ngIf="statsState === 'ready' && statsCapped">Counting the newest {{ statTotal }} homework only.</p>
+    </section>
+
+    <!-- Which classes (or subjects, or teachers) got homework in the same period -->
+    <section class="hd-panel hd-mix" aria-labelledby="hd-mix-title">
+      <div class="hd-panel__head">
+        <h2 id="hd-mix-title"><mat-icon aria-hidden="true">donut_small</mat-icon>{{ mixTitle }}</h2>
+        <div class="nv-segment hd-seg" role="group" aria-label="Group by">
+          <button type="button" *ngFor="let m of mixModes" [attr.aria-pressed]="mixBy === m.key" (click)="setMix(m.key)">{{ m.label }}</button>
+        </div>
+      </div>
+
+      <div class="hd-mix__wait" *ngIf="statsState === 'loading'" aria-hidden="true"><i></i><i></i><i></i></div>
+      <p class="hd-panel__fail" *ngIf="statsState === 'error'"><mat-icon>cloud_off</mat-icon>Could not load.</p>
+      <p class="hd-mix__empty" *ngIf="statsState === 'ready' && !mixRows.length">
+        {{ isTeacher ? 'You gave no homework in ' : 'No homework was given in ' }}{{ periodLabel }}.
+      </p>
+
+      <ol class="hd-mix__rows" *ngIf="statsState === 'ready' && mixRows.length">
+        <li *ngFor="let r of shownMix; let i = index; trackBy: trackMix" [attr.title]="r.label + ': ' + r.n + ' homework, ' + r.share + '%'">
+          <span class="hd-mix__label">{{ r.label }}</span>
+          <span class="hd-mix__bar" aria-hidden="true"><i [style.width.%]="r.pct" [class.is-top]="i === 0"></i></span>
+          <b>{{ r.n }}</b><small>{{ r.share }}%</small>
+        </li>
+      </ol>
+      <div class="hd-mix__foot" *ngIf="statsState === 'ready' && (mixOpen || mixHidden || mixNone.length)">
+        <button type="button" class="hd-mix__more" *ngIf="mixOpen || mixHidden" [attr.aria-expanded]="mixOpen" (click)="mixOpen = !mixOpen">
+          {{ mixOpen ? 'Show less' : 'Show all ' + mixRows.length }}<mat-icon>{{ mixOpen ? 'expand_less' : 'expand_more' }}</mat-icon>
+        </button>
+        <button type="button" class="hd-mix__none" *ngIf="mixNone.length" [attr.aria-expanded]="noneOpen" (click)="noneOpen = !noneOpen"
+                [attr.title]="mixNone.join(', ')">
+          <mat-icon>error_outline</mat-icon>{{ mixNone.length }} {{ mixNone.length === 1 ? 'section' : 'sections' }} got none
+        </button>
+      </div>
+      <p class="hd-mix__list" *ngIf="statsState === 'ready' && noneOpen && mixNone.length">
+        <b>{{ isTeacher ? 'Your classes with no homework' : 'No homework' }} in {{ periodLabel }}:</b> {{ mixNone.join(', ') }}
+      </p>
+    </section>
+  </header>
+
+  <!-- ── The day: the week, the date picker and the day's numbers ── -->
+  <section class="hd-daybar" aria-label="Pick a day">
+    <div class="hd-daybar__head">
+      <h2 class="hd-daybar__title">{{ dayHeading }}</h2>
+      <ul class="hd-sum" *ngIf="!isLoading && items.length" aria-label="This day">
+        <li><b>{{ summary.given }}</b> given</li>
+        <li *ngIf="summary.toCheck" data-tone="amber"><b>{{ summary.toCheck }}</b> not checked yet</li>
+        <li *ngIf="summary.notDone" data-tone="red"><b>{{ summary.notDone }}</b> {{ summary.notDone === 1 ? 'student' : 'students' }} not done</li>
+      </ul>
+      <div class="hd-daybar__tools">
+        <button type="button" class="nv-btn nv-btn--link" *ngIf="!isOnToday" (click)="goToday()">Back to today</button>
+        <!-- The date picker from before; the box sits under the button so the calendar opens below it. -->
+        <div class="hd-date">
+          <button type="button" class="hd-date__btn" (click)="picker.open()" [attr.aria-label]="'Pick a date. Now ' + dayDate">
+            <mat-icon>calendar_month</mat-icon>
+            <span>{{ monthLabel }}</span>
+            <mat-icon class="hd-date__caret">expand_more</mat-icon>
+          </button>
+          <input class="hd-date__input" tabindex="-1" aria-hidden="true" [matDatepicker]="picker" [max]="today"
+                 [(ngModel)]="selectedDate" (dateChange)="onDatePicked()" />
+          <mat-datepicker #picker></mat-datepicker>
+        </div>
+      </div>
+    </div>
+
+    <div class="hd-week">
+      <button type="button" class="nv-icon-btn" aria-label="Previous week" (click)="shiftWeek(-1)">
+        <mat-icon>chevron_left</mat-icon>
+      </button>
+      <ol class="hd-days" aria-label="Days of the week">
+        <li *ngFor="let d of week; trackBy: trackDay">
+          <button type="button" class="hd-dayb" [attr.aria-pressed]="d.key === selectedKey" [class.is-today]="d.isToday"
+                  [disabled]="d.isFuture" (click)="pickDay(d)"
+                  [attr.aria-label]="d.dow + ' ' + d.day + (d.isToday ? ', today' : '')">
+            <small>{{ d.isToday ? 'Today' : d.dow }}</small>
+            <b>{{ d.day }}</b>
+          </button>
+        </li>
+      </ol>
+      <button type="button" class="nv-icon-btn" aria-label="Next week" [disabled]="!canGoNext" (click)="shiftWeek(1)">
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+    </div>
+  </section>
+
+  <!-- ── The day's homework ── -->
+  <section class="hd-day" aria-label="Homework on this day">
+    <div class="nv-loading" *ngIf="isLoading"><mat-spinner diameter="36"></mat-spinner></div>
+
+    <div class="nv-empty hd-none" *ngIf="!isLoading && !items.length">
+      <mat-icon>menu_book</mat-icon>
+      <h3>{{ isTeacher ? 'You gave no homework on this day' : 'No homework was given on this day' }}</h3>
+      <p>{{ canGive && isOnToday ? 'Give homework now, or pick another day above.' : 'Pick another day above.' }}</p>
+      <button type="button" class="nv-btn nv-btn--primary" *ngIf="canGive && isOnToday" (click)="openGive()">
+        <mat-icon>add</mat-icon>Give homework
+      </button>
+    </div>
+
+    <p class="hd-more" *ngIf="!isLoading && hasMore">
+      <mat-icon>info</mat-icon>Showing the newest {{ items.length }} homework on this day.
+    </p>
+
+    <ol class="hd-grid" *ngIf="!isLoading && items.length">
+      <li *ngFor="let it of items; trackBy: trackItem">
+        <article class="hd-tile" [attr.data-tone]="tone(it)" (click)="openRoster(it)">
+          <!-- Who has done it, as a ring -->
+          <div class="hd-ring" [attr.data-state]="it.state" role="img" [attr.aria-label]="ringLabel(it)">
+            <svg viewBox="0 0 44 44" aria-hidden="true">
+              <circle class="hd-ring__track" cx="22" cy="22" [attr.r]="ringR"></circle>
+              <circle *ngFor="let a of it.arcs" class="hd-ring__arc" [attr.data-k]="a.key" cx="22" cy="22" [attr.r]="ringR"
+                      [attr.stroke-dasharray]="a.dash" [attr.stroke-dashoffset]="a.offset"></circle>
+            </svg>
+            <span class="hd-ring__mid" [ngSwitch]="it.state" aria-hidden="true">
+              <ng-container *ngSwitchCase="'loading'"></ng-container>
+              <mat-icon *ngSwitchCase="'error'">cloud_off</mat-icon>
+              <ng-container *ngSwitchCase="'empty'"><b>0</b><small>students</small></ng-container>
+              <ng-container *ngSwitchCase="'unchecked'"><b>{{ it.total }}</b><small>to check</small></ng-container>
+              <ng-container *ngSwitchDefault><b>{{ it.done }}</b><small>of {{ it.total }}</small></ng-container>
+            </span>
+          </div>
+
+          <div class="hd-tile__body">
+            <p class="hd-tile__meta">
+              <span class="hd-tag" *ngIf="it.subject">{{ it.subject }}</span>
+              <span *ngIf="it.scope"><mat-icon>groups</mat-icon>{{ it.scope }}</span>
+              <span *ngIf="it.time"><mat-icon>schedule</mat-icon>{{ it.time }}</span>
+              <span *ngIf="!isTeacher && it.teacher"><mat-icon>person</mat-icon>{{ it.teacher }}</span>
+            </p>
+            <h3 class="hd-tile__title">{{ it.title }}</h3>
+            <p class="hd-tile__text" *ngIf="it.text">{{ it.text }}</p>
+          </div>
+
+          <!-- Students still to finish: three names, then the rest on demand -->
+          <div class="hd-tile__chase" *ngIf="it.chase.length" [class.is-open]="it.showAll">
+            <span class="hd-tile__chase-label">To finish</span>
+            <ul>
+              <li *ngFor="let k of shownChase(it); trackBy: trackKid" [attr.data-s]="k.status" [attr.title]="kidLabel(k)">
+                {{ it.showAll ? kidLabel(k) : shortKid(k) }}<small *ngIf="k.status === 'HALF'">half</small>
+              </li>
+            </ul>
+            <button type="button" class="hd-tile__more" *ngIf="it.showAll || hiddenCount(it)" [attr.aria-expanded]="it.showAll"
+                    (click)="toggleNames(it, $event)">
+              {{ it.showAll ? 'Show less' : '+' + hiddenCount(it) + ' more' }}
+            </button>
+          </div>
+
+          <div class="hd-tile__foot">
+            <div class="hd-tile__state" [ngSwitch]="it.state">
+              <span *ngSwitchCase="'loading'" class="hd-wait" aria-hidden="true"></span>
+              <ng-container *ngSwitchCase="'error'">
+                <span class="hd-pill" data-k="grey">Could not load</span>
+                <button type="button" class="hd-tile__more" (click)="retryRoster(it, $event)">Try again</button>
+              </ng-container>
+              <span *ngSwitchCase="'empty'" class="hd-pill" data-k="grey">No students</span>
+              <span *ngSwitchCase="'unchecked'" class="hd-pill" data-k="amber"><mat-icon>pending_actions</mat-icon>Not checked yet</span>
+              <ng-container *ngSwitchDefault>
+                <span class="hd-pill" data-k="green" *ngIf="it.state === 'clear'"><mat-icon>task_alt</mat-icon>All done</span>
+                <span class="hd-pill" data-k="red" *ngIf="it.notDone">{{ it.notDone }} not done</span>
+                <span class="hd-pill" data-k="amber" *ngIf="it.half">{{ it.half }} half</span>
+                <span class="hd-pill" data-k="grey" *ngIf="it.unchecked">{{ it.unchecked }} not marked</span>
+                <small class="hd-tile__when" *ngIf="it.lastChecked">Checked {{ it.lastChecked }}</small>
+              </ng-container>
+            </div>
+            <button type="button" class="nv-btn nv-btn--sm hd-tile__go" [class.nv-btn--primary]="it.state === 'unchecked'"
+                    (click)="$event.stopPropagation(); openRoster(it)">
+              {{ it.state === 'unchecked' ? 'Check' : it.state === 'clear' ? 'View' : 'Update' }}
+              <mat-icon>arrow_forward</mat-icon>
+            </button>
+          </div>
+        </article>
+      </li>
+    </ol>
+  </section>
+</div>

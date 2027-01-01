@@ -5,6 +5,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { Subscription, forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -13,6 +15,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { SubjectService } from '../../../core/services/subject.service';
 import { EmployeeAttendance, PublicAttendanceSettings } from '../../../core/models';
 import { MyDetailsDialogComponent } from './my-details-dialog/my-details-dialog.component';
+import { GiveHomeworkDialogComponent } from '../../homework/give-homework-dialog/give-homework-dialog.component';
 
 interface ScheduleRow {
   periodNumber: number;
@@ -135,6 +138,8 @@ const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
     MatButtonModule,
     MatProgressSpinnerModule,
     MatDialogModule,
+    MatSnackBarModule,
+    MatTooltipModule,
   ],
   templateUrl: './teacher-dashboard.component.html',
   styleUrl: './teacher-dashboard.component.scss',
@@ -148,6 +153,9 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     pendingAttendance: false,
     todaysPeriods: 0,
   };
+
+  /** Homework this teacher gave today; null until loaded or when it can't be read. */
+  hwToday: number | null = null;
 
   todaySchedule: ScheduleRow[] = [];
   classesNeedingAttendance: PendingItem[] = [];
@@ -308,6 +316,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     private dialog: MatDialog,
     private router: Router,
     private subjectService: SubjectService,
+    private snack: MatSnackBar,
   ) {}
 
   private loadWorkdayStrip(): void {
@@ -333,6 +342,33 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
       { hour: '2-digit', minute: '2-digit', hour12: true });
   }
 
+  // ── Homework shortcut ─────────────────────────────────────────────
+
+  /** Homework sits under the notifications feature, same as the sidebar item. */
+  get showHomework(): boolean {
+    return this.can('notifications');
+  }
+
+  /** Today's homework given by this teacher: the same list the Homework page reads, one row only. */
+  private loadHomeworkCount(): void {
+    this.api.getHomeworkNotifications(this.todayIso, 0, 1, true).pipe(catchError(() => of(null as any))).subscribe({
+      next: (res) => {
+        const data = res?.data as any;
+        const total = data?.totalElements;
+        this.hwToday = typeof total === 'number' ? total : Array.isArray(data?.content) ? data.content.length : null;
+      },
+    });
+  }
+
+  /** Opens the same Give homework popup as the Homework page. */
+  openGiveHomework(): void {
+    GiveHomeworkDialogComponent.open(this.dialog, { isTeacher: true }).subscribe(sent => {
+      if (!sent) return;
+      this.snack.open(`Homework sent to ${sent.label}`, 'Close', { duration: 3500 });
+      this.loadHomeworkCount();
+    });
+  }
+
   /** Opens the "My Details" launcher (My Attendance / Leave / Profile). */
   openMyDetails(): void {
     this.dialog.open(MyDetailsDialogComponent, {
@@ -345,6 +381,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.loadWorkdayStrip();
+    if (this.showHomework) this.loadHomeworkCount();
     this.timer = setInterval(() => { this.now = minutesNow(); }, 30_000);
 
     // Subject names, for periods saved without one.

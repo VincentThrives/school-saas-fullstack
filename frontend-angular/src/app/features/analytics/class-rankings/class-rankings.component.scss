@@ -1,291 +1,756 @@
-$gold: var(--brand);
-$gold-dark: var(--brand-dark);
+// Class Rankings: pick the class and what to rank by, a podium for the top
+// three scores beside the class in four numbers, then everyone in rank
+// order. Shared by teachers and the admin.
 
-.rankings-container {
-  padding: 0;
+:host { display: block; }
+
+.cr {
+  container: cr / inline-size;
+  padding-top: 12px;
+
+  // Medal colours: the block colour, its soft tint, and text on the block.
+  --cr-gold: #D99A06;
+  --cr-gold-deep: #B57F00;
+  --cr-gold-soft: rgba(217, 154, 6, 0.14);
+  --cr-gold-ink: #8A5A00;
+  --cr-gold-on: #3D2B00;
+  --cr-silver: #8A94A6;
+  --cr-silver-deep: #6E7889;
+  --cr-silver-soft: rgba(138, 148, 166, 0.16);
+  --cr-silver-ink: #3F4858;
+  --cr-silver-on: #FFFFFF;
+  --cr-bronze: #B8703A;
+  --cr-bronze-deep: #965527;
+  --cr-bronze-soft: rgba(184, 112, 58, 0.14);
+  --cr-bronze-ink: #7C4214;
+  --cr-bronze-on: #FFFFFF;
 }
 
-/* Filter card — compact, grid-based, same visual language as the
-   Report Cards page so the two feel like one product. */
-.filter-card {
-  border-radius: 12px !important;
-  margin-bottom: 14px;
-  padding: 10px 14px !important;
-
-  ::ng-deep .mat-mdc-card-content { padding: 0 !important; }
+:host-context(body.dark-theme) .cr {
+  --cr-gold-soft: rgba(217, 154, 6, 0.18);
+  --cr-gold-ink: #F5C451;
+  --cr-silver-soft: rgba(160, 170, 188, 0.18);
+  --cr-silver-ink: #D5DBE5;
+  --cr-bronze-soft: rgba(196, 124, 70, 0.2);
+  --cr-bronze-ink: #EBAA7A;
 }
 
-.filter-row {
-  display: grid;
-  grid-template-columns: 1.1fr 0.9fr 0.9fr 1fr 1.6fr;
+.cr [data-medal="gold"] { --md: var(--cr-gold); --md-deep: var(--cr-gold-deep); --md-soft: var(--cr-gold-soft); --md-ink: var(--cr-gold-ink); --md-on: var(--cr-gold-on); }
+.cr [data-medal="silver"] { --md: var(--cr-silver); --md-deep: var(--cr-silver-deep); --md-soft: var(--cr-silver-soft); --md-ink: var(--cr-silver-ink); --md-on: var(--cr-silver-on); }
+.cr [data-medal="bronze"] { --md: var(--cr-bronze); --md-deep: var(--cr-bronze-deep); --md-soft: var(--cr-bronze-soft); --md-ink: var(--cr-bronze-ink); --md-on: var(--cr-bronze-on); }
+
+// Score bands: 70%+ green, 40–69% amber, below 40% red.
+.cr [data-tone="good"] { --tn: var(--nv-green); --tn-soft: var(--nv-green-soft); --tn-ink: var(--nv-green-ink); }
+.cr [data-tone="watch"] { --tn: var(--nv-amber); --tn-soft: var(--nv-amber-soft); --tn-ink: var(--nv-amber-ink); }
+.cr [data-tone="low"] { --tn: var(--nv-red); --tn-soft: var(--nv-red-soft); --tn-ink: var(--nv-red-ink); }
+
+// Text on the theme fill: dark on gold, white on the other themes.
+.cr .nv-segment button[aria-pressed='true'] { color: var(--brand-on-fill); }
+
+.cr-num { text-align: right; font-variant-numeric: tabular-nums; }
+
+.cr-cap {
+  color: var(--nv-ink-3);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+// ── Top ─────────────────────────────────────────────────────────────────
+
+.cr-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 8px;
+  color: var(--nv-ink-3);
+  font-size: 0.8125rem;
+
+  a { color: var(--nv-ink-2); font-weight: 600; text-decoration: none; }
+  a:hover { color: var(--nv-primary-ink); text-decoration: underline; }
+  a:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; border-radius: 4px; }
+  mat-icon { width: 16px; height: 16px; font-size: 16px; }
+  span { color: var(--nv-ink); font-weight: 600; }
+}
+
+:host-context(body.dark-theme) .cr-crumb a { color: var(--nv-ink-2) !important; }
+
+// ── Picker card ─────────────────────────────────────────────────────────
+
+.cr-pick {
+  container: crpick / inline-size;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--nv-line);
+  border-radius: 18px;
+  background: var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+}
+
+.cr-pick__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+}
+
+.cr-title {
+  display: flex;
+  align-items: center;
   gap: 10px;
-  align-items: start;
+  min-width: 0;
+  margin: 0 auto 2px 0;
 
-  @media (max-width: 1199px) { grid-template-columns: 1fr 1fr 1fr; }
-  @media (max-width: 639px)  { grid-template-columns: 1fr; }
+  &__icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--nv-primary-fill);
+    color: var(--brand-on-fill);
+    box-shadow: var(--nv-primary-glow);
+
+    mat-icon { width: 22px; height: 22px; font-size: 22px; }
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    color: var(--nv-ink);
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+
+    small {
+      margin-top: 2px;
+      color: var(--nv-ink-3);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      letter-spacing: 0;
+    }
+  }
 }
 
-.filter-field {
-  min-width: 0;
-  width: 100%;
+.cr-fields {
+  display: grid;
+  grid-template-columns: 190px 120px 140px 150px 220px;
+  gap: 10px;
 
-  ::ng-deep .mat-mdc-form-field-infix {
-    min-height: 42px;
+  &.is-final { grid-template-columns: 190px 120px 140px; }
+}
+
+.cr-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+
+  > span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 16px;
+    color: var(--nv-ink-3);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .nv-select.mat-mdc-select { min-height: 38px; border-radius: 10px; }
+  .nv-select ::ng-deep .mat-mdc-select-trigger { min-height: 36px; }
+}
+
+// "Select all" beside the Subjects label
+.cr-all {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--nv-primary-ink);
+  font: 700 0.6875rem/1.4 var(--font-sans);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  cursor: pointer;
+
+  &:hover { text-decoration: underline; }
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; border-radius: 4px; }
+}
+
+.cr-opt-draft { color: var(--nv-amber-ink); font-size: 0.75rem; font-weight: 700; }
+
+.cr-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--nv-line);
+
+  &__label {
+    color: var(--nv-ink-3);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .nv-segment button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    mat-icon { width: 16px; height: 16px; font-size: 16px; }
+  }
+
+  &__hint { color: var(--nv-ink-3); font-size: 0.8125rem; line-height: 1.4; }
+}
+
+@container crpick (max-width: 1000px) {
+  .cr-title { flex-basis: 100%; }
+  .cr-fields { flex: 1; grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr); }
+  .cr-fields.is-final { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cr-fields:not(.is-final) .cr-cur { display: none; } // the year box is too narrow here
+}
+
+// Phones: every dropdown becomes a small box with its name inside, in two
+// rows (Class, Section, Exam, then Year and Subjects), and Rank by turns into
+// a full-width switch. Every control stays; it just takes far less room.
+@container crpick (max-width: 640px) {
+  .cr-pick__top { gap: 12px; }
+
+  .cr-title {
+    margin: 0;
+    &__icon { width: 36px; height: 36px; border-radius: 11px; mat-icon { width: 20px; height: 20px; font-size: 20px; } }
+    &__text { font-size: 1.0625rem; small { font-size: 0.75rem; } }
+  }
+
+  .cr-fields, .cr-fields.is-final { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+
+  .cr-field { position: relative; grid-column: span 3; gap: 0; }
+  .cr-field--class { order: 1; grid-column: span 2; }
+  .cr-field--section { order: 2; grid-column: span 2; }
+  .cr-field--exam { order: 3; grid-column: span 2; }
+  .cr-field--year { order: 4; }
+  .cr-field--subjects { order: 5; }
+  .cr-fields.is-final {
+    .cr-field--class, .cr-field--section { grid-column: span 3; }
+    .cr-field--year { grid-column: 1 / -1; }
+  }
+
+  // The name sits inside the box, so a tap anywhere on it opens the list.
+  .cr-field > span {
+    position: absolute;
+    top: 8px;
+    left: 11px;
+    right: 9px;
+    z-index: 1;
+    min-height: 0;
+    font-size: 0.625rem;
+    line-height: 1;
+    pointer-events: none;
+  }
+  .cr-all { margin: -4px -4px -4px 0; padding: 4px; font-size: 0.6875rem; line-height: 1; pointer-events: auto; }
+
+  .cr-field .nv-select.mat-mdc-select { min-height: 50px; padding: 0 8px 0 11px; }
+  .cr-field .nv-select ::ng-deep .mat-mdc-select-trigger { min-height: 48px; padding-top: 14px; }
+  .cr-field .nv-select ::ng-deep .mat-mdc-select-value { font-size: 0.875rem; }
+  .cr-cur { display: none; }
+
+  .cr-mode {
+    margin-top: 12px;
     padding-top: 10px;
+    .nv-segment { flex: 1; display: flex; }
+    .nv-segment button { flex: 1; justify-content: center; min-height: 32px; padding: 0 8px; }
+    &__more { display: none; }
+    &__hint { flex-basis: 100%; font-size: 0.75rem; }
+  }
+}
+
+// ── Podium and the class numbers ────────────────────────────────────────
+
+.cr-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.cr-podium {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--nv-line);
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 80% at 50% 100%, var(--cr-gold-soft), transparent 70%),
+    var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    padding: 14px 16px 0;
+  }
+}
+
+.cr-what {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--nv-surface-2);
+  color: var(--nv-ink-2);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.cr-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+  max-width: 560px;
+  width: 100%;
+  margin: auto auto 0;
+  padding: 14px 16px 0;
+  list-style: none;
+
+  &[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 380px; }
+  &[data-n="1"] { grid-template-columns: minmax(0, 1fr); max-width: 200px; }
+}
+
+.cr-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  text-align: center;
+
+  &__who {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    max-width: 100%;
     padding-bottom: 10px;
   }
-  ::ng-deep .mat-mdc-form-field-subscript-wrapper { min-height: 0; }
-}
 
-/* Table card + toolbar. */
-.table-card {
-  border-radius: 12px !important;
-  overflow: hidden;
-}
-.table-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 14px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-
-  .total-count {
-    font-size: 12.5px;
-    font-weight: 600;
-    letter-spacing: 0.2px;
-    color: var(--ink-soft, #6b7280);
-  }
-  .scope-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--ink-soft, #4b5563);
-    mat-icon { font-size: 16px; width: 16px; height: 16px; line-height: 16px; color: $gold-dark; }
-  }
-}
-
-/* Table rows — tight (~44px) with small-caps uppercase headers. */
-.rankings-table {
-  width: 100%;
-
-  ::ng-deep .mat-mdc-header-cell {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.4px;
-    text-transform: uppercase;
-    color: var(--ink-soft, #6b7280);
-    padding: 10px 14px;
-    border-bottom: 1px solid #e5e7eb;
-  }
-  ::ng-deep .mat-mdc-cell {
-    padding: 8px 14px;
-    font-size: 13.5px;
-    color: var(--ink, #1f2937);
-    border-bottom: 1px solid #f1f5f9;
-  }
-  ::ng-deep .mat-mdc-row { min-height: 46px; }
-  ::ng-deep .mat-mdc-row:hover { background: #fafafa; cursor: default; }
-
-  .name-cell  { font-weight: 500; color: var(--ink, #111827); }
-  .roll-cell  { color: var(--ink-soft, #4b5563); font-variant-numeric: tabular-nums; }
-  .marks-cell {
-    font-variant-numeric: tabular-nums;
-    strong { color: var(--ink, #111827); font-weight: 700; font-size: 14px; }
-    .muted { color: var(--ink-muted, #9ca3af); }
-  }
-  .top-row { background: #fffbeb; }
-}
-
-/* Rank badge — same medal palette the Report Cards list uses. */
-.rank-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 32px;
-  height: 26px;
-  padding: 0 8px;
-  border-radius: 6px;
-  background: #f3f4f6;
-  color: #374151;
-  font-weight: 700;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-
-  &--gold   { background: #fef3c7; color: #92400e; box-shadow: inset 0 0 0 1px #fcd34d; }
-  &--silver { background: #e5e7eb; color: #374151; box-shadow: inset 0 0 0 1px #9ca3af; }
-  &--bronze { background: #fde68a; color: #78350f; box-shadow: inset 0 0 0 1px #d97706; }
-}
-
-/* Percentage cell — big number + a mini progress bar colored by band. */
-.pct-cell {
-  min-width: 150px;
-
-  .pct-top {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-    margin-bottom: 4px;
-  }
-  .pct-value {
-    font-variant-numeric: tabular-nums;
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--ink, #111827);
-    .pct-sign { color: var(--ink-muted, #9ca3af); margin-left: 1px; font-size: 11.5px; font-weight: 600; }
-  }
-  .pct-bar {
-    position: relative;
-    height: 5px;
-    background: #f1f5f9;
-    border-radius: 999px;
+  &__name {
+    max-width: 100%;
     overflow: hidden;
+    color: var(--nv-ink);
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .pct-bar__fill {
-    height: 100%;
-    border-radius: 999px;
-    min-width: 2px;
-    transition: width 0.3s ease;
+
+  &__tie { color: var(--nv-ink-3); font-size: 0.75rem; font-weight: 600; }
+
+  &__pct {
+    margin-top: 2px;
+    color: var(--md-ink);
+    font-size: 1.375rem;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+
+    em { margin-left: 1px; font-size: 0.6em; font-style: normal; opacity: 0.8; }
   }
-}
 
-.class-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  background: #eef2ff;
-  color: #4338ca;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.2px;
-}
-
-/* Mobile cards */
-.r-card {
-  padding: 10px 12px;
-  border-bottom: 1px solid #f1f5f9;
-
-  &__header {
+  &__block {
     display: flex;
-    justify-content: space-between;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    height: 64px;
+    padding-top: 8px;
+    border-radius: 12px 12px 0 0;
+    background: linear-gradient(180deg, var(--md), var(--md-deep));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    color: var(--md-on);
+
+    small {
+      font-size: 0.625rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      opacity: 0.85;
+    }
+  }
+
+  &__rank { font-size: 1.75rem; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+
+  &[data-medal="gold"] .cr-step__block { height: 112px; }
+  &[data-medal="gold"] .cr-step__rank { font-size: 2.25rem; }
+  &[data-medal="gold"] .cr-step__pct { font-size: 1.625rem; }
+  &[data-medal="silver"] .cr-step__block { height: 84px; }
+}
+
+.cr-faces {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 4px;
+  padding-left: 5px;
+}
+
+.cr-face {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-left: -5px;
+  border: 2px solid var(--md);
+  border-radius: 50%;
+  background: var(--nv-surface);
+  box-shadow: 0 0 0 2px var(--nv-surface);
+  color: var(--md-ink);
+  font-size: 0.75rem;
+  font-weight: 800;
+
+  &--more { border-style: dashed; background: var(--md-soft); }
+}
+
+.cr-step[data-medal="gold"] .cr-face { width: 42px; height: 42px; font-size: 0.8125rem; }
+
+// The class in four numbers
+.cr-glance {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--nv-line);
+  border-radius: 18px;
+  background: var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+
+  &__grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    flex: 1;
+    margin: 0;
+
+    > div {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+      min-width: 0;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--nv-surface-2);
+    }
+  }
+
+  dt {
+    color: var(--nv-ink-3);
+    font-size: 0.75rem;
+    font-weight: 600;
+
+    small { font-size: 0.6875rem; font-weight: 500; }
+  }
+
+  dd {
+    margin: 0;
+    color: var(--tn-ink, var(--nv-ink));
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+
+    em { margin-left: 1px; font-size: 0.6em; font-style: normal; opacity: 0.8; }
+    small { color: var(--nv-ink-3); font-size: 0.75rem; font-weight: 600; }
+  }
+
+  &__low {
+    background: var(--nv-red-soft) !important;
+
+    dd { color: var(--nv-red-ink); }
+    &.is-none { background: var(--nv-green-soft) !important; }
+    &.is-none dd { color: var(--nv-green-ink); }
+  }
+
+  &__who { align-self: flex-start; min-height: 0; padding: 0; font-size: 0.8125rem; }
+}
+
+@container cr (max-width: 900px) {
+  .cr-stage { grid-template-columns: minmax(0, 1fr); }
+  .cr-glance__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@container cr (max-width: 640px) {
+  .cr-glance__grid { grid-template-columns: 1fr 1fr; }
+}
+
+@container cr (max-width: 460px) {
+  .cr-steps { gap: 6px; padding: 12px 10px 0; }
+  .cr-faces { padding-left: 4px; }
+  .cr-face, .cr-step[data-medal="gold"] .cr-face { width: 26px; height: 26px; margin-left: -4px; border-width: 1.5px; font-size: 0.5625rem; }
+  .cr-step__name { font-size: 0.75rem; }
+  .cr-step__tie { font-size: 0.6875rem; }
+  .cr-step__pct, .cr-step[data-medal="gold"] .cr-step__pct { font-size: 1.125rem; }
+  .cr-step[data-medal="gold"] .cr-step__block { height: 92px; }
+  .cr-step[data-medal="silver"] .cr-step__block { height: 70px; }
+  .cr-step__block { height: 54px; }
+  .cr-glance dd { font-size: 1.25rem; }
+}
+
+// ── Ranked list ─────────────────────────────────────────────────────────
+
+.cr-list {
+  margin-top: 14px;
+  padding-bottom: 6px;
+  overflow: hidden;
+  border: 1px solid var(--nv-line);
+  border-radius: 18px;
+  background: var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+  scroll-margin-top: 80px;
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
+    padding: 12px 16px;
   }
-  &__title {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 600;
-    color: var(--ink, #111827);
+
+  &__count {
+    color: var(--nv-ink-2);
+    font-size: 0.875rem;
+
+    b { color: var(--nv-ink); font-size: 1rem; font-weight: 800; }
+    span { color: var(--nv-ink-3); font-weight: 600; }
   }
-  &__big {
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--brand-text, $gold-dark);
-    font-variant-numeric: tabular-nums;
-  }
-  &__inline {
-    display: flex;
-    gap: 16px;
-    margin-top: 4px;
-    font-size: 12.5px;
-    color: var(--ink-soft, #4b5563);
-    strong { color: var(--ink-soft, #6b7280); font-weight: 600; margin-right: 4px; }
-  }
+
+  &__filter { min-height: 30px; }
 }
 
-.loading-row {
-  display: flex;
-  justify-content: center;
-  padding: 32px;
+.cr-search {
+  width: 260px;
+  margin-left: auto;
+
+  .nv-input { min-height: 36px; }
 }
 
-.empty-state {
-  text-align: center;
-  padding: 48px;
-  color: var(--ink-muted, rgba(0, 0, 0, 0.5));
-
-  p { margin: 8px 0 0; }
-  .empty-sub { font-size: 13px; color: var(--ink-soft, #6b7280); margin-top: 4px; }
-
-  &--pending {
-    background: #fef9c3;
-    color: #713f12;
-    border-top: 1px solid #fde68a;
-    .empty-icon { color: #ca8a04; opacity: 0.6; }
-    strong { color: #92400e; }
-  }
-}
-.empty-icon {
-  font-size: 48px;
-  width: 48px;
-  height: 48px;
-  color: rgba(0, 0, 0, 0.15);
-}
-
-/* "FA2 · Draft" tag inside a mat-option — subtle so it doesn't shout
-   over the exam name. Admins can still pick the option; selecting a
-   Draft one triggers the empty-state message above. */
-::ng-deep .mat-mdc-option .mode-row {
-  display: flex;
+// Shared columns for the header and every row
+.cr-cols,
+.cr-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1.6fr) 72px 88px minmax(150px, 1.4fr) 52px;
   align-items: center;
   gap: 12px;
-  flex-wrap: wrap;
-  padding: 8px 2px 2px;
+  padding: 0 16px;
 }
-.mode-switch {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
-  ::ng-deep .mat-button-toggle { border: none; background: transparent; }
-  ::ng-deep .mat-button-toggle-label-content {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 14px;
-    font-size: 12.5px;
+
+.cr-cols {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  border-top: 1px solid var(--nv-line);
+  border-bottom: 1px solid var(--nv-line);
+  background: var(--nv-surface-2);
+  color: var(--nv-ink-3);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  small { margin-left: 4px; font-size: 0.625rem; font-weight: 600; letter-spacing: 0.02em; text-transform: none; }
+}
+
+// Key for the class-average mark on each bar
+.cr-avg-key {
+  display: inline-block;
+  width: 2px;
+  height: 11px;
+  margin-left: 10px;
+  border-radius: 1px;
+  background: var(--nv-ink-2);
+  vertical-align: -1px;
+}
+
+.cr-rows { margin: 0; padding: 0; list-style: none; }
+
+.cr-row {
+  position: relative;
+  min-height: 52px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--nv-line);
+  transition: background 0.15s;
+
+  &:last-child { border-bottom: 0; }
+  &:hover { background: var(--nv-surface-2); }
+
+  // Top three scores: a soft medal tint and a medal stripe on the left
+  &[data-medal]:not([data-medal=""]) {
+    background: var(--md-soft);
+    box-shadow: inset 3px 0 0 var(--md);
+  }
+}
+
+.cr-rank {
+  display: flex;
+  align-items: center;
+
+  b {
+    display: grid;
+    place-items: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--nv-surface-2);
+    color: var(--nv-ink-2);
+    font-size: 0.875rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.cr-row[data-medal]:not([data-medal=""]) .cr-rank b {
+  background: linear-gradient(180deg, var(--md), var(--md-deep));
+  color: var(--md-on);
+}
+
+.cr-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  b {
+    overflow: hidden;
+    color: var(--nv-ink);
+    font-size: 0.9375rem;
     font-weight: 600;
-    letter-spacing: 0.2px;
-    height: 36px;
-    line-height: 36px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  ::ng-deep .mat-button-toggle-checked {
-    background: linear-gradient(135deg, var(--brand-tint) 0%, var(--brand-tint-strong) 100%);
-    color: var(--brand-ink);
-  }
-  mat-icon { font-size: 16px; width: 16px; height: 16px; }
-}
-.mode-hint {
-  color: var(--ink-soft, #6b7280);
-  font-size: 12.5px;
+
+  small { color: var(--nv-ink-3); font-size: 0.75rem; font-weight: 600; }
 }
 
-.opt-draft {
-  margin-left: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #92400e;
-  background: #fef3c7;
-  padding: 1px 6px;
+.cr-roll {
+  color: var(--nv-ink-2);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+
+  small { display: none; }
+}
+
+.cr-marks {
+  color: var(--nv-ink-3);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+
+  b { color: var(--nv-ink); font-size: 0.9375rem; font-weight: 700; }
+}
+
+.cr-pct {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+
+  b {
+    flex: none;
+    min-width: 3.6em;
+    color: var(--tn-ink);
+    font-size: 0.9375rem;
+    font-weight: 800;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+
+    em { margin-left: 1px; font-size: 0.75em; font-style: normal; opacity: 0.8; }
+  }
+}
+
+.cr-bar {
+  position: relative;
+  flex: 1;
+  min-width: 40px;
+  height: 8px;
   border-radius: 999px;
+  background: var(--nv-surface-2);
+  box-shadow: inset 0 0 0 1px var(--nv-line);
+
+  i { display: block; max-width: 100%; height: 100%; border-radius: inherit; background: var(--tn); }
+
+  // Class average
+  s {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 2px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background: var(--nv-ink-2);
+    opacity: 0.6;
+  }
 }
 
-/* Dark mode: the white and pastel boxes above would stay light on a dark page. */
-:host-context(body.dark-theme) {
-  .mode-switch { background: #242424; border-color: #3a3a3a; box-shadow: none; }
-  .mode-switch ::ng-deep .mat-button-toggle-checked { background: rgba(var(--brand-rgb), 0.22); }
-  .mode-switch ::ng-deep .mat-button-toggle-checked .mat-button-toggle-label-content { color: var(--brand-light) !important; }
-  .rankings-table .top-row { background: rgba(245, 158, 11, 0.08); }
-  .pct-cell .pct-bar { background: #333333; }
-  .empty-icon { color: rgba(255, 255, 255, 0.2); }
+.cr-grade i {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--tn-soft);
+  color: var(--tn-ink);
+  font-size: 0.8125rem;
+  font-style: normal;
+  font-weight: 800;
+}
 
-  .rank-badge, .rank-badge--silver { background: rgba(255, 255, 255, 0.08); color: #d1d5db !important; }
-  .rank-badge--gold { background: rgba(245, 158, 11, 0.2); color: #fcd34d !important; }
-  .rank-badge--bronze { background: rgba(249, 115, 22, 0.2); color: #fdba74 !important; }
-  .class-chip { background: rgba(99, 102, 241, 0.2); color: #c7d2fe !important; }
-  .empty-state--pending { background: rgba(234, 179, 8, 0.12); color: #fde68a !important; }
-  .opt-draft { background: rgba(245, 158, 11, 0.18); }
+.cr-empty { padding: 32px 20px 36px; }
+
+// Phones: two lines per student, header row hidden
+@container cr (max-width: 640px) {
+  .cr-search { width: 100%; margin-left: 0; }
+  .cr-cols { display: none; }
+
+  .cr-row {
+    grid-template-columns: 36px max-content max-content minmax(0, 1fr) max-content max-content;
+    grid-template-areas:
+      "rank who   who   who  pct   grade"
+      "rank roll  marks bar  bar   bar";
+    gap: 4px 10px;
+    padding: 9px 12px;
+  }
+
+  .cr-rank { grid-area: rank; align-self: start; }
+  .cr-rank b { min-width: 30px; height: 30px; font-size: 0.8125rem; }
+
+  .cr-who {
+    grid-area: who;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+
+    small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+
+  .cr-roll {
+    grid-area: roll;
+    font-size: 0.75rem;
+
+    small { display: inline; margin-right: 3px; color: var(--nv-ink-3); font-weight: 600; }
+  }
+
+  .cr-marks { grid-area: marks; font-size: 0.75rem; b { font-size: 0.8125rem; } }
+  .cr-pct { display: contents; }
+  .cr-pct b { grid-area: pct; min-width: 0; }
+  .cr-bar { grid-area: bar; align-self: center; height: 6px; }
+  .cr-grade { grid-area: grade; }
+  .cr-grade i { min-width: 28px; height: 22px; font-size: 0.75rem; }
 }

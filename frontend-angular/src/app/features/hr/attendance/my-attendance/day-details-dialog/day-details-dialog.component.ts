@@ -1,6 +1,5 @@
 import { Component, Inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import {
   MAT_DIALOG_DATA, MatDialogModule, MatDialogRef,
@@ -25,7 +24,7 @@ import {
   standalone: true,
   imports: [
     CommonModule,
-    MatButtonModule, MatIconModule, MatDialogModule,
+    MatIconModule, MatDialogModule,
   ],
   templateUrl: './day-details-dialog.component.html',
   styleUrl: './day-details-dialog.component.scss',
@@ -64,8 +63,46 @@ export class DayDetailsDialogComponent {
   }
 
   get dateLabel(): string {
-    return new Date(this.data.dateIso).toLocaleDateString('en-IN',
+    const [y, m, d] = this.data.dateIso.split('-').map(Number);
+    return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('en-IN',
       { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+  }
+
+  /** Big date number and month for the popup's date block. Read as a
+   *  local date so it never slips to the day before. */
+  get dateParts(): { day: string; month: string; weekday: string } {
+    const [y, m, d] = this.data.dateIso.split('-').map(Number);
+    const dt = new Date(y, (m || 1) - 1, d || 1);
+    return {
+      day: String(dt.getDate()),
+      month: dt.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }),
+      weekday: dt.toLocaleDateString('en-IN', { weekday: 'long' }),
+    };
+  }
+
+  /** Colour of the popup's top band — the same day colours as the calendar. */
+  get tone(): string {
+    const r = this.data.row;
+    if (r?.status === 'ON_LEAVE') return 'leave';
+    if (r?.status === 'ABSENT') return 'absent';
+    if (r?.status === 'HALF_DAY') return 'halfday';
+    if (r?.status && r.late) return 'late';
+    if (r?.status) return 'present';
+    if (this.data.isHoliday) return 'holiday';
+    if (this.data.isWeekOff) return 'off';
+    return 'none';
+  }
+
+  /** Friendly status word ("Half-day" rather than "HALF_DAY"). */
+  get statusLabel(): string {
+    switch (this.data.row?.status) {
+      case 'PRESENT':  return 'Present';
+      case 'LATE':     return 'Late';
+      case 'HALF_DAY': return 'Half-day';
+      case 'ABSENT':   return 'Absent';
+      case 'ON_LEAVE': return 'On leave';
+      default:         return this.data.row?.status || '';
+    }
   }
 
   /** Duration between IN and OUT — formatted as "Hh Mm". Handles
@@ -175,6 +212,11 @@ export class DayDetailsDialogComponent {
       icon: 'weekend',
       title: 'Week off',
       body: 'No attendance expected on this day.',
+    };
+    if (this.data.isHoliday) return {
+      icon: 'celebration',
+      title: this.data.holidayName || 'Holiday',
+      body: 'A school holiday — no attendance expected on this day.',
     };
     return {
       icon: 'event_busy',

@@ -1,0 +1,24 @@
+// Each kind of message has its own colour: --t (mark), --t-ink (text), --t-soft (tint).
+// The same colours as the student inbox, so a message looks the same to everyone.
+// Use: @use '../nf-kinds'; then @include nf-kinds.colors; at the top level of a component.
+
+@mixin colors {
+  [data-type] { --t: #64748B; --t-ink: #334155; --t-soft: rgba(100, 116, 139, 0.12); }
+  [data-type='ALERT'] { --t: #D32F2F; --t-ink: #B71C1C; --t-soft: rgba(211, 47, 47, 0.1); }
+  [data-type='HOMEWORK'] { --t: #E07A00; --t-ink: #8F4A00; --t-soft: rgba(224, 122, 0, 0.12); }
+  [data-type='EXAM'] { --t: #1E6FD9; --t-ink: #0D47A1; --t-soft: rgba(30, 111, 217, 0.1); }
+  [data-type='ATTENDANCE'] { --t: #0F8A7E; --t-ink: #0B5D56; --t-soft: rgba(15, 138, 126, 0.11); }
+  [data-type='FEE'] { --t: #2E8540; --t-ink: #1E5E22; --t-soft: rgba(46, 133, 64, 0.11); }
+  [data-type='ANNOUNCEMENT'] { --t: #7C3AED; --t-ink: #5B21B6; --t-soft: rgba(124, 58, 237, 0.1); }
+
+  :host-context(body.dark-theme) [data-type] {
+    --t-ink: #CBD5E1;
+    --t-soft: rgba(148, 163, 184, 0.16);
+    &[data-type='ALERT'] { --t-ink: #FF8A80; --t-soft: rgba(211, 47, 47, 0.22); }
+    &[data-type='HOMEWORK'] { --t-ink: #FFB74D; --t-soft: rgba(224, 122, 0, 0.2); }
+    &[data-type='EXAM'] { --t-ink: #8AB4FF; --t-soft: rgba(30, 111, 217, 0.22); }
+    &[data-type='ATTENDANCE'] { --t-ink: #4DD0C4; --t-soft: rgba(15, 138, 126, 0.22); }
+    &[data-type='FEE'] { --t-ink: #81C784; --t-soft: rgba(46, 133, 64, 0.22); }
+    &[data-type='ANNOUNCEMENT'] { --t-ink: #C4B5FD; --t-soft: rgba(124, 58, 237, 0.22); }
+  }
+}

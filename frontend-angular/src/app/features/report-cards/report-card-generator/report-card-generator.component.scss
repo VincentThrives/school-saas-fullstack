@@ -1,292 +1,882 @@
-$gold: var(--brand);
-$gold-dark: var(--brand-dark);
+// Report cards list: pick the class and exam in one card, a class summary
+// band (a grade donut with the pass rate, the class numbers and the top three), then every
+// student as a row with a block per subject. Shared by teachers and the admin.
 
-// Mobile-only select-all bar above the report cards.
-.r-select-all {
+:host { display: block; }
+
+.rg {
+  container: rg / inline-size;
+  padding-top: 12px;
+
+  // Grey for absent: fixed, so it never reads like a theme colour.
+  --rg-slate: #64748B;
+  --rg-slate-ink: #334155;
+  --rg-slate-soft: rgba(100, 116, 139, 0.13);
+  // Medal colours.
+  --rg-gold: #D99A06;
+  --rg-gold-soft: rgba(217, 154, 6, 0.16);
+  --rg-gold-ink: #8A5A00;
+  --rg-silver: #8A94A6;
+  --rg-silver-soft: rgba(138, 148, 166, 0.2);
+  --rg-silver-ink: #3F4858;
+  --rg-bronze: #B8703A;
+  --rg-bronze-soft: rgba(184, 112, 58, 0.16);
+  --rg-bronze-ink: #7C4214;
+}
+
+:host-context(body.dark-theme) .rg {
+  --rg-slate: #94A3B8;
+  --rg-slate-ink: #CBD5E1;
+  --rg-slate-soft: rgba(148, 163, 184, 0.16);
+  --rg-gold-soft: rgba(217, 154, 6, 0.2);
+  --rg-gold-ink: #F5C451;
+  --rg-silver-soft: rgba(160, 170, 188, 0.2);
+  --rg-silver-ink: #D5DBE5;
+  --rg-bronze-soft: rgba(196, 124, 70, 0.22);
+  --rg-bronze-ink: #EBAA7A;
+}
+
+// Colour bands: top and good green, mid amber, low red, absent grey.
+.rg [data-tone="top"] { --tn: var(--nv-green); --tn-soft: var(--nv-green-soft); --tn-ink: var(--nv-green-ink); }
+.rg [data-tone="good"] { --tn: color-mix(in srgb, var(--nv-green) 60%, var(--nv-surface)); --tn-soft: color-mix(in srgb, var(--nv-green-soft) 60%, transparent); --tn-ink: var(--nv-green-ink); }
+.rg [data-tone="mid"] { --tn: var(--nv-amber); --tn-soft: var(--nv-amber-soft); --tn-ink: var(--nv-amber-ink); }
+.rg [data-tone="low"] { --tn: var(--nv-red); --tn-soft: var(--nv-red-soft); --tn-ink: var(--nv-red-ink); }
+.rg [data-tone="absent"] { --tn: var(--rg-slate); --tn-soft: var(--rg-slate-soft); --tn-ink: var(--rg-slate-ink); }
+.rg [data-tone="none"] { --tn: var(--nv-line); --tn-soft: transparent; --tn-ink: var(--nv-ink-3); }
+
+.rg [data-k="pass"] { --st: var(--nv-green); --st-soft: var(--nv-green-soft); --st-ink: var(--nv-green-ink); }
+.rg [data-k="fail"] { --st: var(--nv-red); --st-soft: var(--nv-red-soft); --st-ink: var(--nv-red-ink); }
+
+.rg [data-rank="1"] { --md: var(--rg-gold); --md-soft: var(--rg-gold-soft); --md-ink: var(--rg-gold-ink); }
+.rg [data-rank="2"] { --md: var(--rg-silver); --md-soft: var(--rg-silver-soft); --md-ink: var(--rg-silver-ink); }
+.rg [data-rank="3"] { --md: var(--rg-bronze); --md-soft: var(--rg-bronze-soft); --md-ink: var(--rg-bronze-ink); }
+
+// Text on the theme fill: dark on gold, white on the other themes.
+.rg .nv-btn--primary,
+.rg .nv-btn--primary:hover:not(:disabled),
+.rg .nv-segment button[aria-pressed='true'] { color: var(--brand-on-fill); }
+
+// ── Top ─────────────────────────────────────────────────────────────────
+
+.rg-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 8px;
+  color: var(--nv-ink-3);
+  font-size: 0.8125rem;
+
+  a { color: var(--nv-ink-2); font-weight: 600; text-decoration: none; }
+  a:hover { color: var(--nv-primary-ink); text-decoration: underline; }
+  a:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; border-radius: 4px; }
+  mat-icon { width: 16px; height: 16px; font-size: 16px; }
+  span { color: var(--nv-ink); font-weight: 600; }
+}
+
+:host-context(body.dark-theme) .rg-crumb a { color: var(--nv-ink-2) !important; }
+
+// ── Picker card ─────────────────────────────────────────────────────────
+
+.rg-pick {
+  container: rgpick / inline-size;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--nv-line);
+  border-radius: 18px;
+  background: var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+}
+
+.rg-pick__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+}
+
+.rg-title {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 14px;
-  background: rgba(var(--brand-rgb), 0.08);
-  border: 1px solid rgba(var(--brand-rgb), 0.25);
-  border-radius: 10px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--ink, #1a1a1a);
-
-  .r-select-count {
-    font-size: 0.78rem;
-    font-weight: 700;
-    color: var(--brand-text, $gold-dark);
-  }
-}
-:host-context(body.dark-theme) .r-select-all {
-  background: rgba(var(--brand-rgb), 0.12);
-  border-color: rgba(var(--brand-rgb), 0.3);
-  color: #f0f0f0;
-  .r-select-count { color: var(--brand-light); }
-}
-
-.report-card-container {
-  padding: 0;
-}
-
-/* Filter card — compact one-row layout. The old 200px per-field minimum
-   with flex-wrap pushed the Student picker onto its own row at every
-   normal laptop width and left the card looking half empty. The grid
-   below gives Year/Class/Section/Exam narrow equal columns and Student
-   a double-wide one (student names are longer than "FA2"), all on one
-   line until the viewport actually can't hold them. */
-.filter-card {
-  border-radius: 12px !important;
-  margin-bottom: 14px;
-  padding: 10px 14px !important;
-
-  ::ng-deep .mat-mdc-card-content {
-    padding: 0 !important;
-  }
-}
-
-.filter-row {
-  display: grid;
-  grid-template-columns: 1.1fr 0.9fr 0.9fr 0.9fr 2fr;
   gap: 10px;
-  align-items: start;
-
-  /* Tablet: three dropdowns per row, Student on its own second row. */
-  @media (max-width: 1199px) {
-    grid-template-columns: 1fr 1fr 1fr;
-  }
-  /* Phone: stack. */
-  @media (max-width: 639px) {
-    grid-template-columns: 1fr;
-  }
-}
-
-.filter-field {
   min-width: 0;
-  width: 100%;
+  margin: 0 auto 2px 0;
 
-  /* Tighter form-field so the dropdown row doesn't balloon the card
-     vertically — pulls the overall card height down by ~16px. */
-  ::ng-deep .mat-mdc-form-field-infix {
-    min-height: 42px;
-    padding-top: 10px;
-    padding-bottom: 10px;
+  &__icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--nv-primary-fill);
+    color: var(--brand-on-fill);
+    box-shadow: var(--nv-primary-glow);
+
+    mat-icon { width: 22px; height: 22px; font-size: 22px; }
   }
-  ::ng-deep .mat-mdc-form-field-subscript-wrapper {
-    /* Hints still show when needed, but the empty wrapper no longer
-       reserves 16px below every field. */
-    min-height: 0;
-  }
-}
 
-.table-card {
-  border-radius: 12px !important;
-  /* Needed so the absolute-positioned .loading-overlay anchors to the
-     card instead of climbing to the body — otherwise the spinner lands
-     at the top of the viewport and the admin can't see it at all. */
-  position: relative;
-  overflow: hidden;
+  &__text {
+    display: flex;
+    flex-direction: column;
+    color: var(--nv-ink);
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
 
-  /* Dim the stale data under the overlay so it reads as "being
-     replaced" rather than "current". Removes the illusion that the
-     paginator numbers below still describe what you're seeing. */
-  &--loading {
-    .mat-mdc-paginator,
-    .report-table,
-    .responsive-cards,
-    .table-header {
-      opacity: 0.55;
-      pointer-events: none;
+    small {
+      margin-top: 2px;
+      color: var(--nv-ink-3);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      letter-spacing: 0;
     }
   }
 }
 
-/* Toolbar above the table — slim, border below only. The old padding
-   was heavy enough to feel like a header card of its own. */
-.table-header {
+.rg-fields {
+  display: grid;
+  grid-template-columns: 200px 120px 80px minmax(150px, 190px);
+  gap: 10px;
+}
+
+.rg-field {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 14px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 
-  .selected-count,
-  .total-count {
-    font-size: 12.5px;
-    font-weight: 600;
-    letter-spacing: 0.2px;
-    color: var(--ink-soft, #6b7280);
-  }
-  .selected-count { color: var(--brand-text, $gold-dark); }
-
-  .header-actions .mat-mdc-raised-button {
-    min-height: 36px;
-    padding: 0 14px;
-    font-size: 13px;
-    font-weight: 600;
-  }
-}
-
-/* Table rows: tighter, cleaner. Was ~56px per row, now ~42px — more
-   students per screen, less wasted vertical whitespace. */
-.report-table {
-  width: 100%;
-
-  ::ng-deep .mat-mdc-header-cell {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.4px;
+  > span {
+    color: var(--nv-ink-3);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--ink-soft, #6b7280);
-    padding: 10px 14px;
-    border-bottom: 1px solid #e5e7eb;
-  }
-  ::ng-deep .mat-mdc-cell {
-    padding: 8px 14px;
-    font-size: 13.5px;
-    color: var(--ink, #1f2937);
-    border-bottom: 1px solid #f1f5f9;
-  }
-  ::ng-deep .mat-mdc-row { min-height: 44px; }
-  ::ng-deep .mat-mdc-row:hover {
-    background-color: #fafafa;
-    cursor: pointer;
   }
 
-  .name-cell { font-weight: 500; color: var(--ink, #111827); }
-  .roll-cell { color: var(--ink-soft, #4b5563); font-variant-numeric: tabular-nums; }
-  .pct-cell {
-    font-variant-numeric: tabular-nums;
-    strong { color: var(--ink, #111827); font-weight: 700; font-size: 14px; }
-    .pct-sign { color: var(--ink-muted, #9ca3af); margin-left: 1px; font-size: 12px; }
-  }
+  .nv-select.mat-mdc-select { min-height: 38px; border-radius: 10px; }
+  .nv-select ::ng-deep .mat-mdc-select-trigger { min-height: 36px; }
 }
 
-/* Grade pill — tinted per band so the eye picks out top vs failing rows
-   instantly. All share the same soft-color + bold-text pattern. */
-.grade-pill {
+// Exam tabs
+.rg-exams {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--nv-line);
+
+  &__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: none;
+    color: var(--nv-ink-3);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+
+    mat-icon { width: 16px; height: 16px; font-size: 16px; }
+  }
+
+  &__list {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+    padding: 2px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  &__hint { color: var(--nv-ink-3); font-size: 0.8125rem; }
+}
+
+.rg-exam {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-width: 32px;
-  padding: 3px 10px;
+  gap: 6px;
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--nv-line);
   border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  background: #e5e7eb;
-  color: #374151;
+  background: var(--nv-surface-2);
+  color: var(--nv-ink-2);
+  font: 700 0.8125rem/1 var(--font-sans);
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
 
-  &[data-grade="A+"], &[data-grade="A"]  { background: #dcfce7; color: #166534; }
-  &[data-grade="B+"], &[data-grade="B"]  { background: #dbeafe; color: #1e40af; }
-  &[data-grade="C"]                      { background: #fef3c7; color: #92400e; }
-  &[data-grade="D"]                      { background: #fed7aa; color: #9a3412; }
-  &[data-grade="F"]                      { background: #fee2e2; color: #991b1b; }
-}
+  i {
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--nv-amber-soft);
+    color: var(--nv-amber-ink);
+    font-size: 0.625rem;
+    font-style: normal;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
 
-/* Rank badge — a numbered chip. Top 3 get medal tints so the leaderboard
-   is readable without reading numbers. */
-.rank-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 28px;
-  height: 24px;
-  padding: 0 6px;
-  border-radius: 6px;
-  background: #f3f4f6;
-  color: #374151;
-  font-weight: 700;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+  &:hover:not(.is-on) { border-color: var(--nv-primary); color: var(--nv-primary-ink); }
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; }
+  &.is-draft:not(.is-on) { border-style: dashed; }
 
-  &--gold   { background: #fef3c7; color: #92400e; box-shadow: inset 0 0 0 1px #fcd34d; }
-  &--silver { background: #e5e7eb; color: #374151; box-shadow: inset 0 0 0 1px #9ca3af; }
-  &--bronze { background: #fde68a; color: #78350f; box-shadow: inset 0 0 0 1px #d97706; }
-}
-.muted { color: var(--ink-muted, #9ca3af); }
-
-.actions-col {
-  text-align: right !important;
-  width: 92px;
-
-  button {
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    mat-icon { font-size: 18px; width: 18px; height: 18px; line-height: 18px; }
+  &.is-on {
+    border-color: transparent;
+    background: var(--nv-primary-fill);
+    color: var(--brand-on-fill);
+    box-shadow: var(--nv-primary-glow);
   }
 }
 
-/* Centered loading overlay — sits on top of the table card while a new
-   class/section/exam is being fetched. Backdrop-free so the dimmed
-   data under it still peeks through, which signals "replacing" rather
-   than "fresh page". */
-.loading-overlay {
+@container rgpick (max-width: 820px) {
+  .rg-title { flex-basis: 100%; }
+  .rg-fields { flex: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@container rgpick (max-width: 560px) {
+  .rg-fields { grid-template-columns: 1fr 1fr; }
+  .rg-exams { flex-wrap: wrap; }
+  .rg-exams__list { flex-basis: 100%; }
+}
+
+// ── Class summary band ──────────────────────────────────────────────────
+// A grade donut with the pass rate in the middle, its key, then the class
+// numbers and the top three.
+
+// Each grade keeps one colour on every class: deep green for A+, through
+// gold, to red for F. Unknown grades use their colour band.
+.rg [data-g] { --gc: var(--tn); }
+.rg [data-g="A+"] { --gc: hsl(140 52% 34%); }
+.rg [data-g="A"] { --gc: hsl(118 42% 43%); }
+.rg [data-g="B+"] { --gc: hsl(92 46% 45%); }
+.rg [data-g="B"] { --gc: hsl(68 58% 41%); }
+.rg [data-g="C+"] { --gc: hsl(48 84% 46%); }
+.rg [data-g="C"] { --gc: hsl(36 88% 50%); }
+.rg [data-g="D"] { --gc: hsl(24 84% 51%); }
+.rg [data-g="E"] { --gc: hsl(10 74% 50%); }
+.rg [data-g="F"] { --gc: hsl(0 66% 47%); }
+.rg [data-g="No marks"] { --gc: var(--rg-slate); }
+
+.rg-board {
+  display: grid;
+  grid-template-columns: 136px minmax(206px, 240px) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px 24px;
+  margin-top: 12px;
+  padding: 14px 20px;
+  border: 1px solid color-mix(in srgb, var(--nv-primary) 22%, var(--nv-line));
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--nv-primary) 13%, transparent) 0%, transparent 55%),
+    var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+}
+
+// Donut
+.rg-donut {
+  position: relative;
+  width: 136px;
+  height: 136px;
+
+  svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+  &__slice {
+    fill: none;
+    stroke: var(--gc);
+    stroke-width: 15;
+    cursor: default;
+    transition: stroke-width 0.15s, opacity 0.15s;
+
+    &.is-on { stroke-width: 19; }
+    &.is-faded { opacity: 0.3; }
+  }
+
+  // Inner ring: a faint track, red where students did not pass.
+  &__track { fill: none; stroke: var(--nv-line); stroke-width: 4; }
+
+  &__fail {
+    fill: none;
+    stroke: var(--nv-red);
+    stroke-width: 4;
+    pointer-events: none;
+    transition: opacity 0.15s;
+
+    &.is-faded { opacity: 0.25; }
+  }
+
+  &__mid {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    text-align: center;
+    line-height: 1.1;
+
+    b {
+      color: var(--tn-ink, var(--nv-ink));
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+
+      em { margin-left: 1px; font-size: 0.9375rem; font-style: normal; }
+    }
+
+    span { margin-top: 2px; color: var(--nv-ink); font-size: 0.75rem; font-weight: 700; }
+    small { color: var(--nv-ink-3); font-size: 0.6875rem; font-weight: 600; }
+    small.is-fail { color: var(--nv-red-ink); font-weight: 700; }
+  }
+
+  // A grade picked: its count, in ink.
+  &__mid[data-g] b { color: var(--nv-ink); }
+}
+
+:host-context(body.dark-theme) .rg-donut__slice { filter: brightness(1.18); }
+
+// Key
+.rg-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+
+  &__head { display: flex; align-items: center; gap: 8px; }
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 10px minmax(2.4em, auto) minmax(1.4em, auto) 1fr auto;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    cursor: default;
+    transition: background 0.15s, opacity 0.15s;
+
+    &.is-on { background: var(--nv-surface-2); }
+    &.is-faded { opacity: 0.45; }
+  }
+
+  li i { width: 10px; height: 10px; border-radius: 3px; background: var(--gc); }
+  li b { color: var(--nv-ink); font-weight: 800; white-space: nowrap; }
+  li span { color: var(--nv-ink-2); font-weight: 700; }
+  li small { grid-column: 5; color: var(--nv-ink-3); font-size: 0.75rem; font-weight: 600; }
+
+  // How many with this grade did not pass. Hover for names.
+  li em {
+    justify-self: start;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--nv-red-soft);
+    color: var(--nv-red-ink);
+    font-size: 0.6875rem;
+    font-style: normal;
+    font-weight: 700;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: help;
+  }
+
+  &__note {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 0 6px;
+    color: var(--nv-ink-3);
+    font-size: 0.6875rem;
+    font-weight: 600;
+
+    i { width: 14px; height: 4px; border-radius: 2px; background: var(--nv-red); }
+  }
+}
+
+.rg-board__exam {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--nv-dark);
+  color: var(--nv-dark-ink);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.rg-board__cap {
+  color: var(--nv-ink-3);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+// Numbers and the top three
+.rg-board__side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding-left: 24px;
+  border-left: 1px solid var(--nv-line);
+}
+
+.rg-board__nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 0;
+  margin: 0;
+
+  > div {
+    padding: 0 18px;
+    border-left: 1px solid var(--nv-line);
+  }
+
+  > div:first-child { padding-left: 0; border-left: 0; }
+
+  dt {
+    color: var(--nv-ink-3);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  dd {
+    margin: 2px 0 0;
+    color: var(--nv-ink);
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    em { color: var(--nv-ink-3); font-size: 0.8125rem; font-style: normal; font-weight: 600; }
+  }
+
+  .is-fail dd { color: var(--nv-red-ink); }
+
+  // Why they need help, and a link to list them. Kept narrow so the three
+  // numbers stay on one line.
+  > div.is-fail { max-width: 170px; }
+
+  dd.rg-board__why {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 6px;
+    margin-top: 2px;
+    color: var(--nv-ink-3);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: normal;
+
+    .nv-btn--link { height: auto; padding: 0; font-size: 0.75rem; font-weight: 700; }
+  }
+}
+
+.rg-board__tops {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rg-board__top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    flex: 1 1 170px;
+    max-width: 260px;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 10px 3px 3px;
+    border-radius: 999px;
+    background: var(--md-soft);
+    font-size: 0.8125rem;
+  }
+
+  i {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--md);
+    color: #FFFFFF;
+    font-size: 0.6875rem;
+    font-style: normal;
+    font-weight: 800;
+  }
+
+  span { overflow: hidden; color: var(--nv-ink); font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+  small { color: var(--md-ink); font-weight: 800; font-variant-numeric: tabular-nums; }
+}
+
+// Narrower: donut and key on top, numbers and the top three under them.
+@container rg (max-width: 880px) {
+  .rg-board { grid-template-columns: 136px minmax(0, 1fr); }
+  .rg-legend { max-width: 320px; }
+  .rg-board__side { grid-column: 1 / -1; padding: 12px 0 0; border-top: 1px solid var(--nv-line); border-left: 0; }
+  .rg-board__nums > div.is-fail { max-width: 260px; }
+  .rg-board__top li { max-width: none; }
+}
+
+@container rg (max-width: 520px) {
+  .rg-board { grid-template-columns: 120px minmax(0, 1fr); gap: 12px 16px; padding: 12px 14px; }
+  .rg-donut { width: 120px; height: 120px; }
+  .rg-board__nums { flex-wrap: nowrap; > div { flex: 1; min-width: 0; padding: 0 8px; } dt { white-space: normal; } }
+  .rg-board__top li { flex-basis: 100%; }
+}
+
+// ── List ────────────────────────────────────────────────────────────────
+
+.rg-list {
+  container: rglist / inline-size;
+  position: relative;
+  margin-top: 12px;
+  border: 1px solid var(--nv-line);
+  border-radius: 18px;
+  background: var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+  overflow: hidden;
+
+  &.is-loading { min-height: 180px; }
+}
+
+.rg-loading {
   position: absolute;
   inset: 0;
-  z-index: 10;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  background: rgba(255, 255, 255, 0.55);
-  pointer-events: all;
-}
-.loading-overlay__label {
-  font-size: 13px;
+  background: color-mix(in srgb, var(--nv-surface) 78%, transparent);
+  backdrop-filter: blur(2px);
+  color: var(--nv-ink-2);
+  font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--brand-text, $gold-dark);
-  letter-spacing: 0.2px;
+  --mdc-circular-progress-active-indicator-color: var(--nv-primary);
 }
 
-.empty-state {
-  text-align: center;
-  padding: 48px;
-  color: var(--ink-muted, rgba(0, 0, 0, 0.5));
+.rg-list__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--nv-line);
+  background: var(--nv-surface-2);
+}
 
-  p { margin: 8px 0 0; }
-  .empty-sub { font-size: 13px; color: var(--ink-soft, #6b7280); margin-top: 4px; }
+.rg-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--nv-ink-2);
+  font-size: 0.875rem;
+  cursor: pointer;
 
-  &--pending {
-    background: #fef9c3;
-    color: #713f12;
-    border-top: 1px solid #fde68a;
-    .empty-icon { color: #ca8a04; opacity: 0.7; }
-    strong { color: #92400e; }
+  b { color: var(--nv-ink); font-weight: 800; }
+}
+
+.rg-show {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--nv-line);
+    border-radius: 999px;
+    background: var(--nv-surface);
+    color: var(--nv-ink-2);
+    font: 600 0.8125rem/1 var(--font-sans);
+    cursor: pointer;
+
+    i { width: 8px; height: 8px; border-radius: 50%; background: var(--st); }
+    b { color: var(--nv-ink); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    &:hover { border-color: var(--nv-primary); }
+    &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
+    &[aria-pressed='true'] { border-color: var(--nv-primary); background: var(--nv-primary-soft); color: var(--nv-primary-ink); }
+    &[data-k][aria-pressed='true'] { border-color: var(--st); background: var(--st-soft); color: var(--st-ink); }
   }
 }
 
-.empty-icon {
-  font-size: 48px;
-  width: 48px;
-  height: 48px;
-  color: rgba(0, 0, 0, 0.15);
+.rg-sort button { min-height: 26px; padding: 0 10px; }
+
+.rg-dl {
+  margin-left: auto;
+  --mdc-circular-progress-active-indicator-color: currentColor;
 }
 
-/* "FA2 · Draft" tag inside a mat-option — subtle amber pill so the
-   admin spots unpublished exams in the dropdown without missing them. */
-::ng-deep .mat-mdc-option .opt-draft {
-  margin-left: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #92400e;
-  background: #fef3c7;
-  padding: 1px 6px;
-  border-radius: 999px;
+// Rows
+.rg-row {
+  display: grid;
+  grid-template-columns: 20px 44px minmax(150px, 1.1fr) minmax(150px, 1.6fr) 118px 38px 70px auto;
+  grid-template-areas: 'check rank who subj score grade result acts';
+  align-items: center;
+  gap: 10px 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--nv-line);
+  transition: background 0.12s;
+
+  &:hover { background: color-mix(in srgb, var(--nv-surface-2) 70%, transparent); }
+  &.is-picked { background: var(--nv-primary-soft); }
 }
 
-.context-chip-row {
+.rg-row__check { grid-area: check; }
+
+.rg-rank {
+  grid-area: rank;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  justify-self: start;
+  min-width: 34px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--nv-surface-2);
+  color: var(--nv-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+
+  mat-icon { width: 16px; height: 16px; margin-left: -2px; font-size: 16px; color: var(--md); }
+
+  &[data-rank] { background: var(--md-soft); color: var(--md-ink); }
+}
+
+.rg-who {
+  grid-area: who;
   display: flex;
-  margin: 8px 0 12px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  > span { display: flex; flex-direction: column; min-width: 0; }
+  b { overflow: hidden; color: var(--nv-ink); font-size: 0.875rem; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+  small { color: var(--nv-ink-3); font-size: 0.75rem; }
+
+  &:hover b { color: var(--nv-primary-ink); text-decoration: underline; }
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 3px; border-radius: 8px; }
 }
-.ctx-chip {
-  background: linear-gradient(135deg, var(--brand-tint) 0%, var(--brand-tint-strong) 100%) !important;
-  color: var(--brand-ink) !important;
+
+.rg-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--tn-soft);
+  color: var(--tn-ink);
+  font-size: 0.875rem;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.rg-subjects {
+  grid-area: subj;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rg-subj {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 7px;
+  background: var(--tn-soft);
+  box-shadow: inset 0 -2px 0 var(--tn);
+  color: var(--tn-ink);
+  font-size: 0.65625rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: default;
+
+  &[data-tone="none"] { box-shadow: none; outline: 1px dashed var(--nv-field-line); outline-offset: -1px; }
+}
+
+.rg-score {
+  grid-area: score;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+
+  > span:first-child {
+    color: var(--nv-ink);
+    font-variant-numeric: tabular-nums;
+
+    b { font-size: 1rem; font-weight: 800; }
+    em { color: var(--nv-ink-3); font-size: 0.75rem; font-style: normal; font-weight: 600; }
+  }
+}
+
+.rg-meter {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--nv-surface-2);
+  box-shadow: inset 0 0 0 1px var(--nv-line);
+
+  i { display: block; height: 100%; min-width: 3px; border-radius: inherit; background: var(--tn); }
+}
+
+.rg-grade {
+  grid-area: grade;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--tn-soft);
+  color: var(--tn-ink);
+  font-size: 0.875rem;
+  font-weight: 800;
+}
+
+.rg-result {
+  grid-area: result;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  height: 26px;
+  padding: 0 9px 0 6px;
+  border-radius: 999px;
+  background: var(--st-soft);
+  color: var(--st-ink);
+  font-size: 0.75rem;
   font-weight: 700;
-  mat-icon { color: var(--brand-dark); margin-right: 4px; font-size: 18px; width: 18px; height: 18px; vertical-align: middle; }
+
+  mat-icon { width: 16px; height: 16px; font-size: 16px; }
+}
+
+.rg-acts {
+  grid-area: acts;
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.rg-none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 26px 16px;
+  color: var(--nv-ink-2);
+  font-size: 0.875rem;
+}
+
+.rg-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 8px;
+
+  mat-paginator { background: transparent; color: var(--nv-ink-2); font-family: var(--font-sans); }
+  ::ng-deep .mat-mdc-paginator-container { min-height: 48px; padding: 0; }
+}
+
+// The app's dark rule paints every paginator one grey; keep the row's own.
+:host-context(body.dark-theme) .rg-foot mat-paginator { background: transparent !important; color: var(--nv-ink-2) !important; }
+
+// Medium width: the subject blocks drop under the name.
+@container rglist (max-width: 860px) {
+  .rg-row {
+    grid-template-columns: 20px 48px minmax(0, 1fr) 130px 40px 76px auto;
+    grid-template-areas:
+      'check rank who score grade result acts'
+      '.     .    subj subj subj subj acts';
+    row-gap: 6px;
+  }
+}
+
+// Phones: a small card per student.
+@container rglist (max-width: 620px) {
+  .rg-list__head { padding: 10px 12px; }
+  .rg-dl { flex: 1 1 100%; margin-left: 0; }
+
+  .rg-row {
+    grid-template-columns: 20px 40px minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'check rank  who   who   acts'
+      '.     subj  subj  subj  subj'
+      '.     score score grade result';
+    gap: 8px 10px;
+    padding: 12px;
+  }
+
+  .rg-rank { min-width: 32px; }
+  .rg-result { justify-self: end; }
+}
+
+// ── Empty states ────────────────────────────────────────────────────────
+
+.rg-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 40px 20px;
+  text-align: center;
+
+  > mat-icon {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+    background: var(--nv-primary-soft);
+    color: var(--nv-primary);
+    font-size: 26px;
+  }
+
+  h3 { margin: 6px 0 0; color: var(--nv-ink); font-size: 1rem; font-weight: 800; }
+  p { max-width: 46ch; margin: 0; color: var(--nv-ink-2); font-size: 0.875rem; line-height: 1.5; }
+
+  &[data-k="draft"] > mat-icon { background: var(--nv-amber-soft); color: var(--nv-amber-ink); }
 }

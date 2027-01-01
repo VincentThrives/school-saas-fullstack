@@ -1,64 +1,173 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
-import { ActivatedRoute } from '@angular/router';
-import { MatCardModule } from '@angular/material/card';
-import { MatTableModule } from '@angular/material/table';
-import { MatButtonModule } from '@angular/material/button';
+import { ActivatedRoute, RouterModule } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatDividerModule } from '@angular/material/divider';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { FormsModule } from '@angular/forms';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { firstValueFrom, forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { downloadOrOpenBlob } from '../../../shared/utils/download';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { loadLogo, PdfLogo, schoolForPdf } from '../../fees/shared/fee-pdf';
+import {
+  examPdfName, finalPdfName, staffExamPdf, staffFinalPdf, StaffPdfContext,
+} from '../shared/staff-report-card-pdf';
 
+/** Colour band for a mark, a percentage or a grade. */
+type Tone = 'top' | 'good' | 'mid' | 'low' | 'absent' | 'none';
+
+/** A subject's result in one exam of the scheme ("done": marks in, no pass mark to judge by). */
+type SubjectResult = 'pass' | 'fail' | 'absent' | 'pending' | 'notsched' | 'done';
+
+/**
+ * One student's report card, for teachers and the admin: the result for one
+ * exam (By Exam), or the whole year's weighted result (Final Report) when the
+ * class has an exam scheme.
+ */
 @Component({
   selector: 'app-report-card-view',
   standalone: true,
   imports: [
     CommonModule,
-    FormsModule,
-    MatCardModule,
-    MatTableModule,
-    MatButtonModule,
+    RouterModule,
     MatIconModule,
-    MatChipsModule,
-    MatDividerModule,
     MatProgressSpinnerModule,
     MatSnackBarModule,
-    MatButtonToggleModule,
-    PageHeaderComponent,
+    MatTooltipModule,
   ],
   templateUrl: './report-card-view.component.html',
   styleUrl: './report-card-view.component.scss',
 })
 export class ReportCardViewComponent implements OnInit {
   reportCard: any = null;
-  marksColumns = ['subjectName', 'score', 'grade'];
 
-  /** Percent of max for a mark row — used by the mini progress-bar in
-   *  the Score column. Null-safe for Absent / Not-Scheduled rows (max=0). */
+  /** Share of the maximum for one subject. 0 for Absent and Not held (max 0). */
   pct(mark: any): number {
     if (!mark || !mark.maxMarks) return 0;
     const p = (mark.marksObtained / mark.maxMarks) * 100;
     return Math.max(0, Math.min(100, Math.round(p)));
   }
 
-  /** Color band for the progress-bar fill. Mirrors the grade-pill palette
-   *  so the eye catches "red = failing, green = top" at a glance. */
-  pctColor(mark: any): string {
-    if (!mark || mark.absent || mark.notScheduled) return '#e5e7eb';
-    const p = this.pct(mark);
-    if (p >= 85) return '#22c55e';     // A+/A — green
-    if (p >= 70) return '#3b82f6';     // B+/B — blue
-    if (p >= 55) return '#f59e0b';     // C    — amber
-    if (p >= 35) return '#f97316';     // D    — orange
-    return '#ef4444';                   // F    — red
+  /** Subject colour: a failed subject is red whatever its percentage. */
+  markTone(mark: any): Tone {
+    if (!mark || mark.notScheduled) return 'none';
+    if (mark.absent) return 'absent';
+    if (mark.passed === false) return 'low';
+    return this.pctTone(this.pct(mark));
   }
+
+  pctTone(p: number): Tone {
+    const n = Number(p) || 0;
+    if (n >= 80) return 'top';
+    if (n >= 60) return 'good';
+    if (n >= 35) return 'mid';
+    return 'low';
+  }
+
+  gradeTone(grade: string): Tone {
+    if (!grade || /^[-–—\s]+$/.test(grade)) return 'none';
+    const g = grade.toUpperCase();
+    if (g === 'A+' || g === 'A') return 'top';
+    if (g === 'B+' || g === 'B') return 'good';
+    if (g === 'F' || g === 'E') return 'low';
+    return g ? 'mid' : 'none';
+  }
+
+  /** Short subject label: initials for two words (SS), else three letters (MAT). */
+  abbr(name: string): string {
+    const words = (name || '').trim().split(/\s+/).filter(Boolean);
+    if (words.length > 1) return words.map(w => w.charAt(0)).join('').slice(0, 3).toUpperCase();
+    return (words[0] || '?').slice(0, 3).toUpperCase();
+  }
+
+  initialOf(name: string): string {
+    return (name || 'S').trim().charAt(0).toUpperCase();
+  }
+
+  /** Bar width for a percentage, kept inside 0 to 100. */
+  clamp(p: any): number {
+    const n = Number(p) || 0;
+    return Math.max(0, Math.min(100, n));
+  }
+
+  /** Step state for the scheme timeline. */
+  slotStep(status: string): 'done' | 'now' | 'wait' {
+    switch ((status || '').toUpperCase()) {
+      case 'COMPLETED': return 'done';
+      case 'IN_PROGRESS': return 'now';
+      default: return 'wait';
+    }
+  }
+
+  /** Status words for people, not codes: IN_PROGRESS becomes "In progress". */
+  statusText(status: string): string {
+    const s = (status || '').replace(/_/g, ' ').toLowerCase();
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+  }
+
+  /** One subject's marks in one exam of the scheme, for the rollup table. */
+  cellFor(row: any, slotKey: string): any | null {
+    return (row?.perSlot || []).find((c: any) => c?.slotKey === slotKey) || null;
+  }
+
+  /**
+   * Result of one subject in one exam of the scheme. "Completed" only says
+   * the marks are in, so for those we work out pass or fail from the
+   * percentage scored against the scheme's pass percentage (the "Pass at X%"
+   * of the Final): the same rule the server uses for the subject totals and
+   * the Grand Total.
+   *
+   * The row's own `passed` flag is not used: the server compares the marks,
+   * out of the paper's real max, with the scheme's pass mark, which is set
+   * against the scheme's planned max. When the two differ (paper out of 20,
+   * pass mark 18 of a planned 50) a 12/20 comes back as failed.
+   */
+  subjectResult(s: any): SubjectResult {
+    switch ((s?.status || '').toUpperCase()) {
+      case 'ABSENT': return 'absent';
+      case 'PENDING': return 'pending';
+      case 'NOT_SCHEDULED': return 'notsched';
+    }
+    if (s?.rawObtained == null) return 'pending';
+    const passPct = Number(this.finalCard?.scheme?.passingPercent);
+    const pct = this.subjectScore(s);
+    if (!passPct || pct == null) return 'done';
+    return pct < passPct ? 'fail' : 'pass';
+  }
+
+  /** Percentage scored in the paper itself, or null with no max. */
+  private subjectScore(s: any): number | null {
+    const max = Number(s?.rawMax);
+    return max > 0 ? (Number(s.rawObtained) / max) * 100 : null;
+  }
+
+  resultText(r: SubjectResult): string {
+    return { pass: 'Passed', fail: 'Failed', absent: 'Absent', pending: 'Pending', notsched: 'Not scheduled', done: 'Completed' }[r];
+  }
+
+  /** The score and the pass percentage it was judged by, for the tooltip. */
+  resultTip(s: any): string {
+    const r = this.subjectResult(s);
+    if (r !== 'pass' && r !== 'fail') return '';
+    const pct = Math.round((this.subjectScore(s) || 0) * 10) / 10;
+    return `${s.rawObtained}/${s.rawMax} = ${pct}%. Pass at ${this.finalCard?.scheme?.passingPercent}%`;
+  }
+
+  /** The same subject's result in a rollup cell, from that exam's subject rows. */
+  cellResult(row: any, slotKey: string): SubjectResult | null {
+    const slot = (this.finalCard?.slots || []).find((sl: any) => sl?.slotKey === slotKey);
+    const s = (slot?.subjects || []).find((x: any) => x?.subjectName === row?.subjectName);
+    return s ? this.subjectResult(s) : null;
+  }
+
+  setMode(mode: 'exam' | 'final'): void {
+    if (this.viewMode === mode) return;
+    this.viewMode = mode;
+    this.onViewModeChange();
+  }
+
   isLoading = false;
   selectedExamType = '';
   selectedAcademicYearId = '';
@@ -95,13 +204,56 @@ export class ReportCardViewComponent implements OnInit {
     });
   }
 
+  /** Final report PDF, drawn here from the card on screen (same design as the student login). */
   downloadFinalPdf(): void {
-    if (!this.studentIdForView || !this.selectedAcademicYearId) return;
-    const tenantId = this.authService.currentSchoolInfo?.tenantId || '';
-    this.api.downloadFinalReportCardPdf(this.studentIdForView, this.selectedAcademicYearId, tenantId).subscribe({
-      next: (blob) => downloadOrOpenBlob(blob, `final-report-card-${this.finalCard?.studentName || 'student'}.pdf`),
-      error: () => this.snackBar.open('Failed to download Final PDF', 'Close', { duration: 3000 }),
+    const f = this.finalCard;
+    if (!f) return;
+    this.makePdf(async () => {
+      const [ctx, logo] = await Promise.all([this.pdfContext(), this.logo()]);
+      return { pdf: staffFinalPdf(f, ctx, logo), name: finalPdfName(f) };
     });
+  }
+
+  // ── PDF ───────────────────────────────────────────────────────────
+
+  /** True while a PDF is being drawn. */
+  downloading = false;
+  private pdfCtx: Promise<StaffPdfContext> | null = null;
+  private pdfLogo: Promise<PdfLogo | null> | null = null;
+
+  private async makePdf(build: () => Promise<{ pdf: { output(type: 'blob'): Blob }; name: string }>): Promise<void> {
+    if (this.downloading) return;
+    this.downloading = true;
+    try {
+      const { pdf, name } = await build();
+      // On the Android app this opens the PDF; in a browser it downloads.
+      downloadOrOpenBlob(pdf.output('blob'), name);
+    } catch (e) {
+      console.error('Report card PDF failed', e);
+      this.snackBar.open('Could not create the PDF. Please try again.', 'Close', { duration: 4000 });
+    } finally {
+      this.downloading = false;
+    }
+  }
+
+  /** Letterhead (Settings → School Profile) and the student's record, loaded once. */
+  private pdfContext(): Promise<StaffPdfContext> {
+    if (!this.pdfCtx) {
+      this.pdfCtx = firstValueFrom(forkJoin({
+        settings: this.api.getSettings().pipe(catchError(() => of({ data: null } as any))),
+        student: this.api.getStudentById(this.studentIdForView).pipe(catchError(() => of({ data: null } as any))),
+      })).then(({ settings, student }) => ({
+        school: schoolForPdf((settings as any)?.data?.profile || null, this.authService.currentSchoolInfo),
+        student: (student as any)?.data || null,
+      }));
+    }
+    return this.pdfCtx;
+  }
+
+  /** School logo for the PDF, loaded once. Left out if it can't be read in time. */
+  private logo(): Promise<PdfLogo | null> {
+    if (!this.pdfLogo) this.pdfLogo = this.pdfContext().then(ctx => loadLogo(ctx.school.logoUrl));
+    return this.pdfLogo;
   }
 
   slotStatusClass(status: string): string {
@@ -214,17 +366,13 @@ export class ReportCardViewComponent implements OnInit {
     });
   }
 
+  /** Exam report card PDF, drawn here from the card on screen (same design as the student login). */
   downloadPdf(): void {
-    if (!this.reportCard) return;
-    const tenantId = this.authService.currentSchoolInfo?.tenantId || '';
-    this.api.downloadReportCardPdf(this.reportCard.studentId, this.reportCard.academicYearId, tenantId, this.selectedExamType).subscribe({
-      next: (blob) => {
-        // Capacitor-safe download path (see shared/utils/download.ts).
-        downloadOrOpenBlob(blob, `report-card-${this.reportCard.studentName || 'student'}.pdf`);
-      },
-      error: () => {
-        this.snackBar.open('Failed to download PDF', 'Close', { duration: 3000 });
-      },
+    const rc = this.reportCard;
+    if (!rc) return;
+    this.makePdf(async () => {
+      const [ctx, logo] = await Promise.all([this.pdfContext(), this.logo()]);
+      return { pdf: staffExamPdf(rc, ctx, logo), name: examPdfName(rc, this.selectedExamType) };
     });
   }
 }

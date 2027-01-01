@@ -1,610 +1,870 @@
-$gold: var(--brand);
-$gold-dark: var(--brand-dark);
+// One student's report card for teachers and the admin. A result band (the
+// score, grade, rank, attendance and a PASS / FAIL stamp), subject rows with
+// a bar each, and for the Final Report the scheme as a line of steps.
 
-.report-view-container {
-  padding: 0;
+:host { display: block; }
+
+.rv {
+  container: rv / inline-size;
+  padding-top: 12px;
+
+  --rv-slate: #64748B;
+  --rv-slate-ink: #334155;
+  --rv-slate-soft: rgba(100, 116, 139, 0.13);
+  --rv-gold: #D99A06;
+  --rv-gold-soft: rgba(217, 154, 6, 0.16);
+  --rv-gold-ink: #8A5A00;
+  --rv-silver: #8A94A6;
+  --rv-silver-soft: rgba(138, 148, 166, 0.2);
+  --rv-silver-ink: #3F4858;
+  --rv-bronze: #B8703A;
+  --rv-bronze-soft: rgba(184, 112, 58, 0.16);
+  --rv-bronze-ink: #7C4214;
 }
 
-/* ── Final-report additions ──────────────────────────────────────────── */
-
-.mode-switch {
-  margin-bottom: 10px;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
-  ::ng-deep .mat-button-toggle {
-    border: none;
-    background: transparent;
-  }
-  ::ng-deep .mat-button-toggle-label-content {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 14px;
-    font-size: 12.5px;
-    font-weight: 600;
-    letter-spacing: 0.2px;
-    height: 36px;
-    line-height: 36px;
-  }
-  ::ng-deep .mat-button-toggle-checked {
-    background: linear-gradient(135deg, var(--brand-tint) 0%, var(--brand-tint-strong) 100%);
-    color: var(--brand-ink);
-  }
-  mat-icon { font-size: 16px; width: 16px; height: 16px; }
+:host-context(body.dark-theme) .rv {
+  --rv-slate: #94A3B8;
+  --rv-slate-ink: #CBD5E1;
+  --rv-slate-soft: rgba(148, 163, 184, 0.16);
+  --rv-gold-soft: rgba(217, 154, 6, 0.2);
+  --rv-gold-ink: #F5C451;
+  --rv-silver-soft: rgba(160, 170, 188, 0.2);
+  --rv-silver-ink: #D5DBE5;
+  --rv-bronze-soft: rgba(196, 124, 70, 0.22);
+  --rv-bronze-ink: #EBAA7A;
 }
 
-.projection-line {
+.rv [data-tone="top"] { --tn: var(--nv-green); --tn-soft: var(--nv-green-soft); --tn-ink: var(--nv-green-ink); }
+.rv [data-tone="good"] { --tn: color-mix(in srgb, var(--nv-green) 60%, var(--nv-surface)); --tn-soft: color-mix(in srgb, var(--nv-green-soft) 60%, transparent); --tn-ink: var(--nv-green-ink); }
+.rv [data-tone="mid"] { --tn: var(--nv-amber); --tn-soft: var(--nv-amber-soft); --tn-ink: var(--nv-amber-ink); }
+.rv [data-tone="low"] { --tn: var(--nv-red); --tn-soft: var(--nv-red-soft); --tn-ink: var(--nv-red-ink); }
+.rv [data-tone="absent"] { --tn: var(--rv-slate); --tn-soft: var(--rv-slate-soft); --tn-ink: var(--rv-slate-ink); }
+.rv [data-tone="none"] { --tn: var(--nv-field-line); --tn-soft: transparent; --tn-ink: var(--nv-ink-3); }
+
+.rv [data-k="pass"] { --st: var(--nv-green); --st-soft: var(--nv-green-soft); --st-ink: var(--nv-green-ink); }
+.rv [data-k="fail"] { --st: var(--nv-red); --st-soft: var(--nv-red-soft); --st-ink: var(--nv-red-ink); }
+.rv [data-k="absent"] { --st: var(--rv-slate); --st-soft: var(--rv-slate-soft); --st-ink: var(--rv-slate-ink); }
+.rv [data-k="none"] { --st: var(--nv-field-line); --st-soft: transparent; --st-ink: var(--nv-ink-3); }
+
+.rv [data-s="done"] { --sp: var(--nv-green); --sp-soft: var(--nv-green-soft); --sp-ink: var(--nv-green-ink); }
+.rv [data-s="now"] { --sp: var(--nv-amber); --sp-soft: var(--nv-amber-soft); --sp-ink: var(--nv-amber-ink); }
+.rv [data-s="wait"] { --sp: var(--rv-slate); --sp-soft: var(--rv-slate-soft); --sp-ink: var(--rv-slate-ink); }
+
+.rv [data-rank="1"] { --md: var(--rv-gold); --md-soft: var(--rv-gold-soft); --md-ink: var(--rv-gold-ink); }
+.rv [data-rank="2"] { --md: var(--rv-silver); --md-soft: var(--rv-silver-soft); --md-ink: var(--rv-silver-ink); }
+.rv [data-rank="3"] { --md: var(--rv-bronze); --md-soft: var(--rv-bronze-soft); --md-ink: var(--rv-bronze-ink); }
+
+.rv .nv-btn--primary,
+.rv .nv-btn--primary:hover:not(:disabled),
+.rv .nv-segment button[aria-pressed='true'] { color: var(--brand-on-fill); }
+
+// ── Top ─────────────────────────────────────────────────────────────────
+
+.rv-crumb {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  margin-bottom: 12px;
-  border-radius: 10px;
-  background: #ecfeff;
-  border: 1px solid #a5f3fc;
-  color: #0e7490;
-  font-size: 13px;
-  mat-icon { font-size: 18px; width: 18px; height: 18px; color: #0891b2; }
-  strong { font-weight: 700; }
-}
-
-.slots-card {
-  border-radius: 12px !important;
-  padding: 14px 16px !important;
-  margin-bottom: 14px;
-}
-.slots-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
   flex-wrap: wrap;
-  gap: 10px;
+  align-items: center;
+  gap: 2px;
+  color: var(--nv-ink-3);
+  font-size: 0.8125rem;
+
+  a { color: var(--nv-ink-2); font-weight: 600; text-decoration: none; cursor: pointer; }
+  a:hover { color: var(--nv-primary-ink); text-decoration: underline; }
+  a:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; border-radius: 4px; }
+  mat-icon { width: 16px; height: 16px; font-size: 16px; }
+  span { color: var(--nv-ink); font-weight: 600; }
 }
-.final-pdf-btn {
-  background: var(--brand-fill) !important;
-  color: #fff !important;
-  mat-icon { margin-right: 6px; }
+
+:host-context(body.dark-theme) .rv-crumb a { color: var(--nv-ink-2) !important; }
+
+.rv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 8px 0 14px;
+
+  &__acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+  }
 }
-.slots-grid {
+
+.rv-back {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--nv-field-line);
+  background: var(--nv-surface);
+
+  mat-icon { width: 18px; height: 18px; font-size: 18px; line-height: 18px; }
+}
+
+.rv-avatar {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  @media (max-width: 899px) { grid-template-columns: 1fr; }
-}
-.slot-card {
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
-  padding: 12px 14px;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
-  &--excluded { background: #fafafa; border-style: dashed; }
-  &__head {
-    display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 10px;
-  }
-  &__label {
-    font-size: 16px; font-weight: 700; color: var(--ink, #111827); letter-spacing: 0.2px;
-  }
-  &__nums {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px;
-  }
-}
-.slot-num {
-  display: flex; flex-direction: column; gap: 2px; padding: 6px 8px;
-  border-radius: 8px; background: #f8fafc;
-  &__k {
-    font-size: 10px; text-transform: uppercase; letter-spacing: 0.4px;
-    color: var(--ink-muted, #94a3b8); font-weight: 600;
-  }
-  &__v {
-    font-size: 13px; color: var(--ink, #1f2937); font-variant-numeric: tabular-nums;
-    strong { color: var(--ink, #111827); font-weight: 700; font-size: 14px; }
-    .sep { color: #d1d5db; margin: 0 2px; }
-  }
-}
-.slot-bar {
-  position: relative; height: 6px; background: #f1f5f9;
-  border-radius: 999px; overflow: hidden; margin-bottom: 10px;
-  &__fill {
-    height: 100%;
-    background: linear-gradient(90deg, #0ea5e9 0%, #22c55e 100%);
-    border-radius: 999px; transition: width 0.3s ease;
-  }
-}
-.slot-pill, .cell-pill {
-  display: inline-flex; align-items: center; padding: 2px 9px;
-  border-radius: 999px; font-size: 10.5px; font-weight: 700;
-  letter-spacing: 0.3px; text-transform: uppercase;
-}
-.slot-pill--completed, .cell-pill--completed { background: #dcfce7; color: #166534; }
-.slot-pill--inprogress { background: #fef3c7; color: #92400e; }
-.slot-pill--pending, .cell-pill--pending   { background: #e5e7eb; color: #4b5563; }
-.cell-pill--absent    { background: #fee2e2; color: #991b1b; }
-.cell-pill--notsched  { background: #ede9fe; color: #6d28d9; }
-
-.slot-subject-table {
-  width: 100%; border-collapse: collapse; margin-top: 6px;
-  th {
-    font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.3px;
-    color: var(--ink-soft, #6b7280); text-align: left; padding: 6px; border-bottom: 1px solid #e5e7eb;
-    font-weight: 600;
-  }
-  td {
-    padding: 6px; font-size: 12.5px; color: var(--ink, #1f2937);
-    border-bottom: 1px solid #f1f5f9;
-    .sep { color: #d1d5db; margin: 0 2px; }
-  }
-  .subj { font-weight: 500; color: var(--ink, #111827); }
-  .muted { color: var(--ink-muted, #9ca3af); }
-  tr:last-child td { border-bottom: none; }
-}
-.slot-note {
-  margin-top: 8px; display: flex; align-items: center; gap: 4px;
-  font-size: 11.5px; color: var(--ink-soft, #6b7280);
-  mat-icon { font-size: 14px; width: 14px; height: 14px; }
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  background: var(--nv-primary-fill);
+  box-shadow: var(--nv-primary-glow);
+  color: var(--brand-on-fill);
+  font-size: 1.25rem;
+  font-weight: 800;
 }
 
-.rollup-card {
-  border-radius: 12px !important;
-  padding: 14px 16px !important;
-  margin-bottom: 14px;
-}
-.rollup-head {
-  display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 8px; flex-wrap: wrap; gap: 10px;
-}
-.rollup-toggle {
-  ::ng-deep .mat-button-toggle-label-content {
-    padding: 0 12px; height: 32px; line-height: 32px;
-    font-size: 12px; font-weight: 600; letter-spacing: 0.2px;
-  }
-  ::ng-deep .mat-button-toggle-checked {
-    background: linear-gradient(135deg, var(--brand-tint) 0%, var(--brand-tint-strong) 100%);
-    color: var(--brand-ink);
-  }
-}
-.rollup-scroll { overflow-x: auto; }
-.rollup-table {
-  width: 100%; min-width: 600px; border-collapse: collapse;
-  th {
-    font-size: 11px; letter-spacing: 0.4px; text-transform: uppercase;
-    color: var(--ink-soft, #6b7280); text-align: left; padding: 8px 10px;
-    border-bottom: 1px solid #e5e7eb; font-weight: 600;
-    background: #fafafa;
-    &.subj-h { padding-left: 12px; }
-  }
-  td {
-    padding: 8px 10px; font-size: 13px; color: var(--ink, #1f2937);
-    border-bottom: 1px solid #f1f5f9;
-    font-variant-numeric: tabular-nums;
-    strong { color: var(--ink, #111827); font-weight: 700; }
-    .sep { color: #d1d5db; margin: 0 2px; }
-  }
-  .subj { font-weight: 500; color: var(--ink, #111827); }
-  .muted { color: var(--ink-muted, #9ca3af); }
-  .rollup-total td {
-    font-weight: 700; background: var(--brand-tint); border-top: 2px solid var(--brand-tint-strong);
+.rv-who {
+  flex: 1 1 200px;
+  min-width: 0;
+
+  h1 {
+    margin: 0 0 4px;
+    overflow: hidden;
+    color: var(--nv-ink);
+    font-size: 1.3125rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 }
 
-.marks-card,
-.remarks-card {
-  border-radius: 12px !important;
-  margin-bottom: 14px;
-  padding: 14px 18px;
-}
-
-/* Slim meta pill bar — context chips under the page title. */
-.student-meta-bar {
+.rv-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 12px;
-}
-.meta-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: #f3f4f6;
-  color: #374151;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.5;
 
-  &--primary {
-    background: #eef2ff;
-    color: #4338ca;
-    font-weight: 600;
-  }
-  &--exam {
-    background: linear-gradient(135deg, var(--brand-tint) 0%, #fde68a 100%);
-    color: var(--brand-ink);
-    font-weight: 700;
-  }
-}
-
-/* Compact KPI strip — 5 slim tiles, one row on desktop. Replaces the
-   big 9-cell info card that forced the marks table below the fold. */
-.kpi-strip {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 14px;
-
-  @media (max-width: 899px) { grid-template-columns: repeat(3, 1fr); }
-  @media (max-width: 479px) { grid-template-columns: repeat(2, 1fr); }
-}
-.kpi {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px;
-  min-width: 0;
-  border-radius: 10px;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  box-shadow: var(--card-shadow, 0 1px 2px rgba(0, 0, 0, 0.03));
-
-  &--rank       { border-left: 3px solid #6366f1; }
-  &--pct        { border-left: 3px solid $gold; }
-  &--grade      { border-left: 3px solid #0ea5e9; }
-  &--pass       { border-left: 3px solid #22c55e; }
-  &--fail       { border-left: 3px solid #ef4444; }
-  &--attendance { border-left: 3px solid #a78bfa; }
-}
-.kpi-value {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--ink, #111827);
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-
-  .kpi--pass & { color: #15803d; }
-  .kpi--fail & { color: #b91c1c; }
-  .kpi--rank & { color: #4338ca; }
-  .kpi-sub { font-size: 13px; color: var(--ink-muted, #9ca3af); margin-left: 1px; font-weight: 600; }
-}
-.kpi-label {
-  font-size: 11px;
-  color: var(--ink-soft, #6b7280);
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-  white-space: nowrap;
-}
-
-/* Reusable Grade pill — same tinted-by-band language as the Report
-   Cards list page, so the brand reads consistent across pages. */
-.grade-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 32px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  background: #e5e7eb;
-  color: #374151;
-
-  &[data-grade="A+"], &[data-grade="A"]  { background: #dcfce7; color: #166534; }
-  &[data-grade="B+"], &[data-grade="B"]  { background: #dbeafe; color: #1e40af; }
-  &[data-grade="C"]                      { background: #fef3c7; color: #92400e; }
-  &[data-grade="D"]                      { background: #fed7aa; color: #9a3412; }
-  &[data-grade="F"]                      { background: #fee2e2; color: #991b1b; }
-}
-
-.grade-chip {
-  background-color: rgba(var(--brand-rgb), 0.12) !important;
-  color: var(--brand-text, $gold-dark) !important;
-  font-weight: 600;
-}
-
-.grade-chip-sm {
-  background-color: rgba(var(--brand-rgb), 0.12) !important;
-  color: var(--brand-text, $gold-dark) !important;
-  font-weight: 600;
-  font-size: 0.75rem;
-}
-
-.section-title {
-  margin: 0 0 10px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink, #111827);
-  letter-spacing: 0.2px;
-}
-
-/* Marks table — tighter rows and small-caps headers so the subject
-   list reads like a crisp report instead of a sparse grid. */
-.marks-table {
-  width: 100%;
-
-  ::ng-deep .mat-mdc-header-cell {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.4px;
-    text-transform: uppercase;
-    color: var(--ink-soft, #6b7280);
-    padding: 8px 12px;
-    border-bottom: 1px solid #e5e7eb;
-  }
-  ::ng-deep .mat-mdc-cell {
-    padding: 8px 12px;
-    font-size: 13.5px;
-    color: var(--ink, #1f2937);
-    border-bottom: 1px solid #f1f5f9;
-  }
-  ::ng-deep .mat-mdc-row { min-height: 44px; }
-}
-
-/* Subject cell — name on top, components as inline chips underneath.
-   Replaces the loose "Theory: 18/20" lines with crisp pill-chips so
-   the eye picks out "which component has what" at a glance. */
-.subject-cell {
-  .subject-name {
-    font-weight: 600;
-    color: var(--ink, #111827);
-    font-size: 13.5px;
-    letter-spacing: 0.1px;
-  }
-  .component-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 4px;
-  }
-  .comp-chip {
+  > span {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
+    gap: 5px;
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--nv-line);
     border-radius: 999px;
-    background: #f3f4f6;
-    font-size: 11px;
-    line-height: 1.4;
-    color: #4b5563;
+    background: var(--nv-surface);
+    color: var(--nv-ink-2);
+    font-size: 0.75rem;
+    font-weight: 600;
 
-    &__label { font-weight: 500; color: var(--ink-soft, #6b7280); }
-    &__val   { color: var(--ink, #1f2937); strong { font-weight: 700; color: var(--ink, #111827); } }
-    &__warn  { font-size: 13px; width: 13px; height: 13px; line-height: 13px; color: #ef4444; }
+    mat-icon { width: 15px; height: 15px; font-size: 15px; color: var(--nv-ink-3); }
+  }
 
-    &--fail {
-      background: #fee2e2;
-      color: #991b1b;
-      .comp-chip__label { color: #b91c1c; }
-      .comp-chip__val strong { color: #991b1b; }
-    }
+  .rv-meta__exam {
+    border-color: transparent;
+    background: var(--nv-dark);
+    color: var(--nv-dark-ink);
+    font-weight: 800;
+    letter-spacing: 0.05em;
   }
 }
 
-/* Score cell — compact numeric readout + a mini progress bar colored
-   by grade band. Gives the row a visual "how close to max" indicator
-   without needing a chart. */
-.score-cell {
-  min-width: 160px;
+.rv-mode button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 
-  .score-top {
+  mat-icon { width: 17px; height: 17px; font-size: 17px; }
+  &:disabled { opacity: 0.45; cursor: not-allowed; }
+}
+
+// ── Result band ─────────────────────────────────────────────────────────
+
+.rv-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(240px, 1.1fr) minmax(0, 1.5fr) auto;
+  align-items: center;
+  gap: 18px 28px;
+  padding: 20px 24px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--tn) 30%, var(--nv-line));
+  border-radius: 22px;
+  background:
+    radial-gradient(90% 160% at 0% 0%, var(--tn-soft) 0%, transparent 60%),
+    var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+}
+
+.rv-score {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+
+  > small {
+    color: var(--nv-ink-3);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  > b {
+    color: var(--tn-ink);
+    font-size: 3rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+
+    em { margin-left: 2px; font-size: 1.375rem; font-style: normal; letter-spacing: 0; }
+  }
+
+  &__marks { color: var(--nv-ink-2); font-size: 0.8125rem; font-weight: 600; }
+  &__pass { color: var(--nv-ink-3); font-size: 0.75rem; font-weight: 600; }
+
+  .rv-bar { margin-top: 6px; }
+}
+
+.rv-bar {
+  position: relative;
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--nv-surface-2);
+  box-shadow: inset 0 0 0 1px var(--nv-line);
+
+  i { display: block; height: 100%; min-width: 4px; border-radius: inherit; background: var(--tn); }
+
+  // Pass mark
+  u {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--nv-ink);
+    opacity: 0.55;
+  }
+
+  &--sm { height: 6px; u { top: -2px; bottom: -2px; } }
+}
+
+.rv-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  margin: 0;
+
+  > div {
     display: flex;
-    align-items: baseline;
+    flex-direction: column;
+    gap: 6px;
+    padding: 4px 16px;
+    border-left: 1px solid var(--nv-line);
+  }
+
+  dt {
+    color: var(--nv-ink-3);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  dd {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 40px;
+    margin: 0;
+    color: var(--nv-ink);
+    font-size: 1.625rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+
+    em { color: var(--nv-ink-3); font-size: 0.875rem; font-style: normal; font-weight: 700; }
+  }
+}
+
+.rv-rank {
+  &[data-rank] { color: var(--md-ink); }
+  mat-icon { width: 24px; height: 24px; font-size: 24px; color: var(--md); }
+}
+
+// PASS / FAIL as a round rubber stamp.
+.rv-stamp {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  width: 124px;
+  height: 124px;
+  margin-right: 4px;
+  border: 3px solid var(--st);
+  border-radius: 50%;
+  background: var(--st-soft);
+  box-shadow: inset 0 0 0 5px var(--nv-surface), inset 0 0 0 7px var(--st);
+  color: var(--st-ink);
+  transform: rotate(-10deg);
+
+  span {
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  b {
+    font-size: 1.75rem;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: 0.1em;
+  }
+}
+
+// ── Cards ───────────────────────────────────────────────────────────────
+
+.rv-card {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--nv-line);
+  border-radius: 20px;
+  background: var(--nv-surface);
+  box-shadow: var(--nv-shadow);
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
     gap: 10px;
-    margin-bottom: 4px;
-  }
-  .score-main {
-    font-variant-numeric: tabular-nums;
-    color: var(--ink, #1f2937);
-    strong { color: var(--ink, #111827); font-weight: 700; font-size: 14px; }
-    .score-sep { color: #d1d5db; margin: 0 2px; }
-  }
-  .score-pct {
-    font-variant-numeric: tabular-nums;
-    font-size: 11.5px;
-    font-weight: 700;
-    color: var(--ink-soft, #6b7280);
-    letter-spacing: 0.2px;
-  }
-  .score-bar {
-    position: relative;
-    height: 5px;
-    background: #f1f5f9;
-    border-radius: 999px;
-    overflow: hidden;
-  }
-  .score-bar__fill {
-    height: 100%;
-    border-radius: 999px;
-    transition: width 0.3s ease;
-    min-width: 2px;
-  }
-}
+    margin-bottom: 10px;
 
-/* Slim summary strip — three mini stats at the bottom of the marks card.
-   Replaces the full-width gold-tinted totals block that visually
-   dominated the card for info admins already saw in the KPI strip. */
-.marks-summary {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin-top: 10px;
-  padding: 10px 14px;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
-
-  &__cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  &__label {
-    font-size: 10.5px;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    font-weight: 600;
-    color: var(--ink-soft, #6b7280);
-  }
-  &__value {
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--ink, #111827);
-    font-variant-numeric: tabular-nums;
-
-    &--accent { color: var(--brand-text, $gold-dark); }
-  }
-}
-
-.totals-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 18px;
-  background-color: rgba(var(--brand-rgb), 0.08);
-  border-top: 2px solid $gold;
-  font-weight: 700;
-  font-size: 13.5px;
-  gap: 8px;
-
-  // Phones: cramming Total / Percentage / Grade in one row makes the
-  // numbers run into each other (the bug visible in the screenshot).
-  // Stack them vertically as labelled rows for readability.
-  @media (max-width: 599px) {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-    padding: 14px 18px;
-
-    span {
+    h2 {
       display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-      font-size: 0.92rem;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      color: var(--nv-ink);
+      font-size: 1rem;
+      font-weight: 800;
 
-      strong {
-        color: var(--ink-soft, rgba(0, 0, 0, 0.55));
-        font-weight: 600;
-        font-size: 0.78rem;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
+      mat-icon {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        background: var(--nv-primary-soft);
+        color: var(--nv-primary-ink);
+        font-size: 18px;
       }
     }
   }
 }
 
-:host-context(body.dark-theme) .totals-row {
-  @media (max-width: 599px) {
-    span strong { color: rgba(255, 255, 255, 0.6); }
+.rv-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--nv-ink-3);
+  font-size: 0.75rem;
+  font-weight: 600;
+
+  span { display: inline-flex; align-items: center; gap: 5px; }
+  i { width: 10px; height: 10px; border-radius: 3px; background: var(--tn); }
+}
+
+// Subject rows
+.rv-subjects { display: flex; flex-direction: column; }
+
+.rv-subj {
+  display: grid;
+  grid-template-columns: 46px minmax(150px, 1.1fr) minmax(180px, 1.5fr) 44px;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 4px;
+  border-bottom: 1px dashed var(--nv-line);
+
+  &:last-child { border-bottom: 0; }
+  &.is-muted { opacity: 0.75; }
+
+  &__tag {
+    display: grid;
+    place-items: center;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--tn-soft);
+    box-shadow: inset 0 -3px 0 var(--tn);
+    color: var(--tn-ink);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+  }
+
+  &[data-tone="none"] .rv-subj__tag { box-shadow: none; outline: 1px dashed var(--nv-field-line); outline-offset: -1px; }
+
+  &__name {
+    min-width: 0;
+
+    > b { display: block; color: var(--nv-ink); font-size: 0.9375rem; font-weight: 700; text-transform: capitalize; }
+  }
+
+  &__score {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  &__marks {
+    display: flex;
+    align-items: baseline;
+    gap: 2px;
+    color: var(--nv-ink-3);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+
+    b { color: var(--nv-ink); font-size: 1rem; font-weight: 800; }
+    em { margin-left: auto; color: var(--tn-ink); font-size: 0.8125rem; font-style: normal; font-weight: 800; }
   }
 }
 
-.remarks-text {
-  color: var(--ink-soft, rgba(0, 0, 0, 0.7));
-  line-height: 1.6;
-  margin: 0;
-}
-
-.loading-row {
+.rv-parts {
   display: flex;
-  justify-content: center;
-  padding: 32px;
-}
-
-.exam-chip {
-  background: linear-gradient(135deg, var(--brand-tint) 0%, var(--brand-tint-strong) 100%) !important;
-  color: var(--brand-ink) !important;
-  font-weight: 700;
-}
-/* "Not Scheduled" — the subject is on the student's roster but the
-   teacher hasn't scheduled this period's exam for it yet. Visually
-   quieter than Absent (slate, not red) so the admin's eye reads it as
-   "pending" rather than "fail". */
-.notscheduled-chip {
-  background: #e2e8f0 !important;
-  color: #475569 !important;
-  font-weight: 600;
-  font-size: 11px;
-  letter-spacing: 0.2px;
-  min-height: 24px !important;
-}
-/* Mute the whole row so the eye skips over not-scheduled subjects when
-   scanning for actual marks. */
-.r-card--muted { opacity: 0.75; }
-::ng-deep .row--muted { background: #f8fafc; }
-
-.absent-chip {
-  background: #fee2e2 !important;
-  color: #991b1b !important;
-  font-weight: 700;
-  font-size: 11px !important;
-  min-height: 24px !important;
-}
-.muted { color: var(--ink-muted, #9ca3af); font-weight: 700; }
-.marks-footnote {
-  margin-top: 12px;
-  font-size: 12px;
-  color: var(--ink-soft, #6b7280);
-  font-style: italic;
-}
-
-// ── Per-component breakdown for hybrid subjects ───────────────────────
-// Shown under the subject name on the wide-table view. Each component
-// gets a small line with label, marks, optional attendance, and a
-// warning icon when the student didn't clear that component's pass
-// marks (PER_COMPONENT pass rule).
-.component-breakdown {
+  flex-wrap: wrap;
+  gap: 5px;
   margin-top: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 12px;
-  color: var(--ink-soft, rgba(0,0,0,0.7));
-  .component-line {
+}
+
+.rv-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--nv-line);
+  border-radius: 7px;
+  background: var(--nv-surface-2);
+  color: var(--nv-ink-3);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+
+  b { margin-left: 3px; color: var(--nv-ink); font-weight: 800; }
+  mat-icon { width: 14px; height: 14px; margin-left: 2px; font-size: 14px; color: var(--nv-red); }
+
+  &.is-fail { border-color: color-mix(in srgb, var(--nv-red) 35%, transparent); background: var(--nv-red-soft); color: var(--nv-red-ink); }
+}
+
+.rv-flag {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 5px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--st-soft);
+  color: var(--st-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+
+  mat-icon { width: 16px; height: 16px; font-size: 16px; }
+  &[data-k="none"] { border: 1px dashed var(--nv-field-line); }
+}
+
+.rv-grade {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--tn-soft);
+  color: var(--tn-ink);
+  font-size: 0.875rem;
+  font-weight: 800;
+
+  &--lg { min-width: 48px; height: 40px; border-radius: 12px; font-size: 1.25rem; box-shadow: inset 0 -3px 0 var(--tn); }
+  &--none { background: transparent; color: var(--nv-ink-3); }
+}
+
+.rv-total {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--nv-surface-2);
+
+  > div {
     display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 16px;
+    border-left: 1px solid var(--nv-line);
+
+    &:first-child { border-left: 0; }
+  }
+
+  span {
+    color: var(--nv-ink-3);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  b {
+    color: var(--nv-ink);
+    font-size: 1.125rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+
+    em { color: var(--nv-ink-3); font-size: 0.875rem; font-style: normal; font-weight: 600; }
+  }
+
+  &__pct { color: var(--nv-primary-ink) !important; }
+}
+
+.rv-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  color: var(--nv-ink-3);
+  font-size: 0.8125rem;
+
+  mat-icon { width: 16px; height: 16px; font-size: 16px; }
+  strong { color: var(--nv-ink-2); }
+}
+
+.rv-remarks blockquote {
+  margin: 8px 0 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--nv-primary);
+  border-radius: 0 12px 12px 0;
+  background: var(--nv-surface-2);
+  color: var(--nv-ink);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+
+  span {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--nv-primary-ink);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+}
+
+// ── Final Report ────────────────────────────────────────────────────────
+
+.rv-projection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--nv-primary) 30%, transparent);
+  border-radius: 14px;
+  background: var(--nv-primary-soft);
+  color: var(--nv-ink);
+  font-size: 0.875rem;
+
+  mat-icon { color: var(--nv-primary-ink); }
+  strong { color: var(--nv-primary-ink); }
+}
+
+// The scheme's exams as steps: one card each, the step's dot in its header.
+.rv-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rv-step {
+  display: flex;
+  min-width: 0;
+
+  &__card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px 8px;
+    border: 1px solid var(--nv-line);
+    border-top: 3px solid var(--sp);
+    border-radius: 14px;
+    background: var(--nv-surface);
+  }
+
+  &.is-out &__card { border-style: dashed; border-top-style: solid; }
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    .comp-label { color: var(--ink-soft, rgba(0,0,0,0.55)); font-weight: 500; }
-    .muted { color: var(--ink-muted, rgba(0,0,0,0.45)); }
-    .comp-fail {
-      color: #d32f2f;
-      font-size: 14px;
-      height: 14px;
-      width: 14px;
+    gap: 6px 7px;
+    min-width: 0;
+
+    b { color: var(--nv-ink); font-size: 1rem; font-weight: 800; letter-spacing: 0.02em; }
+    small { color: var(--nv-ink-3); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+  }
+
+  &__dot {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--sp);
+    box-shadow: 0 0 0 3px var(--sp-soft);
+    color: #FFFFFF;
+
+    mat-icon { width: 15px; height: 15px; font-size: 15px; }
+  }
+
+  &[data-s="wait"] &__dot { background: var(--nv-surface); color: var(--sp); box-shadow: inset 0 0 0 2px var(--sp); }
+
+  // Not counted in Grand Total
+  &__out {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 7px;
+    border: 1px dashed var(--nv-field-line);
+    border-radius: 999px;
+    color: var(--nv-ink-3);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    white-space: nowrap;
+
+    mat-icon { width: 13px; height: 13px; font-size: 13px; }
+  }
+
+  &__nums {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+
+    > div { display: flex; flex-direction: column; gap: 0; }
+
+    span {
+      color: var(--nv-ink-3);
+      font-size: 0.625rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    b {
+      color: var(--nv-ink);
+      font-size: 1rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+
+      em { color: var(--nv-ink-3); font-size: 0.75rem; font-style: normal; font-weight: 600; }
     }
   }
+
+  .rv-bar i { background: var(--sp); }
 }
 
-// Mobile card variant — stack components vertically under the subject header.
-.r-card__components {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px dashed rgba(0,0,0,0.12);
-  font-size: 13px;
+.rv-status {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--sp-soft);
+  color: var(--sp-ink);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
 
-  .r-card__comp {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+// Numbers and pills never break; only subject names wrap (at spaces).
+.rv-mini {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+
+  th {
+    padding: 4px 3px;
+    background: var(--nv-surface-2);
+    color: var(--nv-ink-3);
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+
+    &:first-child { border-radius: 8px 0 0 8px; }
+    &:last-child { border-radius: 0 8px 8px 0; }
   }
-  .r-card__comp-label { color: var(--ink-soft, rgba(0,0,0,0.6)); }
-  .r-card__comp-marks {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+
+  th:first-child, td:first-child { padding-left: 7px; }
+  th:last-child, td:last-child { padding-right: 0; text-align: right; }
+
+  td {
+    padding: 5px 3px;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--nv-line);
+    color: var(--nv-ink-3);
+
+    b { color: var(--nv-ink); font-weight: 800; }
+    em { font-style: normal; }
   }
-  .r-card__comp-att { color: var(--ink-muted, rgba(0,0,0,0.5)); font-size: 12px; }
-  .r-card__comp-fail {
-    color: #d32f2f;
-    font-size: 16px;
-    height: 16px;
-    width: 16px;
+
+  tbody tr:last-child td { border-bottom: 0; }
+
+  &__subj { width: 100%; color: var(--nv-ink) !important; font-weight: 600; text-transform: capitalize; white-space: normal !important; }
+}
+
+.rv-cell {
+  display: inline-block;
+  padding: 2px 5px;
+  border-radius: 999px;
+  font-size: 0.625rem;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &.cell-pill--completed { background: var(--nv-green-soft); color: var(--nv-green-ink); }
+  &.cell-pill--pending { background: var(--rv-slate-soft); color: var(--rv-slate-ink); }
+  &.cell-pill--absent { background: var(--nv-red-soft); color: var(--nv-red-ink); }
+  &.cell-pill--notsched { border: 1px dashed var(--nv-field-line); color: var(--nv-ink-3); }
+}
+
+// Subject result in the scheme: passed green, failed and absent red.
+.rv-cell[data-r='pass'],
+.rv-cell[data-r='done'] { background: var(--nv-green-soft); color: var(--nv-green-ink); }
+.rv-cell[data-r='fail'] { background: var(--nv-red); color: #FFFFFF; }
+.rv-cell[data-r='absent'] { background: var(--nv-red-soft); color: var(--nv-red-ink); }
+.rv-cell[data-r='pending'] { background: var(--rv-slate-soft); color: var(--rv-slate-ink); }
+.rv-cell[data-r='notsched'] { border: 1px dashed var(--nv-field-line); color: var(--nv-ink-3); }
+.rv-cell[data-r='fail'],
+.rv-cell[data-r='pass'] { cursor: help; }
+
+// Failed or missed: the marks themselves turn red too.
+.rv-mini tr[data-r='fail'] td b,
+.rv-mini tr[data-r='absent'] td b,
+.rv-table td[data-r='fail'] b,
+.rv-table td[data-r='absent'] b { color: var(--nv-red-ink); }
+
+.rv-table td[data-r='fail'],
+.rv-table td[data-r='absent'] { background: color-mix(in srgb, var(--nv-red-soft) 55%, transparent); }
+
+.rv-dash { color: var(--nv-ink-3); }
+
+// Rollup table
+.rv-scroll { overflow-x: auto; }
+
+.rv-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+
+  th, td { padding: 10px 12px; text-align: center; white-space: nowrap; }
+
+  th {
+    background: var(--nv-surface-2);
+    color: var(--nv-ink-2);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+
+    &:first-child { border-radius: 10px 0 0 10px; }
+    &:last-child { border-radius: 0 10px 10px 0; }
   }
-  .r-card__total {
-    text-align: right;
-    padding-top: 6px;
-    border-top: 1px dashed rgba(0,0,0,0.12);
-    font-size: 13px;
+
+  td {
+    border-bottom: 1px solid var(--nv-line);
+    color: var(--nv-ink-3);
+
+    b { color: var(--nv-ink); font-weight: 800; }
+    em { font-style: normal; }
   }
+
+  &__subj { text-align: left !important; color: var(--nv-ink) !important; font-weight: 700; text-transform: capitalize; }
+  &__total b { color: var(--nv-primary-ink); }
+
+  &__grand td {
+    border-bottom: 0;
+    background: var(--nv-primary-soft);
+    font-weight: 800;
+
+    &:first-child { border-radius: 12px 0 0 12px; }
+    &:last-child { border-radius: 0 12px 12px 0; }
+  }
+}
+
+// ── Empty ───────────────────────────────────────────────────────────────
+
+.rv-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 40px 20px;
+  border: 1px dashed var(--nv-line);
+  border-radius: 20px;
+  background: var(--nv-surface);
+  text-align: center;
+
+  > mat-icon {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+    background: var(--nv-primary-soft);
+    color: var(--nv-primary);
+    font-size: 26px;
+  }
+
+  h3 { margin: 6px 0 0; color: var(--nv-ink); font-size: 1rem; font-weight: 800; }
+  p { max-width: 46ch; margin: 0 0 8px; color: var(--nv-ink-2); font-size: 0.875rem; line-height: 1.5; }
+}
+
+// ── Narrower screens ────────────────────────────────────────────────────
+
+@container rv (max-width: 900px) {
+  .rv-hero { grid-template-columns: minmax(0, 1fr) auto; }
+  .rv-facts { grid-column: 1 / -1; grid-row: 2; > div:first-child { padding-left: 0; border-left: 0; } }
+  .rv-stamp { grid-column: 2; grid-row: 1; }
+}
+
+@container rv (max-width: 620px) {
+  .rv-head__acts { flex-basis: 100%; margin-left: 0; }
+  .rv-mode { flex: 1; button { flex: 1; justify-content: center; } }
+
+  .rv-hero { gap: 14px; padding: 16px; }
+  .rv-score > b { font-size: 2.5rem; }
+  .rv-stamp { width: 92px; height: 92px; align-self: start; b { font-size: 1.25rem; } span { font-size: 0.5625rem; } }
+  .rv-facts { grid-template-columns: repeat(2, 1fr); row-gap: 10px; > div { padding: 2px 12px; } > div:nth-child(odd) { padding-left: 0; border-left: 0; } dd { font-size: 1.375rem; min-height: 34px; } }
+
+  .rv-card { padding: 14px; }
+  .rv-subj {
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'tag name  grade'
+      'tag score score';
+    gap: 8px 12px;
+
+    .rv-subj__tag { grid-area: tag; align-self: start; }
+    .rv-subj__name { grid-area: name; }
+    .rv-subj__score { grid-area: score; }
+    > .rv-grade { grid-area: grade; }
+  }
+
+  .rv-total > div { padding: 10px 12px; }
+
+  .rv-steps { grid-template-columns: 1fr; }
 }

@@ -1,67 +1,280 @@
-h2[mat-dialog-title] {
-  display: flex; align-items: center; gap: 8px;
-  mat-icon { color: var(--brand-dark); }
+// Apply for leave popup: leave type cards, first and last day, half-day
+// choice, reason, then a live summary of the balance after approval.
+
+p, h2 { margin: 0; }
+
+.al-head {
+  align-items: center;
+
+  .nv-icon-btn { margin: -4px -6px 0 0; }
 }
 
-.apply-content {
-  padding-top: 8px !important;
-  min-width: 460px;
-  max-width: 100%;
+.al-head__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--nv-primary-fill);
+  color: var(--nv-on-primary);
+  box-shadow: var(--nv-primary-glow);
 }
 
-.row {
-  display: flex; gap: 12px;
-  margin-bottom: 4px;
+.al-body { gap: 14px; }
 
-  &.two { flex-wrap: wrap; }
-  &.two > mat-form-field { flex: 1 1 200px; }
+.nv-label small { font-weight: 500; color: var(--nv-ink-3); }
 
-  .full { width: 100%; }
+.al-loading {
+  display: grid;
+  place-items: center;
+  min-height: 56px;
+  --mdc-circular-progress-active-indicator-color: var(--nv-primary);
 }
 
-.half-toggles {
-  padding: 4px 4px 12px;
-  display: flex; flex-wrap: wrap; gap: 16px 24px;
+// ── Leave type cards ──
+.al-types {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
 }
 
-// Radio group for single-day requests — stacks vertically on
-// mobile so the three options don't wrap awkwardly.
-.day-mode-group {
-  display: flex; flex-wrap: wrap; gap: 8px 20px;
+.al-type {
+  --al-c: var(--nv-primary);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'code left' 'name name';
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--nv-field-line);
+  border-left: 4px solid var(--al-c);
+  border-radius: 10px;
+  background: var(--nv-surface);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
 
-  @media (max-width: 480px) {
-    flex-direction: column; gap: 6px;
+  &:hover { border-color: var(--nv-ink-3); border-left-color: var(--al-c); }
+
+  // The real radio stays for keyboard and screen readers.
+  input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    pointer-events: none;
+  }
+
+  &:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--nv-primary-soft); border-color: var(--nv-primary); border-left-color: var(--al-c); }
+
+  &--on {
+    border-color: var(--nv-primary);
+    border-left-color: var(--al-c);
+    background: var(--nv-primary-soft);
+    box-shadow: 0 0 0 1px var(--nv-primary);
+
+    .al-type__tick { opacity: 1; transform: scale(1); }
   }
 }
 
-.option-remaining {
-  color: var(--ink-soft, #6b7280); font-size: 12px; margin-left: 4px;
+.al-type__code {
+  grid-area: code;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--nv-ink);
+
+  i { flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--al-c); }
 }
 
-.preview {
-  background: var(--brand-tint);
-  border: 1px solid var(--brand-line-strong);
-  border-radius: 8px;
+.al-type__name {
+  grid-area: name;
+  overflow: hidden;
+  font-size: 0.75rem;
+  color: var(--nv-ink-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.al-type__left {
+  grid-area: left;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--nv-green-soft);
+  color: var(--nv-green-ink);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  white-space: nowrap;
+
+  &--zero { background: var(--nv-red-soft); color: var(--nv-red-ink); }
+}
+
+// A tick on the chosen card's corner; the balance stays visible.
+.al-type__tick {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  border-radius: 50%;
+  background: var(--nv-surface);
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+  color: var(--nv-primary);
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+// ── Dates ──
+.al-dates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 8px;
+}
+
+.al-dates__arrow {
+  display: grid;
+  place-items: center;
+  height: 42px;
+  color: var(--nv-ink-3);
+
+  mat-icon { width: 18px; height: 18px; font-size: 18px; }
+}
+
+.al-date { position: relative; }
+
+.al-date__btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--nv-field-line);
+  border-radius: 10px;
+  background: var(--nv-surface);
+  color: var(--nv-ink);
+  font: 600 0.875rem/1.3 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover { border-color: var(--nv-ink-3); }
+  &:focus-visible { outline: none; border-color: var(--nv-primary); box-shadow: 0 0 0 3px var(--nv-primary-soft); }
+  &--empty { color: var(--nv-ink-3); font-weight: 500; }
+
+  > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  mat-icon { flex: none; width: 19px; height: 19px; font-size: 19px; color: var(--nv-primary); }
+  .al-date__chev { color: var(--nv-ink-3); }
+}
+
+.al-date__input {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+// ── Half days ──
+.al-daymode {
+  display: flex;
+  width: 100%;
+
+  button {
+    flex: 1 1 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 8px;
+  }
+  mat-icon { width: 17px; height: 17px; font-size: 17px; }
+}
+
+.al-halves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  mat-icon { width: 18px; height: 18px; font-size: 18px; }
+  .nv-chip[aria-pressed='true'] mat-icon { color: var(--nv-primary); }
+}
+
+.al-reason {
+  min-height: 64px;
   padding: 10px 12px;
-  margin-top: 4px;
-  font-size: 13px;
-  color: var(--brand-ink-deep);
-
-  .preview-line {
-    display: flex; align-items: center; gap: 8px;
-    &:not(:first-child) { margin-top: 4px; }
-  }
-  .preview-icon { color: var(--brand-dark); font-size: 18px; width: 18px; height: 18px; }
-  .warn { color: #b91c1c; }
-  .warn-text { font-weight: 500; }
+  resize: vertical;
 }
 
-mat-dialog-actions button[mat-flat-button] {
-  min-width: 96px;
-  mat-spinner { margin: 0 auto; }
+// ── Summary in the bottom bar ──
+.al-foot { justify-content: space-between; }
+
+.al-fsum {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-right: auto;
 }
 
-@media (max-width: 500px) {
-  .apply-content { min-width: 0; }
-  .row.two > mat-form-field { flex-basis: 100%; }
+.al-fsum__days {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 8px;
+  border-radius: 10px;
+  background: var(--nv-primary-soft);
+  line-height: 1.05;
+
+  strong { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.03em; color: var(--nv-ink); }
+  > span { font-size: 0.6875rem; font-weight: 600; color: var(--nv-ink-2); }
+  b { color: var(--nv-primary-ink); font-weight: 800; }
+}
+
+.al-fsum__after {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+
+  small { font-size: 0.6875rem; color: var(--nv-ink-3); }
+  b { display: inline-flex; align-items: center; gap: 4px; font-size: 0.875rem; color: var(--nv-ink); }
+  mat-icon { width: 16px; height: 16px; font-size: 16px; }
+}
+
+.al-fsum--bad {
+  .al-fsum__days { background: var(--nv-red-soft); }
+  .al-fsum__after b, .al-fsum__warn { color: var(--nv-red-ink); }
+  .al-fsum__warn { font-weight: 600; }
+}
+
+.al-fsum__hint { font-size: 0.75rem; color: var(--nv-ink-3); }
+
+.al-submit mat-spinner { --mdc-circular-progress-active-indicator-color: currentColor; }
+
+@media (max-width: 600px) {
+  .al-types { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .al-dates { grid-template-columns: minmax(0, 1fr); }
+  .al-dates__arrow { display: none; }
+  .al-daymode button { flex-direction: column; gap: 2px; min-height: 46px; font-size: 0.75rem; }
+  .al-fsum { flex-basis: 100%; }
+  .nv-dialog__foot .nv-btn { flex: 1 1 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .al-type, .al-type__tick { transition: none; }
 }

@@ -1,7 +1,6 @@
 import { Component, Inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { LeaveApplication } from '../../../../../core/models';
 
@@ -20,7 +19,7 @@ interface DialogData {
 @Component({
   selector: 'app-confirm-cancel-dialog',
   standalone: true,
-  imports: [CommonModule, MatDialogModule, MatButtonModule, MatIconModule],
+  imports: [CommonModule, MatDialogModule, MatIconModule],
   templateUrl: './confirm-cancel-dialog.component.html',
   styleUrl: './confirm-cancel-dialog.component.scss',
 })
@@ -52,5 +51,10 @@ export class ConfirmCancelDialogComponent {
    *  knows what happens to their balance. */
   get willRefundBalance(): boolean {
     return this.data.leave.status === 'APPROVED';
+  }
+
+  get daysLabel(): string {
+    const d = this.data.leave.days;
+    return `${Math.round((d || 0) * 100) / 100} day${d === 1 ? '' : 's'}`;
   }
 }

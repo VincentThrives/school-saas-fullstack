@@ -1,139 +1,101 @@
-<div class="dd-container">
+<div class="nv-dialog dd" [attr.data-tone]="tone">
 
-  <!-- Header -->
-  <div class="dd-header">
-    <div class="dd-header-body">
-      <div class="dd-date">{{ dateLabel }}</div>
-      <div class="dd-status-row" *ngIf="data.row?.status">
-        <span class="dd-chip"
-              [class.dd-chip--present]="data.row?.status === 'PRESENT' && !data.row?.late"
-              [class.dd-chip--late]="data.row?.late"
-              [class.dd-chip--halfday]="data.row?.status === 'HALF_DAY'"
-              [class.dd-chip--absent]="data.row?.status === 'ABSENT'">
-          {{ data.row?.status }}
-        </span>
-        <span class="dd-chip dd-chip--late" *ngIf="data.row?.late">Late</span>
-      </div>
+  <!-- Head: a date block in the day's colour, the date and its status -->
+  <header class="dd-head">
+    <div class="dd-date" aria-hidden="true">
+      <strong>{{ dateParts.day }}</strong>
+      <span>{{ dateParts.month }}</span>
     </div>
-    <button mat-icon-button (click)="close()" matTooltip="Close">
+    <div class="dd-head__text">
+      <h2>{{ dateLabel }}</h2>
+      <div class="dd-pills" *ngIf="data.row?.status">
+        <span class="dd-pill dd-pill--status">{{ statusLabel }}</span>
+        <span class="dd-pill dd-pill--late" *ngIf="data.row?.late && data.row?.status !== 'LATE'">Late</span>
+      </div>
+      <p *ngIf="!data.row?.status && data.isHoliday">Holiday{{ data.holidayName ? ' — ' + data.holidayName : '' }}</p>
+    </div>
+    <button type="button" class="nv-icon-btn" (click)="close()" aria-label="Close">
       <mat-icon>close</mat-icon>
     </button>
-  </div>
+  </header>
 
-  <!-- Body -->
-  <div class="dd-body">
+  <div class="nv-dialog__body dd-body">
 
-    <!-- Punch details grid — only when we have an attendance row -->
-    <div class="dd-grid" *ngIf="data.row">
-      <div class="dd-cell">
-        <mat-icon>login</mat-icon>
-        <div>
-          <div class="dd-cell-label">IN time</div>
-          <div class="dd-cell-value">{{ formatTime(data.row.inTime) }}</div>
-        </div>
+    <!-- IN → duration → OUT, read left to right -->
+    <div class="dd-span" *ngIf="data.row" [class.is-invalid]="isDurationInvalid">
+      <div class="dd-span__end">
+        <span class="dd-label"><mat-icon>login</mat-icon>IN time</span>
+        <strong>{{ formatTime(data.row.inTime) }}</strong>
       </div>
-      <div class="dd-cell">
-        <mat-icon>logout</mat-icon>
-        <div>
-          <div class="dd-cell-label">OUT time</div>
-          <div class="dd-cell-value">{{ formatTime(data.row.outTime) }}</div>
-        </div>
+      <div class="dd-span__mid">
+        <span class="dd-span__line" aria-hidden="true"></span>
+        <span class="dd-span__total">
+          <mat-icon>{{ isDurationInvalid ? 'error_outline' : 'timer' }}</mat-icon>{{ duration }}
+        </span>
+        <small>Total duration</small>
       </div>
-      <div class="dd-cell dd-cell--wide"
-           [class.dd-cell--invalid]="isDurationInvalid">
-        <mat-icon>{{ isDurationInvalid ? 'error_outline' : 'timer' }}</mat-icon>
-        <div>
-          <div class="dd-cell-label">Total duration</div>
-          <div class="dd-cell-value">{{ duration }}</div>
-          <div class="dd-cell-hint" *ngIf="isDurationInvalid">
-            Times likely have an AM/PM mix-up — submit a fresh regularization to fix.
-          </div>
-        </div>
+      <div class="dd-span__end dd-span__end--out">
+        <span class="dd-label"><mat-icon>logout</mat-icon>OUT time</span>
+        <strong>{{ formatTime(data.row.outTime) }}</strong>
       </div>
     </div>
+    <p class="dd-warn" *ngIf="data.row && isDurationInvalid">
+      <mat-icon>error_outline</mat-icon>
+      Times likely have an AM/PM mix-up — submit a fresh regularization to fix.
+    </p>
 
-    <!-- Source row -->
-    <div class="dd-source" *ngIf="data.row">
-      <mat-icon>{{ sourceIcon }}</mat-icon>
-      <div>
-        <div class="dd-cell-label">Source</div>
-        <div class="dd-cell-value">{{ sourceLabel }}</div>
+    <!-- Facts: where it came from, distance, remarks -->
+    <dl class="dd-facts" *ngIf="data.row">
+      <div class="dd-fact">
+        <mat-icon>{{ sourceIcon }}</mat-icon>
+        <dt>Source</dt>
+        <dd>{{ sourceLabel }}</dd>
       </div>
-    </div>
-
-    <!-- Distance (LOCATION source only) -->
-    <div class="dd-source" *ngIf="data.row?.source === 'LOCATION' && data.row?.distanceFromCampusMeters != null">
-      <mat-icon>place</mat-icon>
-      <div>
-        <div class="dd-cell-label">Distance from campus</div>
-        <div class="dd-cell-value">
-          {{ data.row?.distanceFromCampusMeters | number:'1.0-1' }} m
-          <span class="dd-cell-hint"
-                *ngIf="data.row?.markAccuracyMeters != null">
-            · GPS accuracy ±{{ data.row?.markAccuracyMeters | number:'1.0-0' }} m
-          </span>
-        </div>
+      <div class="dd-fact" *ngIf="data.row?.source === 'LOCATION' && data.row?.distanceFromCampusMeters != null">
+        <mat-icon>place</mat-icon>
+        <dt>Distance from campus</dt>
+        <dd>
+          {{ data.row.distanceFromCampusMeters | number:'1.0-1' }} m
+          <small *ngIf="data.row?.markAccuracyMeters != null">· GPS accuracy ±{{ data.row.markAccuracyMeters | number:'1.0-0' }} m</small>
+        </dd>
       </div>
-    </div>
-
-    <!-- Remarks -->
-    <div class="dd-remarks" *ngIf="data.row?.remarks">
-      <mat-icon>notes</mat-icon>
-      <div>
-        <div class="dd-cell-label">Remarks</div>
-        <div class="dd-cell-value">{{ data.row?.remarks }}</div>
+      <div class="dd-fact" *ngIf="data.row?.remarks">
+        <mat-icon>notes</mat-icon>
+        <dt>Remarks</dt>
+        <dd>{{ data.row.remarks }}</dd>
       </div>
-    </div>
+    </dl>
 
-    <!-- Regularization request block -->
-    <div class="dd-reg" *ngIf="data.request">
-      <div class="dd-reg-head">
-        <mat-icon>assignment_late</mat-icon>
-        <div>
-          <div class="dd-reg-title">Regularization request</div>
-          <span class="dd-reg-status" [ngClass]="requestStatusClass(data.request.status)">
-            {{ requestStatusLabel(data.request.status) }}
-          </span>
-        </div>
+    <!-- Regularization request for this day -->
+    <section class="dd-reg" *ngIf="data.request" [ngClass]="requestStatusClass(data.request.status)">
+      <div class="dd-reg__head">
+        <mat-icon>edit_calendar</mat-icon>
+        <strong>Regularization request</strong>
+        <span class="dd-reg__status">{{ requestStatusLabel(data.request.status) }}</span>
       </div>
 
-      <div class="dd-reg-times" *ngIf="data.request.claimedInTime || data.request.claimedOutTime">
-        <div *ngIf="data.request.claimedInTime">
-          <span class="dd-cell-label">Claimed IN</span>
-          <span class="dd-cell-value">{{ formatTime(data.request.claimedInTime) }}</span>
-        </div>
-        <div *ngIf="data.request.claimedOutTime">
-          <span class="dd-cell-label">Claimed OUT</span>
-          <span class="dd-cell-value">{{ formatTime(data.request.claimedOutTime) }}</span>
-        </div>
+      <div class="dd-reg__times" *ngIf="data.request.claimedInTime || data.request.claimedOutTime">
+        <span *ngIf="data.request.claimedInTime"><b>Claimed IN</b>{{ formatTime(data.request.claimedInTime) }}</span>
+        <span *ngIf="data.request.claimedOutTime"><b>Claimed OUT</b>{{ formatTime(data.request.claimedOutTime) }}</span>
       </div>
 
-      <div class="dd-reg-reason" *ngIf="data.request.reason">
-        <span class="dd-cell-label">Your reason</span>
+      <div class="dd-reg__reason" *ngIf="data.request.reason">
+        <b>Your reason</b>
         <p>"{{ data.request.reason }}"</p>
       </div>
 
-      <div class="dd-reg-review" *ngIf="data.request.reviewNotes || data.request.reviewedAt">
+      <div class="dd-reg__review" *ngIf="data.request.reviewNotes || data.request.reviewedAt">
         <mat-icon>rate_review</mat-icon>
         <div>
-          <div class="dd-cell-label">
-            Reviewed by HR
-            <span class="dd-cell-hint" *ngIf="data.request.reviewedAt">
-              · {{ formatDateTime(data.request.reviewedAt) }}
-            </span>
-          </div>
-          <div class="dd-review-note" *ngIf="data.request.reviewNotes">
-            "{{ data.request.reviewNotes }}"
-          </div>
+          <b>Reviewed by HR<small *ngIf="data.request.reviewedAt"> · {{ formatDateTime(data.request.reviewedAt) }}</small></b>
+          <p *ngIf="data.request.reviewNotes">"{{ data.request.reviewNotes }}"</p>
         </div>
       </div>
 
-      <div class="dd-reg-submitted">
-        Submitted {{ formatDateTime(data.request.requestedAt) }}
-      </div>
-    </div>
+      <small class="dd-reg__sent">Submitted {{ formatDateTime(data.request.requestedAt) }}</small>
+    </section>
 
-    <!-- Empty state — no row, no request -->
+    <!-- Nothing for this day -->
     <div class="dd-empty" *ngIf="emptyStateCopy">
       <mat-icon>{{ emptyStateCopy.icon }}</mat-icon>
       <div>
@@ -143,16 +105,12 @@
     </div>
   </div>
 
-  <div class="dd-footer">
-    <button mat-button (click)="close()">Close</button>
-    <!-- Apply-for-leave shortcut — surfaces on any date that isn't a
-         week-off, declared holiday, or already an approved-leave day. -->
-    <button *ngIf="canApplyLeave"
-            mat-flat-button color="primary"
-            class="dd-apply-btn"
-            (click)="applyForLeave()">
+  <footer class="nv-dialog__foot">
+    <button type="button" class="nv-btn" (click)="close()">Close</button>
+    <!-- Apply for leave: any day that isn't a week off, a holiday or already leave. -->
+    <button type="button" class="nv-btn nv-btn--primary" *ngIf="canApplyLeave" (click)="applyForLeave()">
       <mat-icon>event_available</mat-icon>
       Apply for leave
     </button>
-  </div>
+  </footer>
 </div>

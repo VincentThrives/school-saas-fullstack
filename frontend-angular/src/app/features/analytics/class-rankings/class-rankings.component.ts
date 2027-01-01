@@ -1,35 +1,44 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MatCardModule } from '@angular/material/card';
+import { RouterModule } from '@angular/router';
 import { MatSelectModule } from '@angular/material/select';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatTableModule } from '@angular/material/table';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { ApiService } from '../../../core/services/api.service';
 import { SubjectService, SubjectItem } from '../../../core/services/subject.service';
 import { SchoolClass, AcademicYear, ClassRanking } from '../../../core/models';
 import { forkJoin } from 'rxjs';
 
+/** Colour band of a score: 70%+ green, 40–69% amber, below 40% red. */
+type Tone = 'good' | 'watch' | 'low';
+type Medal = 'gold' | 'silver' | 'bronze' | '';
+
+/** Students who share one rank (same score). */
+interface RankGroup { rank: number; pct: number; rows: any[]; medal: Medal; }
+
+interface ClassGlance { avg: number; median: number; low: number; belowCount: number; }
+
+/** Grade F starts below 40% (ReportCardService.calculateGrade). */
+const LOW_PCT = 40;
+
+/**
+ * Class Rankings, for teachers and the admin: pick the class and what to
+ * rank by, then a podium for the top three scores, the class in four
+ * numbers, and the full ranked list.
+ */
 @Component({
   selector: 'app-class-rankings',
   standalone: true,
   imports: [
     CommonModule,
     FormsModule,
-    MatCardModule,
+    RouterModule,
     MatSelectModule,
-    MatFormFieldModule,
-    MatTableModule,
-    MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
-    MatButtonToggleModule,
-    PageHeaderComponent,
+    MatTooltipModule,
   ],
   templateUrl: './class-rankings.component.html',
   styleUrl: './class-rankings.component.scss',
@@ -57,11 +66,21 @@ export class ClassRankingsComponent implements OnInit {
 
   // Rankings
   rankings: ClassRanking[] = [];
-  displayedColumns = ['rank', 'studentName', 'rollNumber', 'classSection', 'totalMarks', 'percentage'];
   isLoading = false;
 
   /** 'exam' = per-exam (default). 'final' = scheme Grand Total rankings. */
   rankingMode: 'exam' | 'final' = 'exam';
+
+  /** Search box over the ranked list (name or roll no.). */
+  search = '';
+  /** "See who": only the students below 40%. */
+  lowOnly = false;
+
+  setMode(mode: 'exam' | 'final'): void {
+    if (this.rankingMode === mode) return;
+    this.rankingMode = mode;
+    this.onRankingModeChange();
+  }
 
   onRankingModeChange(): void {
     this.rankings = [];
@@ -103,6 +122,7 @@ export class ClassRankingsComponent implements OnInit {
               : i + 1;
           }
         }
+        this.lowOnly = false;
         this.rankings = mapped;
         this.isLoading = false;
       },
@@ -118,16 +138,157 @@ export class ClassRankingsComponent implements OnInit {
     private subjectService: SubjectService,
   ) {}
 
-  /** Color band for the percentage mini-bar — same palette as the
-   *  Report Card view's score bar so the brand reads consistent. */
-  pctColor(pct: number): string {
-    const p = pct || 0;
-    if (p >= 85) return '#22c55e';     // A+/A — green
-    if (p >= 70) return '#3b82f6';     // B+/B — blue
-    if (p >= 55) return '#f59e0b';     // C    — amber
-    if (p >= 35) return '#f97316';     // D    — orange
-    return '#ef4444';                   // F    — red
+  // ── Podium, class numbers and the list ─────────────────────────────
+
+  /** Grade for a percentage, same bands as the report cards. */
+  gradeOf(pct: number): string {
+    const p = Number(pct) || 0;
+    if (p >= 90) return 'A+';
+    if (p >= 80) return 'A';
+    if (p >= 70) return 'B+';
+    if (p >= 60) return 'B';
+    if (p >= 50) return 'C';
+    if (p >= 40) return 'D';
+    return 'F';
   }
+
+  toneOf(pct: number): Tone {
+    const p = Number(pct) || 0;
+    return p >= 70 ? 'good' : p >= LOW_PCT ? 'watch' : 'low';
+  }
+
+  readonly lowPct = LOW_PCT;
+
+  /** Groups, medals and class numbers, worked out once per ranking. */
+  private derivedFor: ClassRanking[] | null = null;
+  private derived: { groups: RankGroup[]; byRank: Map<number, RankGroup>; glance: ClassGlance | null } =
+    { groups: [], byRank: new Map(), glance: null };
+
+  private get calc() {
+    if (this.derivedFor === this.rankings) return this.derived;
+    const groups: RankGroup[] = [];
+    for (const r of this.rankings) {
+      const last = groups[groups.length - 1];
+      if (last && last.rank === r.rank) last.rows.push(r);
+      else groups.push({ rank: r.rank, pct: r.percentage, rows: [r], medal: '' });
+    }
+    // The top three scores get gold, silver and bronze. Tied students share one.
+    (['gold', 'silver', 'bronze'] as Medal[]).forEach((m, i) => { if (groups[i]) groups[i].medal = m; });
+
+    const pcts = this.rankings.map(r => Number(r.percentage) || 0);
+    let glance: ClassGlance | null = null;
+    if (pcts.length) {
+      const asc = [...pcts].sort((a, b) => a - b);
+      const mid = Math.floor(asc.length / 2);
+      glance = {
+        avg: pcts.reduce((a, b) => a + b, 0) / pcts.length,
+        median: asc.length % 2 ? asc[mid] : (asc[mid - 1] + asc[mid]) / 2,
+        low: asc[0],
+        belowCount: pcts.filter(p => p < LOW_PCT).length,
+      };
+    }
+    this.derivedFor = this.rankings;
+    this.derived = { groups, byRank: new Map(groups.map(g => [g.rank, g])), glance };
+    return this.derived;
+  }
+
+  get glance(): ClassGlance | null { return this.calc.glance; }
+
+  /** Top three scores in podium order: second, first, third. */
+  get podium(): RankGroup[] {
+    const [first, second, third] = this.calc.groups;
+    return [second, first, third].filter((g): g is RankGroup => !!g);
+  }
+
+  medalOf(r: any): Medal { return this.calc.byRank.get(r.rank)?.medal || ''; }
+
+  /** How many students share this rank. */
+  tieCount(rank: number): number { return this.calc.byRank.get(rank)?.rows.length || 1; }
+
+  /** Every name on a podium step, for its tooltip. */
+  groupTip(g: RankGroup): string {
+    const names = g.rows.map(r => r.studentName || 'Unnamed student');
+    return names.length > 1 ? `Tied at ${this.fmtPct(g.pct)}:\n${names.join('\n')}` : names[0];
+  }
+
+  initials(name: string): string {
+    const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+    return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || '?';
+  }
+
+  /** The rows shown: search and the "below 40%" filter applied. */
+  get viewRows(): any[] {
+    const q = this.search.trim().toLowerCase();
+    return this.rankings.filter((r: any) =>
+      (!this.lowOnly || (Number(r.percentage) || 0) < LOW_PCT)
+      && (!q || (r.studentName || '').toLowerCase().includes(q) || String(r.rollNumber || '').toLowerCase().includes(q)));
+  }
+
+  /** "See who": list only the students below 40%, then scroll to the list. */
+  showLow(list: HTMLElement): void {
+    this.lowOnly = true;
+    this.search = '';
+    setTimeout(() => list.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+
+  /** What the ranking is worked out from, e.g. "FA1 · Kannada". */
+  get whatRanked(): string {
+    if (this.rankingMode === 'final') return 'Final · scheme Grand Total';
+    const exams = this.selectedExamNames.join(' + ');
+    const ids = this.selectedSubjectIds;
+    const subjects = ids.length && ids.length === this.subjects.length && ids.length > 1
+      ? 'All subjects'
+      : ids.length > 2
+        ? `${ids.length} subjects`
+        : ids.map(id => this.subjects.find(s => s.subjectId === id)?.name || '').filter(Boolean).join(' + ');
+    return [exams, subjects].filter(Boolean).join(' · ');
+  }
+
+  get allSubjectsPicked(): boolean {
+    return this.subjects.length > 0 && this.selectedSubjectIds.length === this.subjects.length;
+  }
+
+  /** The picked year, for the year box ("2026-2027", with Current beside it). */
+  get pickedYear(): AcademicYear | undefined {
+    return this.academicYears.find(y => y.academicYearId === this.selectedAcademicYearId);
+  }
+
+  /** What the subjects box shows: "Kannada", "Kannada +2" or "All subjects". */
+  get subjectsText(): string {
+    const ids = this.selectedSubjectIds;
+    if (ids.length > 1 && this.allSubjectsPicked) return 'All subjects';
+    const first = this.subjects.find(s => s.subjectId === ids[0])?.name || '';
+    return ids.length > 1 ? `${first} +${ids.length - 1}` : first;
+  }
+
+  /** Rank by every subject of the picked exams. */
+  selectAllSubjects(): void {
+    if (this.allSubjectsPicked) return;
+    this.selectedSubjectIds = this.subjects.map(s => s.subjectId);
+    this.onSubjectChange();
+  }
+
+  /** "1st · B" under a name, only when All Sections is picked and the
+   *  student's section is known (one section: the page title says it). */
+  sectionText(r: any): string {
+    if (this.selectedSectionId || !r?.sectionId) return '';
+    const cls = this.classes.find(c => c.classId === this.selectedClassId)?.name || '';
+    const sec = this.sections.find(s => s.sectionId === r.sectionId)?.name || '';
+    return sec ? `${cls} · ${sec}` : '';
+  }
+
+  /** "Same score as 3 other students", or nothing. */
+  tieTip(rank: number): string {
+    const others = this.tieCount(rank) - 1;
+    return others > 0 ? `Same score as ${others} other ${others === 1 ? 'student' : 'students'}` : '';
+  }
+
+  fmtPct(p: number): string {
+    return (Math.round((Number(p) || 0) * 10) / 10) + '%';
+  }
+
+  trackRow(_: number, r: any): string { return r.studentId; }
+  trackGroup(_: number, g: RankGroup): number { return g.rank; }
 
   ngOnInit(): void {
     // Read the Publish workflow setting first — determines whether the
@@ -452,6 +613,8 @@ export class ClassRankingsComponent implements OnInit {
           rollNumber: string;
           obtainedMarks: number;
           totalMarks: number;
+          /** Section of the exam the student sat, shown when All Sections is picked. */
+          sectionId: string;
         }>();
 
         // Floating-point additions drift (0.1 + 0.2 = 0.30000000000000004),
@@ -459,8 +622,9 @@ export class ClassRankingsComponent implements OnInit {
         const asCents = (n: number) => Math.round((n || 0) * 100);
         const fromCents = (c: number) => c / 100;
 
-        results.forEach(res => {
+        results.forEach((res, k) => {
           const rankings = res.data || [];
+          const examSection = (matchingExams[k] as any)?.sectionId || '';
           rankings.forEach((r: ClassRanking) => {
             const existing = studentMap.get(r.studentId);
             if (existing) {
@@ -473,6 +637,7 @@ export class ClassRankingsComponent implements OnInit {
                 rollNumber: r.rollNumber || '',
                 obtainedMarks: fromCents(asCents(r.obtainedMarks)),
                 totalMarks: fromCents(asCents(r.totalMarks)),
+                sectionId: examSection,
               });
             }
           });
@@ -507,6 +672,7 @@ export class ClassRankingsComponent implements OnInit {
           }
         }
 
+        this.lowOnly = false;
         this.rankings = aggregated;
         this.isLoading = false;
       },
@@ -517,31 +683,14 @@ export class ClassRankingsComponent implements OnInit {
     });
   }
 
+  /** "1st · A", or "1st · All sections". */
   getClassSectionName(): string {
     const cls = this.classes.find(c => c.classId === this.selectedClassId);
     const className = cls?.name || '-';
     if (this.selectedSectionId) {
       const sec = this.sections.find(s => s.sectionId === this.selectedSectionId);
-      return className + ' - ' + (sec?.name || '');
+      return className + ' · ' + (sec?.name || '');
     }
-    return className + ' (All Sections)';
-  }
-
-  getMedalIcon(rank: number): string {
-    switch (rank) {
-      case 1: return 'emoji_events';
-      case 2: return 'military_tech';
-      case 3: return 'workspace_premium';
-      default: return '';
-    }
-  }
-
-  getMedalClass(rank: number): string {
-    switch (rank) {
-      case 1: return 'gold-medal';
-      case 2: return 'silver-medal';
-      case 3: return 'bronze-medal';
-      default: return '';
-    }
+    return className + ' · All sections';
   }
 }

@@ -1,134 +1,214 @@
-<div class="mleave-container">
-  <!-- Header owns both the crumb + title and the primary Apply CTA
-       so the button sits inline with the title (top-right) instead
-       of adding a whole extra row of vertical space. -->
-  <app-page-header
-    [breadcrumbs]="[
-      { label: 'Dashboard', link: '/dashboard' },
-      { label: 'My Leave' }
-    ]"
-    title="My Leave"
-    actionLabel="Apply for leave"
-    actionIcon="event_available"
-    (actionClick)="openApply()">
-  </app-page-header>
-
-  <!-- ── Balance strip ──────────────────────────────────────── -->
-  <section class="balance-section">
-    <div class="balance-head">
-      <div>
-        <span class="balance-title">Leave balance</span>
-        <span class="balance-subtitle">Your available balance for the year</span>
-      </div>
-      <span class="balance-year" *ngIf="currentYearLabel">{{ currentYearLabel }}</span>
+<div class="nv-page lv">
+  <!-- Title row: the Apply button sits beside the title -->
+  <header class="nv-head lv-head">
+    <span class="nv-head__icon" aria-hidden="true"><mat-icon>event_available</mat-icon></span>
+    <div class="nv-head__text">
+      <h1>My Leave</h1>
+      <p>Your balance, your requests and HR's answers</p>
     </div>
-    <!-- Compact tile grid — matches HR Balances page density. All
-         the same info (code, name, remaining, bar, used, total, meta
-         icons) but the whole leave-type spread fits in one row on
-         desktop and two rows on mobile instead of one tall card per
-         type. -->
-    <div class="balance-tiles" *ngIf="balances.length; else noBalance">
-      <div class="balance-tile" *ngFor="let b of balances"
-           [class.balance-tile--inactive]="!b.typeActive">
-        <div class="tile-head">
-          <span class="tile-chip" [style.background]="b.color || 'var(--brand-dark)'">
-            {{ b.leaveTypeCode }}
-          </span>
-          <span class="tile-name">{{ b.leaveTypeName }}</span>
+    <div class="nv-head__actions">
+      <button type="button" class="nv-btn nv-btn--primary lv-apply" (click)="openApply()">
+        <mat-icon>add</mat-icon>
+        Apply for leave
+      </button>
+    </div>
+  </header>
 
-          <!-- Meta icons pinned to the right, tooltips carry detail. -->
-          <mat-icon *ngIf="b.accrualType === 'MONTHLY' && (b.accruedUnits ?? 0) < (b.accrualTotalUnits ?? 12)"
-                    class="tile-icon icon-accrual"
-                    [matTooltip]="'Monthly · ' + b.accruedUnits + '/' + b.accrualTotalUnits + ' months credited (' + ((b.annualQuota || 0) / (b.accrualTotalUnits || 12)).toFixed(2) + ' days/month)'">
-            trending_up
-          </mat-icon>
-          <mat-icon *ngIf="b.accrualType === 'QUARTERLY' && (b.accruedUnits ?? 0) < (b.accrualTotalUnits ?? 12)"
-                    class="tile-icon icon-accrual"
-                    [matTooltip]="'Quarterly · ' + b.accruedUnits + '/' + b.accrualTotalUnits + ' months credited'">
-            trending_up
-          </mat-icon>
-          <mat-icon *ngIf="b.mandatoryPerYear > 0 && mandatoryRemaining(b) > 0"
-                    class="tile-icon icon-mandatory"
-                    [matTooltip]="'Take at least ' + mandatoryRemaining(b) + ' more day' + (mandatoryRemaining(b) === 1 ? '' : 's') + ' this year'">
-            rule
-          </mat-icon>
-          <mat-icon *ngIf="b.mandatoryPerYear > 0 && mandatoryRemaining(b) === 0"
-                    class="tile-icon icon-mandatory-met"
-                    matTooltip="Compulsory quota met">
-            check_circle
-          </mat-icon>
-          <mat-icon *ngIf="b.carryForwardIn > 0"
-                    class="tile-icon icon-carry"
-                    [matTooltip]="'+' + b.carryForwardIn + ' carried from last year'">
-            redo
-          </mat-icon>
+  <!-- ── Balance wallet: one ring per leave type ─────────────────── -->
+  <section class="nv-card lv-wallet" aria-labelledby="lv-wallet-title">
+    <div class="lv-sum">
+      <div class="lv-sum__top">
+        <h2 id="lv-wallet-title">Leave balance</h2>
+        <span class="lv-year" *ngIf="currentYearLabel">{{ currentYearLabel }}</span>
+      </div>
+      <div class="lv-sum__big">
+        <strong>{{ totals.left }}</strong>
+        <span>days left</span>
+      </div>
+      <p class="lv-sum__of" *ngIf="totals.total">of {{ totals.total }} for the year</p>
+      <div class="lv-sum__stats">
+        <span><i class="lv-dot lv-dot--used" aria-hidden="true"></i>{{ totals.used }} used</span>
+        <span *ngIf="totals.pending"><i class="lv-dot lv-dot--wait" aria-hidden="true"></i>{{ totals.pending }} waiting for HR</span>
+      </div>
+    </div>
+
+    <div class="lv-types" *ngIf="wallet.length; else noBalance">
+      <div class="lv-type" *ngFor="let w of wallet; trackBy: trackWallet"
+           [class.lv-type--off]="!w.b.typeActive" role="group" [attr.aria-label]="w.aria">
+        <div class="lv-ring" aria-hidden="true">
+          <svg viewBox="0 0 44 44">
+            <circle class="lv-ring__track" cx="22" cy="22" r="18" pathLength="100"></circle>
+            <circle *ngIf="w.freePct > 0" class="lv-ring__arc" cx="22" cy="22" r="18" pathLength="100"
+                    [style.stroke]="w.color"
+                    [attr.stroke-dasharray]="w.freePct + ' ' + (100 - w.freePct)"></circle>
+            <circle *ngIf="w.pendPct > 0" class="lv-ring__arc lv-ring__arc--wait" cx="22" cy="22" r="18" pathLength="100"
+                    [style.stroke]="w.color"
+                    [attr.stroke-dasharray]="w.pendPct + ' ' + (100 - w.pendPct)"
+                    [attr.stroke-dashoffset]="-w.freePct"></circle>
+          </svg>
+          <div class="lv-ring__mid">
+            <strong>{{ w.capped ? w.left : num(w.b.used) }}</strong>
+            <span>{{ w.capped ? 'left' : 'used' }}</span>
+          </div>
         </div>
 
-        <div class="tile-progress">
-          <div class="tile-progress-fill"
-               [style.width.%]="usedPct(b)"
-               [style.background]="b.color || 'var(--brand-dark)'"></div>
-        </div>
-
-        <div class="tile-meta">
-          <span class="tile-rem" [style.color]="b.color || 'var(--brand-ink-deep)'">{{ b.remaining }}</span>
-          <span class="tile-total">/ {{ b.allocated + b.carryForwardIn }}</span>
-          <span class="tile-used">· {{ b.used }} used</span>
+        <div class="lv-type__body">
+          <div class="lv-type__top">
+            <span class="lv-code" [style.background]="w.color" [style.color]="w.ink">{{ w.b.leaveTypeCode }}</span>
+            <span class="lv-type__name" [matTooltip]="w.b.leaveTypeName">{{ w.b.leaveTypeName }}</span>
+          </div>
+          <div class="lv-type__of">{{ w.capped ? 'of ' + w.total + ' ' + daysWord(w.total) : 'No fixed limit' }}</div>
+          <div class="lv-type__meta">
+            <span>{{ num(w.b.used) }} used</span>
+            <span *ngIf="w.pending" class="lv-type__wait">· {{ w.pending }} waiting</span>
+            <span *ngIf="!w.b.typeActive" class="lv-type__offtag">· not in use</span>
+          </div>
+          <!-- Policy notes: tooltips carry the detail -->
+          <div class="lv-type__icons" *ngIf="showAccrual(w.b) || w.b.mandatoryPerYear > 0 || w.b.carryForwardIn > 0">
+            <mat-icon *ngIf="showAccrual(w.b)" class="lv-ico lv-ico--accrual" tabindex="0"
+                      [matTooltip]="accrualTip(w.b)" [attr.aria-label]="accrualTip(w.b)">trending_up</mat-icon>
+            <mat-icon *ngIf="w.b.mandatoryPerYear > 0 && mandatoryRemaining(w.b) > 0" class="lv-ico lv-ico--must" tabindex="0"
+                      [matTooltip]="'Take at least ' + mandatoryRemaining(w.b) + ' more day' + (mandatoryRemaining(w.b) === 1 ? '' : 's') + ' this year'"
+                      [attr.aria-label]="'Take at least ' + mandatoryRemaining(w.b) + ' more days this year'">rule</mat-icon>
+            <mat-icon *ngIf="w.b.mandatoryPerYear > 0 && mandatoryRemaining(w.b) === 0" class="lv-ico lv-ico--met" tabindex="0"
+                      matTooltip="Compulsory quota met" aria-label="Compulsory quota met">check_circle</mat-icon>
+            <mat-icon *ngIf="w.b.carryForwardIn > 0" class="lv-ico lv-ico--carry" tabindex="0"
+                      [matTooltip]="'+' + w.b.carryForwardIn + ' carried from last year'"
+                      [attr.aria-label]="w.b.carryForwardIn + ' days carried from last year'">redo</mat-icon>
+          </div>
         </div>
       </div>
     </div>
     <ng-template #noBalance>
-      <div class="balance-empty">
-        No leave types configured yet — ask HR to set them up in
-        Leave Settings.
+      <div class="lv-nobal">
+        <mat-icon>info</mat-icon>
+        No leave types configured yet — ask HR to set them up in Leave Settings.
       </div>
     </ng-template>
   </section>
 
-  <!-- ── History list ───────────────────────────────────────── -->
-  <section class="history-section">
-    <div class="history-head">
-      <span class="history-title">My leaves</span>
-      <span class="history-count" *ngIf="leaves.length">{{ leaves.length }} total</span>
-    </div>
+  <div class="lv-grid">
+    <!-- ── My leaves ──────────────────────────────────────────────── -->
+    <section class="nv-card lv-list" aria-labelledby="lv-list-title">
+      <div class="lv-list__head">
+        <h2 id="lv-list-title">My leaves</h2>
+        <span class="lv-count" *ngIf="leaves.length">{{ leaves.length }} total</span>
+      </div>
 
-    <div class="loading-row" *ngIf="isLoading">
-      <mat-spinner diameter="28"></mat-spinner>
-    </div>
+      <div class="lv-filters" *ngIf="leaves.length" role="group" aria-label="Show leaves by status">
+        <ng-container *ngFor="let f of filters">
+          <button type="button" class="nv-chip lv-filter" *ngIf="f.key === 'ALL' || counts[f.key]"
+                  [attr.data-k]="f.key" [attr.aria-pressed]="filter === f.key" (click)="setFilter(f.key)">
+            {{ f.label }} <small>{{ counts[f.key] }}</small>
+          </button>
+        </ng-container>
+        <button type="button" class="nv-chip lv-monthchip" *ngIf="monthKey" aria-pressed="true" (click)="clearMonth()"
+                [attr.aria-label]="'Showing ' + monthKeyLabel + '. Show every month'">
+          <mat-icon>calendar_month</mat-icon>{{ monthKeyLabel }}<mat-icon>close</mat-icon>
+        </button>
+      </div>
 
-    <div class="history-empty" *ngIf="!isLoading && !leaves.length">
-      <mat-icon>inbox</mat-icon>
-      <p>No leaves yet. Tap "Apply for leave" above to submit one.</p>
-    </div>
+      <div class="nv-loading" *ngIf="isLoading"><mat-spinner diameter="28"></mat-spinner></div>
 
-    <div class="history-list" *ngIf="!isLoading && leaves.length">
-      <div class="leave-row" *ngFor="let row of sortedLeaves">
-        <div class="leave-main">
-          <div class="leave-line1">
-            <span class="type-chip">{{ row.leaveTypeCode }}</span>
-            <span class="range">{{ formatRange(row) }}</span>
-            <span class="days">· {{ row.days }} day{{ row.days === 1 ? '' : 's' }}</span>
-          </div>
-          <div class="leave-reason">{{ row.reason }}</div>
-          <div class="leave-line3" *ngIf="row.reviewNotes">
-            <mat-icon class="notes-icon">comment</mat-icon>
-            <span class="notes-text">{{ row.reviewNotes }}</span>
-          </div>
+      <div class="nv-empty" *ngIf="!isLoading && !leaves.length">
+        <mat-icon>beach_access</mat-icon>
+        <h3>No leaves yet</h3>
+        <p>Tap "Apply for leave" above to send your first request to HR.</p>
+      </div>
+
+      <div class="nv-empty lv-none" *ngIf="!isLoading && leaves.length && !shownCount">
+        <mat-icon>filter_alt_off</mat-icon>
+        <p>No leaves here{{ monthKey ? ' in ' + monthKeyLabel : '' }}.</p>
+        <button type="button" class="nv-btn nv-btn--sm nv-btn--soft" (click)="filter = 'ALL'; clearMonth()">Show all</button>
+      </div>
+
+      <ng-container *ngIf="!isLoading">
+        <div class="lv-group" *ngFor="let g of groups; trackBy: trackGroup" [attr.data-g]="g.key">
+          <h3 class="lv-group__title"><mat-icon>{{ g.icon }}</mat-icon>{{ g.title }}<span>{{ g.rows.length }}</span></h3>
+          <ul class="lv-tickets">
+            <li class="lv-ticket" *ngFor="let row of g.rows; trackBy: trackRow"
+                [attr.data-status]="row.status" [style.--lv-c]="typeColor(row.leaveTypeCode)">
+              <div class="lv-stub" aria-hidden="true">
+                <strong>{{ stub(row).big }}</strong>
+                <span class="lv-stub__mon">{{ stub(row).mon }}</span>
+                <span class="lv-stub__wk" *ngIf="stub(row).sub">{{ stub(row).sub }}</span>
+              </div>
+
+              <div class="lv-ticket__main">
+                <div class="lv-ticket__top">
+                  <span class="lv-code lv-code--sm" [style.background]="typeColor(row.leaveTypeCode)"
+                        [style.color]="typeInk(row.leaveTypeCode)">{{ row.leaveTypeCode }}</span>
+                  <span class="lv-ticket__name">{{ row.leaveTypeName || row.leaveTypeCode }}</span>
+                  <span class="lv-len">{{ lengthLabel(row) }}</span>
+                </div>
+                <p class="lv-ticket__line">
+                  <span class="lv-ticket__when">{{ longRange(row) }}</span>
+                  <span class="lv-ticket__reason" *ngIf="row.reason">"{{ row.reason }}"</span>
+                </p>
+                <div class="lv-ticket__note" *ngIf="row.reviewNotes">
+                  <mat-icon>feedback</mat-icon>
+                  <span><b>HR:</b> {{ row.reviewNotes }}</span>
+                </div>
+              </div>
+
+              <div class="lv-ticket__side">
+                <span class="lv-status" [ngClass]="statusClass(row.status)">
+                  <mat-icon>{{ statusIcon(row.status) }}</mat-icon>{{ statusLabel(row.status) }}
+                </span>
+                <div class="lv-ticket__foot">
+                  <span *ngIf="row.requestedAt">Applied {{ shortDate(row.requestedAt) }}</span>
+                  <span *ngIf="row.reviewedAt && (row.status === 'APPROVED' || row.status === 'REJECTED')">{{ row.status === 'APPROVED' ? 'Approved' : 'Rejected' }} {{ shortDate(row.reviewedAt) }}</span>
+                  <span *ngIf="row.cancelledAt && row.status === 'CANCELLED'">Cancelled {{ shortDate(row.cancelledAt) }}</span>
+                </div>
+                <button type="button" class="nv-btn nv-btn--sm lv-cancel" *ngIf="canCancel(row)"
+                        [disabled]="cancellingId === row.id" (click)="cancel(row)"
+                        [attr.aria-label]="'Cancel leave on ' + formatRange(row)">
+                  <mat-spinner *ngIf="cancellingId === row.id" diameter="16"></mat-spinner>
+                  <ng-container *ngIf="cancellingId !== row.id"><mat-icon>event_busy</mat-icon>Cancel</ng-container>
+                </button>
+              </div>
+            </li>
+          </ul>
         </div>
-        <div class="leave-side">
-          <mat-chip [class]="statusClass(row.status)" disableRipple>
-            {{ row.status }}
-          </mat-chip>
-          <button
-              *ngIf="canCancel(row)"
-              mat-stroked-button color="warn" class="cancel-btn"
-              [disabled]="cancellingId === row.id"
-              (click)="cancel(row)">
-            <mat-spinner *ngIf="cancellingId === row.id" diameter="16"></mat-spinner>
-            <ng-container *ngIf="cancellingId !== row.id">Cancel</ng-container>
+      </ng-container>
+    </section>
+
+    <!-- ── Leave by month ────────────────────────────────────────── -->
+    <section class="nv-card lv-chart" aria-labelledby="lv-chart-title">
+      <div class="lv-chart__head">
+        <h2 id="lv-chart-title">Leave by month</h2>
+        <span class="lv-chart__hint">Tap a month to list it</span>
+      </div>
+
+      <div class="lv-plot">
+        <div class="lv-axis" aria-hidden="true">
+          <span>{{ monthMax }}d</span>
+          <span>{{ monthMax / 2 }}d</span>
+          <span>0</span>
+        </div>
+        <div class="lv-cols">
+          <div class="lv-gridline lv-gridline--top" aria-hidden="true"></div>
+          <div class="lv-gridline lv-gridline--mid" aria-hidden="true"></div>
+          <button type="button" class="lv-col" *ngFor="let m of months; trackBy: trackMonth"
+                  [class.lv-col--on]="monthKey === m.key" [class.lv-col--dim]="monthKey && monthKey !== m.key"
+                  [attr.aria-pressed]="monthKey === m.key" [attr.aria-label]="m.tip"
+                  [matTooltip]="m.tip" (click)="pickMonth(m)">
+            <span class="lv-col__stack">
+              <span class="lv-seg" *ngFor="let s of m.segs; trackBy: trackSeg"
+                    [class.lv-seg--wait]="s.pending" [style.height.%]="s.pct" [style.--lv-c]="s.color"></span>
+            </span>
+            <span class="lv-col__lbl">{{ m.label }}</span>
           </button>
         </div>
       </div>
-    </div>
-  </section>
+
+      <div class="lv-chart__foot">
+        <div class="lv-key" *ngIf="monthTypes.length">
+          <span *ngFor="let t of monthTypes"><i [style.background]="t.color"></i>{{ t.code }}</span>
+          <span *ngIf="monthHasPending"><i class="lv-key__wait"></i>Waiting for HR</span>
+        </div>
+        <p class="lv-chart__empty" *ngIf="!monthTypes.length">No leave taken or booked this year yet.</p>
+      </div>
+    </section>
+  </div>
 </div>

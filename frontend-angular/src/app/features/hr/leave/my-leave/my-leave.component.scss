@@ -1,231 +1,674 @@
-// No horizontal / top padding — the main-layout .content-wrapper
-// already gives 24px sides + 88px top-clearance for the fixed
-// toolbar. Setting our own padding on top of that doubles the
-// space (matches how My Attendance handles it).
-.mleave-container {
-  padding: 0 0 40px;
-  max-width: 1200px;
-  margin: 0 auto;
+// ── My Leave ────────────────────────────────────────────────────────────
+// Balance wallet (one ring per leave type), then the leave tickets beside a
+// month-by-month chart. Sizes follow the page's own width (container
+// queries), so the sidebar being open or closed is taken into account.
+
+h1, h2, h3, p { margin: 0; }
+
+.lv {
+  container: lv / inline-size;
+  // Status colours for the leave tickets.
+  --lv-wait: var(--nv-amber);
+  --lv-wait-ink: var(--nv-amber-ink);
+  --lv-wait-soft: var(--nv-amber-soft);
 }
 
-// ── Balance strip ───────────────────────────────────────
-.balance-section {
-  background: linear-gradient(135deg, var(--brand-tint) 0%, var(--brand-wash) 100%);
-  border: 1px solid var(--brand-line-strong);
-  border-radius: 14px;
-  padding: 18px;
-  margin-bottom: 18px;
-}
+.lv-head { margin-bottom: 14px; }
 
-.balance-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 14px;
+.lv-apply mat-icon { width: 20px; height: 20px; font-size: 20px; }
 
-  .balance-title { font-size: 16px; font-weight: 700; color: var(--brand-ink-deep); display: block; }
-  .balance-subtitle {
-    font-size: 12px; color: var(--brand-ink-2); font-weight: 500;
-    margin-top: 2px; display: block;
-  }
-  .balance-year  {
-    font-size: 13px; color: var(--brand-ink); font-weight: 700;
-    background: rgba(255, 255, 255, .6);
-    padding: 4px 10px; border-radius: 6px;
-  }
-}
-
-// ── Balance tiles ─────────────────────────────────────
-// Compact stacked-tile layout — code+name row on top, mini progress
-// bar in the middle, remaining/total/used row on the bottom. Auto-
-// fits many tiles per row so the whole balance spread lives in a
-// single row on desktop and two rows on mobile.
-.balance-tiles {
+// ── Balance wallet ──────────────────────────────────────────────────────
+.lv-wallet {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 8px;
-}
-
-.balance-tile {
-  background: #fff;
-  border: 1px solid var(--brand-line-strong);
-  border-radius: 8px;
-  padding: 8px 10px;
-  transition: box-shadow .15s, border-color .12s, transform .12s;
-
-  &:hover {
-    box-shadow: 0 4px 12px rgba(var(--brand-dark-rgb), .14);
-    border-color: var(--brand);
-    transform: translateY(-1px);
-  }
-
-  &--inactive { opacity: .55; }
-}
-
-.tile-head {
-  display: flex; align-items: center; gap: 6px;
-  margin-bottom: 6px;
-
-  .tile-chip {
-    color: #fff;
-    font-size: 10px; font-weight: 700; letter-spacing: .5px;
-    padding: 2px 6px; border-radius: 4px;
-    min-width: 30px; text-align: center;
-    flex-shrink: 0;
-  }
-  .tile-name {
-    font-size: 11.5px; color: var(--ink-soft, #4b5563); font-weight: 500;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    flex: 1; min-width: 0;
-  }
-  .tile-icon {
-    font-size: 13px; width: 13px; height: 13px;
-    flex-shrink: 0;
-    cursor: help;
-  }
-  .icon-accrual { color: #7c3aed; }
-  .icon-mandatory { color: var(--brand-dark); }
-  .icon-mandatory-met { color: #059669; }
-  .icon-carry { color: #7c3aed; }
-}
-
-.tile-progress {
-  height: 5px; border-radius: 3px;
-  background: rgba(var(--brand-dark-rgb), .15);
-  overflow: hidden;
-  margin-bottom: 4px;
-
-  &-fill {
-    height: 100%;
-    transition: width .2s;
-    border-radius: 3px;
-  }
-}
-
-.tile-meta {
-  display: flex; align-items: baseline; gap: 3px;
-  white-space: nowrap;
-
-  .tile-rem { font-size: 15px; font-weight: 800; letter-spacing: -.01em; }
-  .tile-total { font-size: 11px; color: var(--ink-muted, #9ca3af); font-weight: 500; }
-  .tile-used { font-size: 10.5px; color: var(--brand-ink-2); margin-left: auto; }
-}
-
-.balance-empty {
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 12px;
   padding: 12px;
-  font-size: 13px;
-  color: var(--brand-ink);
+}
+
+.lv-sum {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 14px;
+  overflow: hidden;
+  border-radius: 12px;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(var(--brand-rgb), 0.22) 0%, transparent 60%),
+    var(--nv-primary-soft);
+  border: 1px solid rgba(var(--brand-rgb), 0.28);
+}
+
+.lv-sum__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  h2 { font-size: 0.875rem; font-weight: 700; color: var(--nv-ink); }
+}
+
+.lv-year {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--nv-surface);
+  color: var(--nv-primary-ink);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lv-sum__big {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 4px;
+
+  strong { font-size: 2.375rem; font-weight: 800; line-height: 1; letter-spacing: -0.03em; color: var(--nv-ink); }
+  span { font-size: 0.9375rem; font-weight: 700; color: var(--nv-ink); }
+}
+
+.lv-sum__of { font-size: 0.75rem; color: var(--nv-ink-2); }
+
+.lv-sum__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: auto;
+  padding-top: 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--nv-ink-2);
+
+  span { display: inline-flex; align-items: center; gap: 5px; }
+}
+
+.lv-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+
+  &--used { background: var(--nv-ink-3); }
+  &--wait { background: var(--lv-wait); }
+}
+
+.lv-types {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(204px, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+
+.lv-type {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--nv-line);
+  border-radius: 12px;
+  background: var(--nv-surface);
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  &:hover { border-color: rgba(var(--brand-rgb), 0.45); box-shadow: 0 4px 14px rgba(var(--brand-dark-rgb), 0.1); }
+  &--off { opacity: 0.6; }
+}
+
+.lv-ring {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 64px;
+
+  svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+  circle { fill: none; stroke-width: 5; }
+}
+
+.lv-ring__track { stroke: var(--nv-line); }
+.lv-ring__arc { transition: stroke-dasharray 0.4s ease; }
+.lv-ring__arc--wait { stroke-opacity: 0.38; }
+
+.lv-ring__mid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  line-height: 1;
+
+  strong { font-size: 1.0625rem; font-weight: 800; color: var(--nv-ink); letter-spacing: -0.02em; }
+  span { margin-top: 2px; font-size: 0.625rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--nv-ink-3); }
+}
+
+.lv-type__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.lv-type__top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lv-code {
+  flex: none;
+  min-width: 30px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-align: center;
+  line-height: 1.5;
+
+  &--sm { min-width: 0; padding: 1px 6px; font-size: 0.625rem; }
+}
+
+.lv-type__name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--nv-ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lv-type__of { font-size: 0.75rem; font-weight: 600; color: var(--nv-ink-2); }
+
+.lv-type__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  font-size: 0.75rem;
+  color: var(--nv-ink-3);
+
+  .lv-type__wait { color: var(--lv-wait-ink); font-weight: 600; }
+  .lv-type__offtag { font-style: italic; }
+}
+
+.lv-type__icons {
+  display: flex;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.lv-ico {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  border-radius: 4px;
+  cursor: help;
+
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
+  &--accrual, &--carry { color: #7C3AED; }
+  &--must { color: var(--nv-primary); }
+  &--met { color: var(--nv-green); }
+}
+
+.lv-nobal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px dashed var(--nv-field-line);
+  border-radius: 12px;
+  font-size: 0.8125rem;
+  color: var(--nv-ink-2);
+
+  mat-icon { flex: none; color: var(--nv-primary); }
+}
+
+// ── Tickets + chart ─────────────────────────────────────────────────────
+.lv-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 330px);
+  grid-template-areas: 'list chart';
+  gap: 14px;
+  align-items: start;
+  margin-top: 14px;
+}
+
+.lv-list { grid-area: list; padding: 14px 16px 16px; }
+// Stays in view while the list scrolls (the top bar is about 64px tall).
+.lv-chart { grid-area: chart; padding: 14px 16px; position: sticky; top: 76px; }
+
+.lv-list__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  h2 { flex: 1; font-size: 1rem; font-weight: 700; }
+}
+
+.lv-count { font-size: 0.75rem; font-weight: 600; color: var(--nv-ink-3); }
+
+.lv-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+
+  .nv-chip { min-height: 30px; padding: 0 11px; }
+}
+
+.lv-monthchip mat-icon:last-child { margin-right: -3px; }
+
+.lv-none { padding: 22px 12px; }
+
+.lv-group { margin-top: 14px; }
+
+.lv-group__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--nv-ink-3);
+
+  mat-icon { width: 15px; height: 15px; font-size: 15px; }
+  span {
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--nv-surface-2);
+    color: var(--nv-ink-2);
+    font-size: 0.6875rem;
+    letter-spacing: 0;
+    line-height: 1.5;
+  }
+}
+
+.lv-group[data-g='wait'] .lv-group__title { color: var(--lv-wait-ink); }
+
+.lv-tickets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// A leave ticket: a coloured stub with the dates, a perforated edge, the details.
+.lv-ticket {
+  --lv-c: var(--nv-primary);
+  --stub: 76px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--stub) minmax(0, 1fr) auto;
+  min-width: 0;
+  border: 1px solid var(--nv-line);
+  border-radius: 12px;
+  background: var(--nv-surface);
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  &:hover { border-color: rgba(var(--brand-rgb), 0.4); box-shadow: 0 4px 14px rgba(var(--brand-dark-rgb), 0.08); }
+
+  // Notches where the stub tears off.
+  &::before, &::after {
+    content: '';
+    position: absolute;
+    left: calc(var(--stub) - 7px);
+    width: 14px;
+    height: 7px;
+    background: var(--nv-surface); // the list card behind the ticket
+    border: 1px solid var(--nv-line);
+    z-index: 1;
+  }
+  &::before { top: -1px; border-top: 0; border-radius: 0 0 7px 7px; }
+  &::after { bottom: -1px; border-bottom: 0; border-radius: 7px 7px 0 0; }
+}
+
+.lv-stub {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 8px 4px;
+  border-left: 4px solid var(--lv-c);
+  border-right: 2px dashed var(--nv-line);
+  border-radius: 11px 0 0 11px;
+  background: color-mix(in srgb, var(--lv-c) 12%, var(--nv-surface));
+  text-align: center;
+
+  strong { font-size: 1.25rem; font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; color: var(--nv-ink); white-space: nowrap; }
+}
+
+.lv-stub__mon { font-size: 0.6875rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--nv-ink-2); }
+.lv-stub__wk { font-size: 0.625rem; font-weight: 600; color: var(--nv-ink-3); }
+
+.lv-ticket[data-status='CANCELLED'], .lv-ticket[data-status='REJECTED'] {
+  .lv-stub { background: var(--nv-surface-2); }
+  .lv-stub strong { color: var(--nv-ink-2); }
+}
+.lv-ticket[data-status='CANCELLED'] .lv-ticket__when { text-decoration: line-through; text-decoration-color: var(--nv-ink-3); }
+
+.lv-ticket__main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 9px 12px 9px 14px;
+}
+
+.lv-ticket__top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lv-ticket__name { font-size: 0.875rem; font-weight: 700; color: var(--nv-ink); }
+
+.lv-len {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--nv-surface-2);
+  color: var(--nv-ink-2);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+// Dates and the reason share a line; a long reason wraps below.
+.lv-ticket__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  min-width: 0;
+  font-size: 0.8125rem;
+  color: var(--nv-ink-2);
+}
+
+.lv-ticket__when { font-weight: 600; white-space: nowrap; }
+
+.lv-ticket__reason {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-style: italic;
 }
 
+.lv-ticket__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--nv-surface-2);
+  font-size: 0.8125rem;
+  color: var(--nv-ink);
+  overflow-wrap: anywhere;
 
-// ── History ─────────────────────────────────────────────
-.history-section {
-  background: #fff;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  padding: 14px 16px;
+  mat-icon { flex: none; width: 16px; height: 16px; margin-top: 1px; font-size: 16px; color: var(--nv-ink-3); }
 }
 
-.history-head {
-  display: flex; justify-content: space-between; align-items: center;
+.lv-ticket[data-status='APPROVED'] .lv-ticket__note { background: var(--nv-green-soft); mat-icon { color: var(--nv-green); } }
+.lv-ticket[data-status='REJECTED'] .lv-ticket__note { background: var(--nv-red-soft); mat-icon { color: var(--nv-red-ink); } }
+
+.lv-ticket__foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 0.6875rem;
+  line-height: 1.45;
+  color: var(--nv-ink-3);
+  white-space: nowrap;
+}
+
+.lv-ticket__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 9px 12px 9px 0;
+
+  .lv-cancel { margin-top: auto; }
+}
+
+.lv-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px 3px 6px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+
+  mat-icon { width: 15px; height: 15px; font-size: 15px; }
+
+  &.chip-pending   { background: var(--lv-wait-soft); color: var(--lv-wait-ink); }
+  &.chip-approved  { background: var(--nv-green-soft); color: var(--nv-green-ink); }
+  &.chip-rejected  { background: var(--nv-red-soft); color: var(--nv-red-ink); }
+  &.chip-cancelled { background: var(--nv-surface-2); color: var(--nv-ink-3); }
+}
+
+.lv-cancel {
+  border-color: color-mix(in srgb, var(--nv-red) 40%, transparent);
+  color: var(--nv-red-ink);
+
+  mat-icon { width: 16px; height: 16px; font-size: 16px; }
+  mat-spinner { --mdc-circular-progress-active-indicator-color: var(--nv-red); }
+  &:hover:not(:disabled) { border-color: var(--nv-red); background: var(--nv-red-soft); color: var(--nv-red-ink); }
+}
+
+// ── Leave by month ──────────────────────────────────────────────────────
+.lv-chart__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
   margin-bottom: 12px;
-  .history-title { font-size: 15px; font-weight: 600; color: var(--ink, #1f2937); }
-  .history-count { font-size: 12px; color: var(--ink-soft, #6b7280); }
+
+  h2 { font-size: 1rem; font-weight: 700; }
 }
 
-.loading-row {
-  display: flex; justify-content: center; padding: 24px;
+.lv-chart__hint { font-size: 0.6875rem; color: var(--nv-ink-3); }
+
+.lv-plot {
+  --lbl: 20px;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 4px;
+  height: 172px;
 }
 
-.history-empty {
-  text-align: center; padding: 32px 12px; color: var(--ink-muted, #9ca3af);
-  mat-icon { font-size: 40px; height: 40px; width: 40px; opacity: .6; }
-  p { margin: 8px 0 0; font-size: 13px; }
+.lv-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-bottom: calc(var(--lbl) - 6px);
+  margin-top: -6px;
+  font-size: 0.625rem;
+  font-weight: 600;
+  color: var(--nv-ink-3);
+  text-align: right;
 }
 
-.history-list {
-  display: flex; flex-direction: column; gap: 10px;
+.lv-cols {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+
+  // Baseline
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: var(--lbl);
+    border-top: 1px solid var(--nv-field-line);
+    pointer-events: none;
+  }
 }
 
-.leave-row {
-  display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid #edf0f4;
-  border-radius: 10px;
-  transition: background .12s;
+.lv-gridline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--nv-chart-grid);
+  pointer-events: none;
 
-  &:hover { background: #f9fafb; }
+  &--top { top: 0; }
+  &--mid { top: calc((100% - var(--lbl)) / 2); }
 }
 
-.leave-main {
-  flex: 1;
+.lv-col {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 
-  .leave-line1 {
-    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-    margin-bottom: 4px;
+  &:hover { background: color-mix(in srgb, var(--nv-surface-2) 70%, transparent); }
+  &:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 1px; }
+}
 
-    .type-chip {
-      background: var(--brand-tint); color: var(--brand-ink-2);
-      font-weight: 700; font-size: 11px; letter-spacing: .4px;
-      padding: 2px 8px; border-radius: 4px;
-    }
-    .range { font-weight: 600; color: var(--ink, #1f2937); font-size: 14px; }
-    .days { color: var(--ink-soft, #6b7280); font-size: 13px; }
+.lv-col__stack {
+  flex: 1;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  min-height: 0;
+  padding: 0 24%;
+  transition: opacity 0.15s;
+}
+
+.lv-seg {
+  --lv-c: var(--nv-primary);
+  flex: none;
+  min-height: 3px;
+  background: var(--lv-c);
+
+  // Rounded top on the highest piece only.
+  &:last-child { border-radius: 4px 4px 0 0; }
+
+  // Waiting for HR: striped, so it reads without colour too.
+  &--wait {
+    background: repeating-linear-gradient(135deg,
+      var(--lv-c) 0 2px,
+      color-mix(in srgb, var(--lv-c) 22%, var(--nv-surface)) 2px 5px);
+    box-shadow: inset 0 0 0 1px var(--lv-c);
   }
-  .leave-reason { color: var(--ink-soft, #4b5563); font-size: 13px; margin-bottom: 4px; }
-  .leave-line3 {
-    display: flex; align-items: center; gap: 6px;
-    color: var(--ink-soft, #6b7280); font-size: 12px; margin-top: 4px;
+}
 
-    .notes-icon { font-size: 14px; width: 14px; height: 14px; }
-    .notes-text { font-style: italic; }
+.lv-col__lbl {
+  flex: none;
+  height: var(--lbl);
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: var(--lbl);
+  color: var(--nv-ink-3);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.lv-col--on {
+  background: var(--nv-primary-soft);
+  .lv-col__lbl { color: var(--nv-primary-ink); font-weight: 800; }
+}
+.lv-col--dim .lv-col__stack { opacity: 0.35; }
+
+.lv-chart__foot { margin-top: 10px; }
+
+.lv-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--nv-ink-2);
+
+  span { display: inline-flex; align-items: center; gap: 5px; }
+  i { width: 10px; height: 10px; border-radius: 3px; }
+}
+
+.lv-key__wait {
+  background: repeating-linear-gradient(135deg, var(--nv-ink-3) 0 2px, transparent 2px 4px);
+  box-shadow: inset 0 0 0 1px var(--nv-ink-3);
+}
+
+.lv-chart__empty { font-size: 0.8125rem; color: var(--nv-ink-3); }
+
+// ── Narrower widths (the page's own width) ──────────────────────────────
+@container lv (max-width: 900px) {
+  .lv-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'list' 'chart'; }
+  .lv-chart { position: static; }
+  .lv-plot { height: 150px; }
+}
+
+@container lv (max-width: 700px) {
+  .lv-wallet { grid-template-columns: minmax(0, 1fr); }
+  .lv-sum {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: 'top top' 'big stats' 'of stats';
+    column-gap: 14px;
   }
+  .lv-sum__top { grid-area: top; }
+  .lv-sum__big { grid-area: big; }
+  .lv-sum__of { grid-area: of; }
+  .lv-sum__stats { grid-area: stats; flex-direction: column; align-items: flex-end; justify-content: flex-end; margin: 0; padding: 0; }
+  .lv-types { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
 }
 
-.leave-side {
-  display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
-
-  .cancel-btn {
-    font-size: 12px;
-    min-height: 30px; line-height: 30px;
-    padding: 0 12px;
+@container lv (max-width: 480px) {
+  // One swipeable row of balance cards instead of a tall stack.
+  .lv-types {
+    display: flex;
+    gap: 8px;
+    margin: 0 -12px;
+    padding: 0 12px 4px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 12px;
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
   }
+  .lv-type { flex: 0 0 min(76%, 230px); scroll-snap-align: start; gap: 10px; padding: 9px 10px; }
+  .lv-ring { width: 56px; height: 56px; }
+  .lv-ticket__foot span + span::before { content: '· '; }
+  .lv-ticket { --stub: 64px; grid-template-columns: var(--stub) minmax(0, 1fr); }
+  .lv-stub strong { font-size: 1.0625rem; }
+  .lv-ticket__side {
+    grid-column: 2;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 0 12px 10px 14px;
+
+    .lv-cancel { margin: 0 0 0 auto; }
+  }
+  .lv-ticket__foot { flex-direction: row; gap: 6px; order: 3; flex-basis: 100%; align-items: center; }
+  .lv-plot { --lbl: 18px; height: 140px; }
+  .lv-col__stack { padding: 0 16%; }
 }
 
-mat-chip {
-  font-size: 11px !important; font-weight: 700 !important;
-  min-height: 22px !important;
-
-  &.chip-pending   { background: #fff3cd !important; color: #85670c !important; }
-  &.chip-approved  { background: #d1fae5 !important; color: #065f46 !important; }
-  &.chip-rejected  { background: #fee2e2 !important; color: #991b1b !important; }
-  &.chip-cancelled { background: #e5e7eb !important; color: #4b5563 !important; }
-}
-
-// ── Mobile ──────────────────────────────────────────────
-@media (max-width: 600px) {
-  .mleave-container { padding: 12px; }
-  .balance-tiles { grid-template-columns: 1fr 1fr; gap: 6px; }
-  .balance-tile { padding: 8px; }
-  .leave-row { flex-direction: column; align-items: stretch; }
-  .leave-side { flex-direction: row; justify-content: space-between; align-items: center; }
-}
-
-/* Dark mode: the white and pastel boxes above would stay light on a dark page. */
-:host-context(body.dark-theme) {
-  .balance-section { background: rgba(var(--brand-rgb), 0.10); border-color: rgba(var(--brand-rgb), 0.3); }
-  .balance-head .balance-title { color: #f3f4f6 !important; }
-  .balance-head .balance-year { background: rgba(255, 255, 255, 0.08); }
-  .balance-head .balance-subtitle, .balance-head .balance-year,
-  .balance-empty, .tile-meta .tile-used { color: var(--brand-light) !important; }
-  .balance-tile, .history-section { background: #1f1f1f; border-color: #333333; }
-  .leave-row:hover { background: #242424; }
-  .leave-main .leave-line1 .type-chip { background: rgba(var(--brand-rgb), 0.18); color: var(--brand-light) !important; }
-
-  mat-chip.chip-pending { background: rgba(245, 158, 11, 0.2) !important; }
-  mat-chip.chip-approved { background: rgba(34, 197, 94, 0.18) !important; }
-  mat-chip.chip-rejected { background: rgba(239, 68, 68, 0.2) !important; }
-  mat-chip.chip-cancelled { background: rgba(255, 255, 255, 0.1) !important; }
+@media (prefers-reduced-motion: reduce) {
+  .lv-ring__arc, .lv-type, .lv-ticket, .lv-col__stack { transition: none; }
 }
